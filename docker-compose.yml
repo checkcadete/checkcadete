@@ -1,0 +1,173 @@
+services:
+  # ============================================
+  # BANCO DE DADOS POSTGRESQL (Original)
+  # ============================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: checkcadete-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - '${DB_PORT}:${DB_PORT}'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER} -d ${DB_NAME}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - checkcadete-network
+
+  # ============================================
+  # CACHE REDIS (Original)
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: checkcadete-redis
+    restart: unless-stopped
+    ports:
+      - '6380:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - checkcadete-network
+
+  # ============================================
+  # STORAGE S3 COMPATÍVEL MINIO (Original)
+  # ============================================
+  minio:
+    image: pgsty/silo:latest 
+    container_name: checkcadete-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: checkcadete
+      MINIO_ROOT_PASSWORD: minio_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - checkcadete-network
+
+  # ============================================
+  # BACKEND API (NestJS + Prisma)
+  # ============================================
+  api:
+    build:
+      context: ./checkcadeteapi
+      dockerfile: Dockerfile
+    container_name: checkcadete-api
+    restart: unless-stopped
+    ports:
+      - '${PORT:-3000}:3000'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      DATABASE_URL: "postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - checkcadete-network
+
+  # ============================================
+  # FRONTEND ADMIN (Next.js)
+  # ============================================
+  admin:
+    build:
+      context: ./checkcadeteadmin
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CheckCadeteAdmin}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_ADMIN_API_URL:-}
+        API_URL: http://api:3000
+        JWT_SECRET: ${JWT_SECRET}
+        NEXT_PUBLIC_APP_URL: ${ADMIN_FRONTEND_URL:-http://localhost:3002}
+        NEXT_PUBLIC_MEAL_IMAGE_BASE_URL: ${NEXT_PUBLIC_MEAL_IMAGE_BASE_URL:-}
+        NEXT_PUBLIC_LEGACY_QR_AES_KEY: ${NEXT_PUBLIC_LEGACY_QR_AES_KEY:-}
+    container_name: checkcadete-admin
+    restart: unless-stopped
+    ports:
+      - '${ADMIN_PORT:-3002}:3000'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      API_URL: http://api:3000
+      JWT_SECRET: ${JWT_SECRET}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CheckCadeteAdmin}
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      - checkcadete-network
+
+  # ============================================
+  # FRONTEND APP (Next.js)
+  # ============================================
+  app:
+    build:
+      context: ./checkcadeteapp
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_APP_API_URL:-http://localhost:3000/api/v1}
+        NEXT_PUBLIC_SITE_URL: ${APP_FRONTEND_URL:-http://localhost:3001}
+        API_URL: http://api:3000
+    container_name: checkcadete-app
+    restart: unless-stopped
+    ports:
+      - '${APP_PORT:-3001}:3000'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      API_URL: http://api:3000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_APP_API_URL:-http://localhost:3000/api/v1}
+      NEXT_PUBLIC_SITE_URL: ${APP_FRONTEND_URL:-http://localhost:3001}
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      - checkcadete-network
+
+# ============================================
+# REDES
+# ============================================
+networks:
+  checkcadete-network:
+    name: checkcadete-network
+    driver: bridge
+
+# ============================================
+# VOLUMES (Preservados exatamente como os originais)
+# ============================================
+volumes:
+  postgres_data:
+    name: checkcadete-postgres-data
+  redis_data:
+    name: checkcadete-redis-data
+  minio_data:
+    name: checkcadete-minio-data

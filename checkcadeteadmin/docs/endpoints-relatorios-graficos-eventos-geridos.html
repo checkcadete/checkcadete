@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Relatórios de Eventos Geridos</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#d8d8d8; --accent:#0d9b83;
+          --accent-soft:#e8f7f4; --code-bg:#f6f7f8; --warn-bg:#fff8e6; --warn-line:#e0a900;
+          --danger-bg:#fdeaea; --danger-line:#c0392b; }
+  * { box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:9.5pt;
+         line-height:1.5; color:var(--ink); margin:0; }
+  h1,h2,h3,h4 { line-height:1.25; margin:0; }
+  h1 { font-size:22pt; letter-spacing:-0.4pt; }
+  h2 { font-size:13pt; margin:20pt 0 8pt; padding-bottom:4pt;
+       border-bottom:1.5pt solid var(--accent); break-after:avoid; }
+  h3 { font-size:10.5pt; margin:14pt 0 5pt; break-after:avoid; }
+  h4 { font-size:9pt; margin:10pt 0 3pt; color:var(--muted);
+       text-transform:uppercase; letter-spacing:0.5pt; break-after:avoid; }
+  p { margin:0 0 7pt; }
+  ul,ol { margin:0 0 8pt; padding-left:16pt; }
+  li { margin-bottom:3pt; }
+  code,.mono { font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt; }
+  p code,li code,td code { background:var(--code-bg); padding:0.5pt 2.5pt; border-radius:2pt; }
+  pre { background:var(--code-bg); border-left:2.5pt solid var(--accent); padding:7pt 9pt;
+        margin:0 0 9pt; font-family:"DejaVu Sans Mono","Courier New",monospace;
+        font-size:7.8pt; line-height:1.45; white-space:pre-wrap; overflow-wrap:break-word;
+        orphans:4; widows:4; }
+  table { width:100%; border-collapse:collapse; margin:0 0 10pt; font-size:8.5pt; }
+  th { background:#ececec; text-align:left; padding:4pt 5pt; border:0.5pt solid var(--line);
+       font-size:7.5pt; text-transform:uppercase; letter-spacing:0.3pt; }
+  td { padding:3.5pt 5pt; border:0.5pt solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafafa; }
+
+  .capa { padding-top:55mm; break-after:page; }
+  .capa .eyebrow { font-size:8.5pt; letter-spacing:2pt; text-transform:uppercase;
+                   color:var(--accent); font-weight:bold; margin-bottom:10pt; }
+  .capa .sub { font-size:12pt; color:var(--muted); margin-top:8pt; }
+  .capa .meta { margin-top:40pt; font-size:9pt; color:var(--muted); }
+  .capa .meta div { margin-bottom:3pt; }
+  .capa .rule { width:60pt; height:3pt; background:var(--accent); margin:18pt 0; }
+
+  .callout { background:var(--accent-soft); border-left:2.5pt solid var(--accent);
+             padding:7pt 9pt; margin:0 0 9pt; break-inside:avoid; }
+  .callout.warn { background:var(--warn-bg); border-left-color:var(--warn-line); }
+  .callout.danger { background:var(--danger-bg); border-left-color:var(--danger-line); }
+  .callout .t { font-weight:bold; display:block; margin-bottom:2pt; }
+
+  .endpoint { border:0.5pt solid var(--line); margin:0 0 11pt; }
+  .endpoint > .head { background:#f2f2f2; padding:5pt 8pt; border-bottom:0.5pt solid var(--line);
+                      font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt;
+                      break-after:avoid; }
+  .endpoint > .body { padding:8pt; }
+  .verb { display:inline-block; padding:1pt 5pt; border-radius:2pt; color:#fff; font-weight:bold;
+          font-size:7.5pt; margin-right:5pt; font-family:Helvetica,Arial,sans-serif;
+          letter-spacing:0.5pt; background:#2563a8; }
+  .serve { background:var(--accent-soft); padding:5pt 7pt; margin:0 0 8pt;
+           border-left:2pt solid var(--accent); font-size:9pt; }
+  .serve strong { display:block; font-size:7pt; text-transform:uppercase;
+                  letter-spacing:0.4pt; color:var(--muted); margin-bottom:1pt; }
+  .repl { font-size:8pt; color:var(--muted); margin:0 0 7pt; }
+  .repl b { color:var(--ink); }
+
+  .newpage { break-before:page; }
+  .tag { display:inline-block; font-size:7pt; padding:0.5pt 4pt; border-radius:2pt;
+         text-transform:uppercase; letter-spacing:0.3pt; font-weight:bold; }
+  .tag.p1 { background:#fde8e8; color:#9b1c1c; }
+  .tag.p2 { background:#fff3cd; color:#85640a; }
+  .tag.p3 { background:#eef1f4; color:#55606b; }
+  .tag.dep { background:#e6effa; color:#1d4e89; }
+  pre.keep { break-inside:avoid; }
+  .tag.new { background:#e8f7f4; color:#0b6b5a; }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <div class="eyebrow">CheckCadete &middot; Especificação de backend</div>
+  <h1>Endpoints de Relatórios e Gráficos<br>Eventos Geridos</h1>
+  <div class="sub">O que cada endpoint deve fazer e devolver para alimentar o painel, os relatórios
+    (PDF/CSV) e os gráficos do módulo Gestão de Eventos.</div>
+  <div class="rule"></div>
+  <div class="meta">
+    <div><b>Para:</b> equipa de backend &mdash; checkcadeteapi</div>
+    <div><b>De:</b> equipa de frontend &mdash; checkcadeteadmin</div>
+    <div><b>Âmbito:</b> apenas eventos geridos (<code>ManagedEvent</code>)</div>
+    <div><b>Versão:</b> 1.0 &middot; 1 de Outubro de 2026</div>
+  </div>
+</section>
+
+<h2>1. Resumo</h2>
+<p>Hoje o módulo Gestão de Eventos já tem <code>GET /managed-events/:eventId/attendance/summary</code>,
+mas o painel ainda conta presentes, ausentes e &laquo;na escola agora&raquo; a partir da lista completa de
+participantes. O <b>Relatório Geral</b> faz um pedido por evento para somar tudo. Não há gráficos
+porque não há dados agregados no tempo. Pede-se:</p>
+
+<table>
+  <tr><th>#</th><th>Rota</th><th>Estado</th><th>Serve</th></tr>
+  <tr><td>G1</td><td><code>GET /managed-events/:eventId/attendance/summary</code></td><td><span class="tag p2">alargar</span></td><td>Cartões do painel do evento; distribuições por categoria, tipo e instituição.</td></tr>
+  <tr><td>G2</td><td><code>GET /managed-events/:eventId/reports/participants</code></td><td><span class="tag new">novo</span></td><td>Os seis relatórios do evento (Lista, Presentes, Ausentes, Entradas, Saídas, Por Instituição) em JSON ou CSV.</td></tr>
+  <tr><td>G3</td><td><code>GET /managed-events/:eventId/attendance/timeline</code></td><td><span class="tag new">novo</span></td><td>Gráficos de fluxo de entradas/saídas e de ocupação ao longo do evento.</td></tr>
+  <tr><td>G4</td><td><code>GET /managed-events/reports/overview</code></td><td><span class="tag new">novo</span></td><td>Relatório Geral (PDF) e gráficos de todos os eventos: por tipo, estado e mês.</td></tr>
+  <tr><td>G5</td><td><code>GET /managed-events/:eventId/reviews/summary</code></td><td><span class="tag dep">depende</span></td><td>Avaliações dos participantes. O módulo <code>reviews</code> existe mas está vazio.</td></tr>
+</table>
+
+<h2>2. Convenções comuns</h2>
+<table>
+  <tr><th style="width:24%">Item</th><th>Regra</th></tr>
+  <tr><td>Prefixo</td><td><code>/api/v1</code>, como o resto da API.</td></tr>
+  <tr><td>Autenticação</td><td>Cookie <code>access_token</code>, papéis <code>STAFF</code> e <code>ADMIN</code>. Outros &rarr; <code>403</code>.</td></tr>
+  <tr><td>Evento inexistente</td><td><code>404</code> &laquo;Evento gerido não encontrado.&raquo; (como já faz o <code>summary</code>).</td></tr>
+  <tr><td>Período</td><td><code>?from=</code> e <code>?to=</code> em ISO 8601 sobre <code>ManagedEvent.date</code>. <code>from &gt; to</code> &rarr; <code>400</code>.</td></tr>
+  <tr><td>Fuso horário</td><td>Horas e agrupamentos em <code>Africa/Luanda</code>.</td></tr>
+  <tr><td>Percentagens</td><td>Inteiros arredondados (0&ndash;100) nos endpoints novos. Avaliações com uma casa decimal.</td></tr>
+  <tr><td>Sem dados</td><td><code>0</code> e listas vazias, nunca <code>null</code> em campos numéricos.</td></tr>
+  <tr><td>Cálculo</td><td>Na base de dados (<code>count</code>, <code>groupBy</code>, <code>_avg</code>). Nunca um pedido por evento ou por participante.</td></tr>
+</table>
+
+<div class="callout"><span class="t">Definições usadas em todo o documento</span>
+  <b>registados</b> = <code>ManagedEventParticipant</code> do evento &middot;
+  <b>presentes</b> = <code>checkedInAt</code> preenchido &middot;
+  <b>ausentes</b> = <code>checkedInAt</code> vazio &middot;
+  <b>saíram</b> = <code>checkedOutAt</code> preenchido &middot;
+  <b>na escola agora</b> = presentes &minus; saíram &middot;
+  <b>permanência</b> = <code>checkedOutAt &minus; checkedInAt</code>, em minutos.
+  <br>Atenção: nos eventos da Intra &laquo;presente&raquo; exige check-in <u>e</u> check-out; aqui basta o check-in, como já faz o <code>summary</code> actual.</div>
+
+<!-- ===================================================== G1 -->
+<h2 class="newpage">3. Por evento</h2>
+
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/:eventId/attendance/summary</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Continuar a devolver o resumo de presenças que já devolve, e acrescentar as distribuições
+      e a permanência média. Assim um único pedido serve os cartões do painel e os gráficos
+      circulares/barras do evento.</div>
+    <p class="repl">Substitui: <b>selectedEventStats</b> em <code>src/app/backoffice/gestao-eventos/page.tsx</code>, que conta a partir de todos os participantes carregados.</p>
+    <h4>O que acrescentar</h4>
+    <ul>
+      <li>Manter <code>event</code> e <code>summary</code> exactamente como estão (não partir o cliente actual).</li>
+      <li><code>summary.averageStayMinutes</code>: média da permanência de quem tem check-in e check-out.</li>
+      <li><code>summary.lastCheckinAt</code>: hora da última entrada (ou <code>null</code> se ninguém entrou &mdash; é data, não número).</li>
+      <li><code>byType</code>: <code>STUDENT</code> e <code>EXTERNAL</code>, sempre os dois.</li>
+      <li><code>byCategory</code>: todas as categorias com participantes, por <code>registered</code> desc.</li>
+      <li><code>byInstitution</code>: participantes externos agrupados por <code>institution</code>; vazia ou nula &rarr; <code>"Sem instituição"</code>.</li>
+      <li>Em cada grupo: <code>registered</code>, <code>present</code>, <code>absent</code>, <code>attendanceRate</code> (inteiro).</li>
+    </ul>
+<pre>{
+  "event": { "id": "cm_event_123", "name": "Hackathon de IA", "status": "ACTIVE" },
+  "summary": {
+    "totalParticipants": 150,
+    "totalPresent": 112,
+    "totalAbsent": 38,
+    "totalCheckedOut": 64,
+    "totalStillPresent": 48,
+    "attendanceRate": 74.67,
+    "averageStayMinutes": 186,
+    "lastCheckinAt": "2026-10-01T10:42:00.000Z"
+  },
+  "byType": [
+    { "type": "STUDENT",  "registered": 110, "present": 90, "absent": 20, "attendanceRate": 82 },
+    { "type": "EXTERNAL", "registered": 40,  "present": 22, "absent": 18, "attendanceRate": 55 }
+  ],
+  "byCategory": [
+    { "category": "PARTICIPANTE", "registered": 120, "present": 95, "absent": 25, "attendanceRate": 79 },
+    { "category": "MENTOR",       "registered": 18,  "present": 12, "absent": 6,  "attendanceRate": 67 }
+  ],
+  "byInstitution": [
+    { "institution": "Universidade Agostinho Neto", "registered": 14, "present": 9, "absent": 5, "attendanceRate": 64 }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:40%">Ecrã / gráfico</th><th>Campos</th></tr>
+      <tr><td>Painel do evento &mdash; 4 cartões (Participantes, Presentes, Ausentes, Na Escola Agora)</td><td><code>summary.totalParticipants</code>, <code>totalPresent</code>, <code>totalAbsent</code>, <code>totalStillPresent</code></td></tr>
+      <tr><td>Gráfico circular &laquo;Presentes &times; Ausentes&raquo;</td><td><code>summary.totalPresent</code>, <code>summary.totalAbsent</code></td></tr>
+      <tr><td>Barras &laquo;Presença por categoria&raquo;</td><td><code>byCategory[].category</code> &times; <code>present</code>/<code>absent</code></td></tr>
+      <tr><td>Circular &laquo;Estudantes &times; Externos&raquo;</td><td><code>byType[]</code></td></tr>
+      <tr><td>Relatório &laquo;Participação por Instituição&raquo;</td><td><code>byInstitution[]</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ===================================================== G2 -->
+<div class="endpoint newpage">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/:eventId/reports/participants?kind=&amp;format=json|csv&amp;category=&amp;type=</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Gerar as linhas de cada um dos seis relatórios do evento, já filtradas, ordenadas e com a
+      permanência calculada. Com <code>format=csv</code>, devolver o ficheiro pronto a transferir.</div>
+    <p class="repl">Substitui: <b>getReportRows</b> e <b>exportReportCsv</b> em <code>gestao-eventos/page.tsx</code>.</p>
+    <h4>Valores de <code>kind</code></h4>
+    <table>
+      <tr><th style="width:18%">kind</th><th style="width:28%">Filtro</th><th>Colunas</th><th style="width:18%">Ordem</th></tr>
+      <tr><td><code>list</code></td><td>todos</td><td>nome, email, categoria, instituição, estado (<code>PRESENT</code> / <code>LEFT</code> / <code>ABSENT</code>)</td><td>nome</td></tr>
+      <tr><td><code>present</code></td><td>com check-in</td><td>nome, categoria, entrada, saída</td><td>entrada</td></tr>
+      <tr><td><code>absent</code></td><td>sem check-in</td><td>nome, email, categoria</td><td>nome</td></tr>
+      <tr><td><code>checkins</code></td><td>com check-in</td><td>nome, categoria, hora de entrada</td><td>entrada</td></tr>
+      <tr><td><code>checkouts</code></td><td>com check-out</td><td>nome, categoria, hora de saída, permanência (min)</td><td>saída</td></tr>
+      <tr><td><code>institution</code></td><td>todos</td><td>instituição, registados, presentes, taxa</td><td>registados desc.</td></tr>
+    </table>
+    <ul>
+      <li><code>kind</code> por omissão <code>list</code>; inválido &rarr; <code>400</code>.</li>
+      <li>JSON: <code>{ kind, event, totals, data }</code>, sem paginação &mdash; é para exportar tudo.</li>
+      <li>CSV: <code>Content-Type: text/csv; charset=utf-8</code>, BOM UTF-8 (para o Excel ler acentos), separador <code>;</code>, campos entre aspas, e <code>Content-Disposition: attachment; filename="&lt;kind&gt;-&lt;evento&gt;.csv"</code>.</li>
+    </ul>
+<pre class="keep">{
+  "kind": "checkouts",
+  "event": { "id": "cm_event_123", "name": "Hackathon de IA", "date": "2026-10-01T08:00:00.000Z" },
+  "totals": { "rows": 64 },
+  "data": [
+    { "participantId": "cmp1", "name": "Ana Lopes", "email": "ana@uan.ao",
+      "category": "PARTICIPANTE", "type": "EXTERNAL", "institution": "UAN",
+      "checkedInAt": "2026-10-01T08:12:00.000Z",
+      "checkedOutAt": "2026-10-01T11:40:00.000Z",
+      "stayMinutes": 208 }
+  ]
+}</pre>
+    <div class="callout warn"><span class="t">Porquê gerar o CSV no servidor</span>
+      O CSV actual junta colunas com <code>row.join(",")</code> sem aspas: um nome ou instituição com
+      vírgula (&laquo;Universidade Agostinho Neto, FCUAN&raquo;) desloca as colunas todas.</div>
+  </div>
+</div>
+
+<!-- ===================================================== G3 -->
+<div class="endpoint newpage">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/:eventId/attendance/timeline?interval=15|30|60</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver, em intervalos de <code>interval</code> minutos (por omissão 30), quantas pessoas
+      entraram, quantas saíram e quantas estavam dentro no fim de cada intervalo. Serve os
+      gráficos do dia do evento.</div>
+    <ul>
+      <li>Fonte: <code>ManagedEventAttendance</code> (<code>action</code>, <code>occurredAt</code>). Ignorar registos repetidos: contar a primeira entrada e a última saída de cada participante.</li>
+      <li>Janela: do primeiro ao último registo, arredondados ao intervalo. Intervalos sem movimentos entram a zero.</li>
+      <li><code>inside</code> = entradas acumuladas &minus; saídas acumuladas, até ao fim desse intervalo.</li>
+      <li><code>peak</code>: o intervalo com o maior <code>inside</code>.</li>
+      <li><code>interval</code> fora de 15/30/60 &rarr; <code>400</code>.</li>
+    </ul>
+<pre class="keep">{
+  "interval": 30,
+  "peak": { "at": "2026-10-01T10:30:00.000Z", "inside": 97 },
+  "points": [
+    { "at": "2026-10-01T08:00:00.000Z", "checkins": 41, "checkouts": 0,  "inside": 41 },
+    { "at": "2026-10-01T08:30:00.000Z", "checkins": 35, "checkouts": 2,  "inside": 74 },
+    { "at": "2026-10-01T09:00:00.000Z", "checkins": 0,  "checkouts": 0,  "inside": 74 }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:40%">Gráfico</th><th>Eixo X &times; eixo Y</th></tr>
+      <tr><td>Barras &laquo;Fluxo de entradas e saídas&raquo;</td><td><code>at</code> &times; <code>checkins</code>, <code>checkouts</code></td></tr>
+      <tr><td>Linha &laquo;Pessoas no campus&raquo;</td><td><code>at</code> &times; <code>inside</code> (com marca no <code>peak</code>)</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ===================================================== G4 -->
+<h2 class="newpage">4. Todos os eventos</h2>
+
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/reports/overview?from=&amp;to=&amp;type=&amp;status=</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver o Relatório Geral da Gestão de Eventos: totais de todos os eventos do período,
+      distribuições para gráficos, destaques e a tabela por evento.</div>
+    <p class="repl">Substitui: <b>exportGeneralReportPdf</b> em <code>gestao-eventos/page.tsx</code>, que faz um pedido de participantes por evento e conta como zero os que falham.</p>
+    <p class="repl">Atenção à rota: registá-la <b>antes</b> de <code>GET /managed-events/:id</code> no controller, senão <code>reports</code> é lido como id.</p>
+    <h4>Regras</h4>
+    <ul>
+      <li>Filtros opcionais: período sobre <code>date</code>, <code>type</code> e <code>status</code>. Por omissão, eventos <code>CANCELLED</code> ficam de fora dos totais de presença (contam só em <code>byStatus</code>).</li>
+      <li><code>totals.attendanceRate</code> = soma dos presentes / soma dos registados (ponderada).</li>
+      <li><code>byStatus</code> traz sempre os quatro estados; <code>byMonth</code> traz todos os meses do período, a zero se vazios.</li>
+      <li><code>highlights.mostFrequentType</code>: tipo com mais eventos. <code>highlights.busiestEvent</code>: evento com mais presentes. <code>highlights.lowestAttendance</code>: evento concluído com menor taxa (com pelo menos 1 registado).</li>
+      <li><code>events</code> do mais recente para o mais antigo.</li>
+    </ul>
+<pre>{
+  "period": { "from": "2026-01-01T00:00:00.000Z", "to": "2026-12-31T23:59:59.999Z" },
+  "totals": {
+    "events": 18,
+    "registered": 2140,
+    "present": 1610,
+    "absent": 530,
+    "attendanceRate": 75,
+    "students": 1500,
+    "externals": 640,
+    "averageStayMinutes": 172
+  },
+  "byStatus": [
+    { "status": "PLANNED", "events": 4 }, { "status": "ACTIVE", "events": 1 },
+    { "status": "CONCLUDED", "events": 12 }, { "status": "CANCELLED", "events": 1 }
+  ],
+  "byType": [
+    { "type": "HACKATHON", "events": 5, "registered": 900, "present": 720, "attendanceRate": 80 }
+  ],
+  "byMonth": [
+    { "month": "2026-09", "events": 3, "registered": 410, "present": 300, "attendanceRate": 73 }
+  ],
+  "highlights": {
+    "mostFrequentType": { "type": "WORKSHOP", "events": 7 },
+    "busiestEvent":     { "id": "cm_event_123", "name": "Hackathon de IA", "present": 112 },
+    "lowestAttendance": { "id": "cm_event_088", "name": "Palestra RH", "attendanceRate": 31 }
+  },
+  "events": [
+    { "id": "cm_event_123", "name": "Hackathon de IA", "type": "HACKATHON",
+      "date": "2026-10-01T08:00:00.000Z", "status": "ACTIVE", "location": "Auditório",
+      "registered": 150, "present": 112, "absent": 38, "attendanceRate": 75 }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:40%">Ecrã / gráfico</th><th>Campos</th></tr>
+      <tr><td>Relatório Geral (PDF) &mdash; 4 cartões</td><td><code>totals.events</code>, <code>totals.present</code>, <code>totals.absent</code>, <code>totals.attendanceRate</code></td></tr>
+      <tr><td>Relatório Geral &mdash; Destaques</td><td><code>highlights</code></td></tr>
+      <tr><td>Relatório Geral &mdash; tabela de eventos</td><td><code>events[]</code></td></tr>
+      <tr><td>Circular &laquo;Eventos por estado&raquo;</td><td><code>byStatus[]</code></td></tr>
+      <tr><td>Barras &laquo;Presença por tipo de evento&raquo;</td><td><code>byType[].type</code> &times; <code>attendanceRate</code></td></tr>
+      <tr><td>Linha &laquo;Evolução mensal&raquo;</td><td><code>byMonth[].month</code> &times; <code>registered</code>, <code>present</code></td></tr>
+      <tr><td>Circular &laquo;Estudantes &times; Externos&raquo;</td><td><code>totals.students</code>, <code>totals.externals</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ===================================================== G5 -->
+<div class="endpoint newpage">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/:eventId/reviews/summary</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Resumir as avaliações dos participantes (<code>ManagedEventParticipantReview</code>): média,
+      distribuição das notas e comentários mais recentes.</div>
+    <div class="callout warn"><span class="t">Depende de trabalho em falta</span>
+      O modelo existe, mas <code>reviews.controller.ts</code> e <code>reviews.service.ts</code> estão vazios:
+      ainda não há forma de criar avaliações. Este endpoint só faz sentido depois disso.</div>
+    <ul>
+      <li><code>averageRating</code> com uma casa decimal; <code>responseRate</code> = avaliações / presentes (inteiro).</li>
+      <li><code>distribution</code>: sempre as notas 1 a 5, a zero se vazias.</li>
+      <li><code>byCategory</code>: média por categoria de participante.</li>
+      <li><code>latestComments</code>: os 10 mais recentes com comentário não vazio.</li>
+    </ul>
+<pre class="keep">{
+  "averageRating": 4.4,
+  "ratingCount": 76,
+  "responseRate": 68,
+  "distribution": [
+    { "rating": 1, "count": 1 }, { "rating": 2, "count": 2 }, { "rating": 3, "count": 8 },
+    { "rating": 4, "count": 21 }, { "rating": 5, "count": 44 }
+  ],
+  "byCategory": [ { "category": "MENTOR", "averageRating": 4.7, "ratingCount": 11 } ],
+  "latestComments": [
+    { "participantId": "cmp1", "name": "Ana Lopes", "rating": 5,
+      "comment": "Muito bem organizado.", "createdAt": "2026-10-01T18:02:00.000Z" }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:40%">Ecrã / gráfico</th><th>Campos</th></tr>
+      <tr><td>Cartões &laquo;Avaliação média&raquo; e &laquo;Taxa de resposta&raquo;</td><td><code>averageRating</code>, <code>responseRate</code></td></tr>
+      <tr><td>Barras &laquo;Distribuição das notas&raquo;</td><td><code>distribution[]</code></td></tr>
+      <tr><td>Lista de comentários</td><td><code>latestComments[]</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<h2>5. Pontos a ter em atenção</h2>
+<div class="callout warn"><span class="t">Taxa de presença com dois formatos</span>
+  O <code>summary</code> actual devolve <code>attendanceRate</code> com duas casas decimais (<code>74.67</code>);
+  os endpoints novos usam inteiros. Não alterar o existente para não partir o cliente, mas os novos
+  ficam todos em inteiros.</div>
+<div class="callout"><span class="t">Índices recomendados</span>
+  Já existem <code>ManagedEventParticipant(managedEventId)</code> e <code>ManagedEventAttendance(participantId, occurredAt)</code>.
+  Acrescentar <code>ManagedEventParticipant(managedEventId, checkedInAt)</code> e <code>(managedEventId, institution)</code>.</div>
+
+</body>
+</html>

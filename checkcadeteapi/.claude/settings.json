@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem src/modules -Name; Get-ChildItem -Recurse -Filter schema.prisma -Path . -Exclude node_modules -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch 'node_modules' } | Select-Object -ExpandProperty FullName; Get-Content package.json | Select-String -Pattern '\"\\(@nestjs|ioredis|redis|bull|socket|@slack|minio|@aws|prisma|@prisma\\)')",
+      "Bash(grep -E \"^\\(sharp|qrcode|pdfkit|file-type\\)$\")",
+      "Bash(grep -E '^\\(CREATE|ALTER|DROP\\)' __TRACKED_VAR__/diff.sql)",
+      "Bash(npx jest *)",
+      "Bash(npx prisma *)",
+      "Bash(grep -v -E \"^\\\\s*$|│|┌|└\")",
+      "Bash(npx eslint *)",
+      "Bash(npm run *)",
+      "Bash(timeout 125 bash -c 'until grep -q '\\\\''event: occupancy'\\\\'' '\\\\''C:/Users/anton/AppData/Local/Temp/claude/c--Users-anton-Desktop-projects-checkcadeteapi/bad2cdd0-475c-4f7e-b5be-4700ecd65f53/scratchpad/sse2.txt'\\\\''; do sleep 5; done')"
+    ]
+  }
+}

@@ -1,0 +1,1401 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>API de Feedback de Visitas — Especificação</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+
+  :root {
+    --ink: #1a1a1a;
+    --muted: #5a5a5a;
+    --line: #d8d8d8;
+    --accent: #0d9b83;
+    --accent-soft: #e8f7f4;
+    --code-bg: #f6f7f8;
+    --warn-bg: #fff8e6;
+    --warn-line: #e0a900;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.5;
+    color: var(--ink);
+    margin: 0;
+  }
+
+  h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
+
+  h1 { font-size: 22pt; letter-spacing: -0.4pt; }
+  h2 {
+    font-size: 13pt;
+    margin: 20pt 0 8pt;
+    padding-bottom: 4pt;
+    border-bottom: 1.5pt solid var(--accent);
+    break-after: avoid;
+  }
+  h3 { font-size: 10.5pt; margin: 14pt 0 5pt; break-after: avoid; }
+  h4 { font-size: 9.5pt; margin: 10pt 0 3pt; color: var(--muted);
+       text-transform: uppercase; letter-spacing: 0.5pt; break-after: avoid; }
+
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+
+  code, .mono {
+    font-family: "DejaVu Sans Mono", "Courier New", monospace;
+    font-size: 8.5pt;
+  }
+  p code, li code, td code {
+    background: var(--code-bg);
+    padding: 0.5pt 2.5pt;
+    border-radius: 2pt;
+  }
+
+  pre {
+    background: var(--code-bg);
+    border-left: 2.5pt solid var(--accent);
+    padding: 7pt 9pt;
+    margin: 0 0 9pt;
+    font-family: "DejaVu Sans Mono", "Courier New", monospace;
+    font-size: 8pt;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    orphans: 4;
+    widows: 4;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 10pt;
+    font-size: 8.5pt;
+  }
+  th {
+    background: #ececec;
+    text-align: left;
+    padding: 4pt 5pt;
+    border: 0.5pt solid var(--line);
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.3pt;
+  }
+  td {
+    padding: 3.5pt 5pt;
+    border: 0.5pt solid var(--line);
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #fafafa; }
+  .nowrap { white-space: nowrap; }
+
+  .capa {
+    padding-top: 55mm;
+    break-after: page;
+  }
+  .capa .eyebrow {
+    font-size: 8.5pt; letter-spacing: 2pt; text-transform: uppercase;
+    color: var(--accent); font-weight: bold; margin-bottom: 10pt;
+  }
+  .capa .sub { font-size: 12pt; color: var(--muted); margin-top: 8pt; }
+  .capa .meta { margin-top: 40pt; font-size: 9pt; color: var(--muted); }
+  .capa .meta div { margin-bottom: 3pt; }
+  .capa .rule { width: 60pt; height: 3pt; background: var(--accent); margin: 18pt 0; }
+
+  .callout {
+    background: var(--accent-soft);
+    border-left: 2.5pt solid var(--accent);
+    padding: 7pt 9pt;
+    margin: 0 0 9pt;
+    break-inside: avoid;
+  }
+  .callout.warn { background: var(--warn-bg); border-left-color: var(--warn-line); }
+  .callout .t { font-weight: bold; display: block; margin-bottom: 2pt; }
+
+  .endpoint {
+    border: 0.5pt solid var(--line);
+    margin: 0 0 12pt;
+  }
+  .endpoint > .head { break-after: avoid; }
+  .endpoint > .head {
+    background: #f2f2f2;
+    padding: 5pt 8pt;
+    border-bottom: 0.5pt solid var(--line);
+    font-family: "DejaVu Sans Mono", "Courier New", monospace;
+    font-size: 9pt;
+  }
+  .endpoint > .body { padding: 8pt; }
+  .verb {
+    display: inline-block; padding: 1pt 5pt; border-radius: 2pt;
+    color: #fff; font-weight: bold; font-size: 7.5pt; margin-right: 5pt;
+    font-family: Helvetica, Arial, sans-serif; letter-spacing: 0.5pt;
+  }
+  .verb.get { background: #2563a8; }
+  .verb.post { background: #1e8e5a; }
+  .verb.patch { background: #b3701a; }
+  .verb.delete { background: #b02a2a; }
+  .auth {
+    float: right; font-family: Helvetica, Arial, sans-serif;
+    font-size: 7.5pt; color: var(--muted); padding-top: 1pt;
+  }
+
+  .toc { font-size: 9.5pt; }
+  .toc li { margin-bottom: 4pt; }
+  .toc .n { display: inline-block; width: 22pt; color: var(--accent); font-weight: bold; }
+
+  .flow { display: flex; align-items: stretch; gap: 0; margin: 4pt 0 12pt; }
+  .flow .box {
+    flex: 1; border: 0.5pt solid var(--line); padding: 7pt; text-align: center;
+    background: #fafafa;
+  }
+  .flow .box .ttl { font-weight: bold; font-size: 9pt; display: block; }
+  .flow .box .desc { font-size: 7.5pt; color: var(--muted); display: block; margin-top: 2pt; }
+  .flow .arrow {
+    display: flex; align-items: center; padding: 0 6pt;
+    font-size: 13pt; color: var(--accent); font-weight: bold;
+  }
+
+  .avoid { break-inside: avoid; }
+  .newpage { break-before: page; }
+  .tag {
+    display: inline-block; font-size: 7pt; padding: 0.5pt 4pt; border-radius: 2pt;
+    text-transform: uppercase; letter-spacing: 0.3pt; font-weight: bold;
+  }
+  .tag.req { background: #fde8e8; color: #9b1c1c; }
+  .tag.opt { background: #eef1f4; color: #55606b; }
+  .tag.dec { background: #fff3cd; color: #85640a; }
+</style>
+</head>
+<body>
+
+<!-- ============================ CAPA ============================ -->
+<section class="capa">
+  <div class="eyebrow">CheckCadete &middot; Documento de integração</div>
+  <h1>API de Feedback de Visitas</h1>
+  <div class="rule"></div>
+  <div class="sub">
+    Tudo o que o backend precisa para receber as avaliações submetidas no site
+    de parcerias (42ping) e servi-las ao painel administrativo.
+  </div>
+  <div class="meta">
+    <div><strong>Para:</strong> equipa de backend — <span class="mono">checkcadeteapi</span> (NestJS + Prisma + PostgreSQL)</div>
+    <div><strong>De:</strong> equipa de frontend — <span class="mono">checkcadeteadmin</span> / <span class="mono">42ping</span></div>
+    <div><strong>Versão:</strong> 1.0</div>
+    <div><strong>Data:</strong> 24 de Setembro de 2026</div>
+  </div>
+  <div class="meta" style="margin-top:22pt; border-top:0.5pt solid var(--line); padding-top:10pt;">
+    <div>O painel administrativo já está construído e a funcionar sobre dados de
+    exemplo. Este documento descreve o contrato que falta para o ligar a dados reais.</div>
+  </div>
+</section>
+
+<!-- ============================ ÍNDICE ============================ -->
+<h2>Índice</h2>
+<ol class="toc" style="list-style:none; padding-left:0;">
+  <li><span class="n">1.</span> Objectivo e âmbito</li>
+  <li><span class="n">2.</span> As três peças e o que existe hoje</li>
+  <li><span class="n">3.</span> Três decisões a fechar antes de começar</li>
+  <li><span class="n">4.</span> Modelo de dados (Prisma)</li>
+  <li><span class="n">5.</span> Dicionário de campos</li>
+  <li><span class="n">6.</span> Listas de valores</li>
+  <li><span class="n">7.</span> Endpoints</li>
+  <li><span class="n">8.</span> DTOs</li>
+  <li><span class="n">9.</span> Regras de validação</li>
+  <li><span class="n">10.</span> Segurança do endpoint público</li>
+  <li><span class="n">11.</span> Contrato de erros</li>
+  <li><span class="n">12.</span> O que muda do lado do frontend</li>
+  <li><span class="n">13.</span> Faseamento e checklist de aceitação</li>
+</ol>
+
+<!-- ============================ 1 ============================ -->
+<h2>1. Objectivo e âmbito</h2>
+
+<p>
+  As organizações que visitam o campus preenchem uma avaliação em seis etapas no
+  site público de parcerias (<span class="mono">42ping</span>). Hoje essa submissão
+  <strong>não chega a lado nenhum</strong>: a função <span class="mono">submit()</span>
+  em <span class="mono">src/components/layout/EvaluationProvider.tsx</span> simula a
+  latência e mostra o ecrã de conclusão. O que o convidado escreve perde-se.
+</p>
+
+<p>
+  Do outro lado, o painel administrativo já tem o módulo completo de gestão desse
+  feedback — resumo, análise, oportunidades comerciais e relatório em PDF — mas
+  alimentado por um ficheiro de dados de exemplo.
+</p>
+
+<p><strong>Este documento pede ao backend três coisas:</strong></p>
+<ol>
+  <li>Um endpoint <strong>público</strong> que receba e guarde a submissão do formulário.</li>
+  <li>Endpoints <strong>protegidos</strong> que devolvam essas submissões ao painel, com paginação e filtros.</li>
+  <li>Um mecanismo de <strong>convite</strong> que ligue cada submissão ao evento/visita que lhe deu origem.</li>
+</ol>
+
+<p><strong>Fora de âmbito:</strong> o cálculo das médias, NPS e recomendações — isso já
+acontece no painel e está explicado na secção 7.6. Também não se pede alteração
+nenhuma aos módulos existentes de eventos, refeições ou utilizadores.</p>
+
+<!-- ============================ 2 ============================ -->
+<h2>2. As três peças e o que existe hoje</h2>
+
+<div class="flow">
+  <div class="box">
+    <span class="ttl">42ping</span>
+    <span class="desc">Site público de parcerias<br>Next.js &middot; pt/en<br>Formulário de 6 etapas</span>
+  </div>
+  <div class="arrow">&rarr;</div>
+  <div class="box">
+    <span class="ttl">checkcadeteapi</span>
+    <span class="desc">NestJS + Prisma<br>PostgreSQL<br><strong>a construir</strong></span>
+  </div>
+  <div class="arrow">&rarr;</div>
+  <div class="box">
+    <span class="ttl">checkcadeteadmin</span>
+    <span class="desc">Backoffice<br>Gestão de Eventos &gt; Feedback<br><strong>já construído</strong></span>
+  </div>
+</div>
+
+<table>
+  <tr>
+    <th style="width:22%">Peça</th>
+    <th style="width:38%">Estado hoje</th>
+    <th style="width:40%">Ficheiros de referência</th>
+  </tr>
+  <tr>
+    <td><strong>42ping</strong><br><span style="color:var(--muted)">site de parcerias</span></td>
+    <td>Formulário completo e validado, em português e inglês. A submissão é simulada — não há chamada de rede.</td>
+    <td class="mono" style="font-size:7.5pt">
+      src/lib/evaluation.ts<br>
+      src/lib/i18n/pt.ts<br>
+      src/components/layout/EvaluationProvider.tsx
+    </td>
+  </tr>
+  <tr>
+    <td><strong>checkcadeteapi</strong><br><span style="color:var(--muted)">backend</span></td>
+    <td>Não tem nada de feedback de visitas. Tem <span class="mono">EventRating</span> e <span class="mono">EventComment</span>, que são outra coisa: avaliações de <em>estudantes</em> a eventos da Intra.</td>
+    <td class="mono" style="font-size:7.5pt">
+      prisma/schema.prisma<br>
+      src/modules/events/
+    </td>
+  </tr>
+  <tr>
+    <td><strong>checkcadeteadmin</strong><br><span style="color:var(--muted)">backoffice</span></td>
+    <td>Módulo completo a funcionar sobre dados de exemplo. Espera exactamente o modelo desta especificação.</td>
+    <td class="mono" style="font-size:7.5pt">
+      src/lib/feedback-visitas.ts<br>
+      src/lib/mock-feedback-visitas.ts<br>
+      src/components/events/FeedbackVisitas.tsx
+    </td>
+  </tr>
+</table>
+
+<div class="callout warn">
+  <span class="t">Documento irmão &mdash; ler primeiro</span>
+  <span class="mono">checkcadeteadmin/docs/BACKEND_GESTAO_EVENTOS.md</span> especifica o
+  módulo de <strong>Gestão de Eventos</strong> (models <span class="mono">ManagedEvent</span>,
+  <span class="mono">EventGuest</span>, credenciais QR, check-in e envio de convites por
+  e-mail/WhatsApp). Este documento <strong>assenta nesse</strong>: o feedback pendura-se
+  nos convidados e nos eventos aí definidos, em vez de criar um sistema paralelo.
+  Sempre que este PDF diz &laquo;§6.5 do documento de gestão de eventos&raquo;, é a esse
+  ficheiro que se refere.
+</div>
+
+<div class="callout">
+  <span class="t">O modelo já está escrito em TypeScript</span>
+  O ficheiro <span class="mono">checkcadeteadmin/src/lib/feedback-visitas.ts</span> tem
+  o modelo, os rótulos e as listas de valores exactamente como este documento os
+  descreve. Vale a pena abri-lo ao lado — poupa transcrições.
+</div>
+
+<!-- ============================ 3 ============================ -->
+<h2 class="newpage">3. Três decisões a fechar antes de começar</h2>
+
+<p>
+  O resto do documento assume as respostas recomendadas. Se a equipa decidir
+  diferente, as secções 4 e 7 mudam — por isso convém fechar isto primeiro.
+</p>
+
+<h3><span class="tag dec">Decisão 1</span> &nbsp; Como é que uma submissão sabe a que evento pertence?</h3>
+
+<p>
+  O painel mostra o feedback dentro de cada evento (&laquo;o que acharam do Hackathon
+  de Julho&raquo;). O formulário do 42ping, porém, <strong>não pergunta o evento</strong> —
+  e não deve perguntar: é ruído para quem responde, e o nome que a empresa escrevesse
+  nunca coincidiria com o registo interno.
+</p>
+
+<p>
+  A boa notícia é que o documento de gestão de eventos já resolve metade do problema:
+  cada convidado é um <span class="mono">EventGuest</span>, que já tem
+  <span class="mono">managedEventId</span>, nome, e-mail, instituição e uma máquina de
+  envio de convites por e-mail e WhatsApp (§6.5).
+</p>
+
+<table>
+  <tr><th style="width:26%">Opção</th><th style="width:37%">Como funciona</th><th style="width:37%">Custo</th></tr>
+  <tr>
+    <td><strong>A. Token no <span class="mono">EventGuest</span></strong><br><span class="tag req">recomendada</span></td>
+    <td>Dois campos novos no convidado: <span class="mono">feedbackToken</span> e
+        <span class="mono">feedbackSubmittedAt</span>. O link é
+        <span class="mono" style="font-size:7.5pt">42luanda.com/pt/avaliacao?convite=&lt;token&gt;</span>
+        e vai no mesmo envio que já leva a credencial QR.</td>
+    <td>Dois campos e uma migração. Sem modelo novo, sem sistema de convites paralelo.</td>
+  </tr>
+  <tr>
+    <td>B. Modelo de convite próprio</td>
+    <td>Uma tabela <span class="mono">VisitFeedbackInvite</span> independente dos convidados.</td>
+    <td>Duplica o que <span class="mono">EventGuest</span> já é. Passa a haver duas listas
+        de convidados por evento que podem divergir.</td>
+  </tr>
+  <tr>
+    <td>C. Pela data da visita</td>
+    <td>Adivinhar o evento a partir de <span class="mono">visitDate</span>.</td>
+    <td>Falha quando há dois eventos no mesmo dia. Não recomendado.</td>
+  </tr>
+</table>
+
+<div class="callout">
+  <span class="t">Recomendação: A, com associação manual como rede de segurança</span>
+  O token no convidado dá três coisas de graça: o evento vem de
+  <span class="mono">guest.managedEventId</span>; o formulário pré-preenche-se com o nome
+  e a organização; e <strong>saber quem ainda não respondeu</strong> passa a ser filtrar
+  os convidados com <span class="mono">feedbackSubmittedAt</span> a nulo — sem endpoint novo.
+  <br><br>
+  Mesmo assim, <span class="mono">managedEventId</span> fica anulável na avaliação: quem
+  chega por um link reencaminhado não traz token, e essa resposta não se pode perder. O
+  painel mostra-as numa lista &laquo;por associar&raquo; e o
+  <span class="mono">PATCH /visit-feedback/:id</span> resolve-as à mão.
+</div>
+
+<h3><span class="tag dec">Decisão 2</span> &nbsp; A que evento é que <span class="mono">managedEventId</span> se refere?</h3>
+
+<p>
+  Atenção a esta, porque é fácil escolher mal. O backend tem hoje <strong>eventos da
+  Intra</strong>, com <span class="mono">id</span> numérico — são os eventos em que os
+  estudantes fazem check-in. O módulo &laquo;Gestão de Eventos&raquo; gere
+  <strong>outra coisa</strong>: eventos institucionais com convidados externos
+  (hackathons, visitas, conferências).
+</p>
+
+<p>
+  <span class="mono">managedEventId</span> refere-se ao segundo:
+  <span class="mono">ManagedEvent.id</span> (<span class="mono">cuid</span>), tal como
+  especificado em §4 do documento de gestão de eventos. É chave estrangeira a sério,
+  com <span class="mono">@relation</span>.
+</p>
+
+<div class="callout warn">
+  <span class="t">Ordem de implementação</span>
+  <span class="mono">VisitFeedback</span> depende de <span class="mono">ManagedEvent</span> e
+  <span class="mono">EventGuest</span> existirem. Se o módulo de gestão de eventos ainda
+  não estiver feito, há duas saídas: fazer primeiro os passos 1 e 2 do faseamento desse
+  documento (models + CRUD), ou arrancar com <span class="mono">managedEventId</span> como
+  <span class="mono">String?</span> sem <span class="mono">@relation</span> e acrescentar a
+  chave estrangeira numa migração posterior. A primeira é preferível — a segunda deixa
+  dados órfãos possíveis no intervalo.
+  <br><br>
+  <strong>Não usar o <span class="mono">eventId Int</span> dos eventos da Intra:</strong>
+  são eventos diferentes e a confusão seria difícil de desfazer mais tarde.
+</div>
+
+<h3><span class="tag dec">Decisão 3</span> &nbsp; Os agregados são calculados onde?</h3>
+
+<p>
+  O painel calcula hoje tudo do lado do cliente — NPS, médias por critério, funil de
+  parceria, leads, recomendações — a partir da lista completa. Para as dezenas ou
+  poucas centenas de avaliações que uma escola recebe por ano, isso é instantâneo.
+</p>
+
+<p>
+  <strong>Recomendação: não construir <span class="mono">/summary</span> na primeira
+  versão.</strong> Duplicar a lógica em dois sítios cria divergência — o número do
+  painel deixa de bater certo com o número da API e ninguém sabe qual está errado.
+  Vale a pena reabrir quando passarem de ~2000 submissões, e nessa altura a secção 7.6
+  já tem o contrato desenhado.
+</p>
+
+<!-- ============================ 4 ============================ -->
+<h2>4. Modelo de dados (Prisma)</h2>
+
+<p>
+  Segue as convenções do <span class="mono">schema.prisma</span> actual: <span class="mono">cuid()</span>
+  como chave, <span class="mono">createdAt</span>/<span class="mono">updatedAt</span>,
+  enums em maiúsculas e índices nos campos por que se filtra.
+</p>
+
+<h3>4.1 Modelo principal</h3>
+
+<pre>model VisitFeedback {
+  id String @id @default(cuid())
+
+  // Evento da gestão de eventos (ManagedEvent, ver documento irmão §4).
+  // Anulável: uma submissão sem token chega sem evento e associa-se à mão.
+  managedEventId String?
+  managedEvent   ManagedEvent? @relation(
+    fields: [managedEventId], references: [id], onDelete: SetNull)
+
+  // Convidado que respondeu, quando a submissão veio por link com token.
+  // @unique garante uma avaliação por convidado — é o que torna a segunda
+  // submissão do mesmo link um 409 sem precisar de mais nada.
+  guestId String?     @unique
+  guest   EventGuest? @relation(
+    fields: [guestId], references: [id], onDelete: SetNull)
+
+  submittedAt DateTime @default(now())
+  locale      String   @default("pt")  // idioma em que o formulário foi preenchido
+
+  // --- Etapa 1: organização e representante ---
+  companyName        String
+  sector             VisitSector?
+  representativeName String
+  jobTitle           String?
+  email              String
+  phone              String?
+  visitDate          DateTime       @db.Date
+  visitDuration      VisitDuration?
+  participantCount   Int?
+
+  // --- Etapa 2: áreas de interesse ---
+  interestAreas    VisitInterestArea[]
+  partnershipGoals VisitPartnershipGoal[]
+  soughtProfile    String?
+  urgencyLevel     VisitUrgency?
+
+  // --- Etapa 3: o campus (1 a 5) ---
+  ratingFacilities      Int
+  ratingEquipment       Int
+  ratingEnvironment     Int
+  ratingMethodology     Int
+  ratingOrganization    Int
+  knewMethodology       YesNoMaybe?
+  infrastructureComment String?
+
+  // --- Etapa 4: equipa e estudantes (1 a 5) ---
+  ratingReceptiveness   Int
+  ratingPresentation    Int
+  ratingKnowledge       Int
+  ratingProfessionalism Int
+  ratingAutonomy        Int
+  positiveHighlight     String?
+
+  // --- Etapa 5: interesse em parceria ---
+  partnershipInterest YesNoMaybe
+  collaborationTypes  VisitCollaborationType[]
+  startTimeframe      VisitTimeframe?
+  openPositions       Int?
+  acceptsFollowUp     Boolean @default(false)
+  partnershipNotes    String?
+
+  // --- Etapa 6: avaliação final ---
+  overallRating   Int      // 1 a 5
+  npsScore        Int      // 0 a 10
+  strengths       String?
+  improvements    String?
+  allowsPublicUse Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([managedEventId])
+  @@index([submittedAt])
+  @@index([partnershipInterest])
+  @@index([sector])
+}</pre>
+
+<h3>4.2 Dois campos a acrescentar a <span class="mono">EventGuest</span></h3>
+
+<p>
+  Em vez de um modelo de convite próprio, o convite de feedback vive no convidado que
+  já existe. São <strong>dois campos e uma relação</strong>:
+</p>
+
+<pre>model EventGuest {
+  // ... tudo o que já está especificado no documento de gestão de eventos ...
+
+  // Convite para avaliar a visita. Gerado com crypto.randomBytes(24) e
+  // URL-safe — nunca derivado do id nem do e-mail, que são adivinháveis.
+  feedbackToken       String?   @unique
+  feedbackSentAt      DateTime?
+  feedbackSubmittedAt DateTime?
+
+  feedback VisitFeedback?
+}</pre>
+
+<div class="callout">
+  <span class="t">O que estes três campos dispensam</span>
+  <ul style="margin:4pt 0 0">
+    <li>Um modelo <span class="mono">VisitFeedbackInvite</span> e o respectivo CRUD.</li>
+    <li>Um endpoint para saber quem não respondeu: é filtrar os convidados do evento com
+        <span class="mono">feedbackSubmittedAt</span> a nulo.</li>
+    <li>Duplicar nome, e-mail e organização do convidado num segundo sítio, onde ficariam
+        a divergir do primeiro.</li>
+  </ul>
+</div>
+
+<h3>4.3 Enums</h3>
+
+<pre>enum YesNoMaybe { YES  NO  MAYBE }
+
+enum VisitSector {
+  BANKING  TELECOM  ENERGY  TECHNOLOGY  RETAIL  HEALTH
+  EDUCATION  PUBLIC_SECTOR  LOGISTICS  CONSULTING  STARTUP  OTHER
+}
+
+enum VisitDuration { UNDER_1H  ONE_HOUR  TWO_HOURS  HALF_DAY  FULL_DAY }
+
+enum VisitInterestArea {
+  WEB  MOBILE  CYBERSECURITY  DATA  CLOUD  NETWORKS
+  DESIGN  EMBEDDED  BLOCKCHAIN  GAMES  ROBOTICS  SUPPORT
+}
+
+enum VisitPartnershipGoal {
+  RECRUITMENT  INTERNSHIPS  JOINT_PROJECTS  TRAINING
+  SPONSORSHIP  MENTORING  HACKATHONS  TECHNICAL_VISITS
+}
+
+enum VisitCollaborationType {
+  DIRECT_HIRING  INTERNSHIP_PROGRAM  SPONSORED_CHALLENGE
+  EQUIPMENT_DONATION  SCHOLARSHIPS  TALKS  INSTITUTIONAL_AGREEMENT
+}
+
+enum VisitTimeframe { IMMEDIATE  SHORT  MEDIUM  LONG  UNDEFINED }
+
+enum VisitUrgency { EXPLORATORY  THIS_YEAR  ACTIVE  URGENT }</pre>
+
+<div class="callout">
+  <span class="t">Porquê arrays de enum e não tabelas de junção</span>
+  <span class="mono">interestAreas</span>, <span class="mono">partnershipGoals</span> e
+  <span class="mono">collaborationTypes</span> são listas fechadas, curtas, que nunca
+  se consultam isoladamente — só no contexto da avaliação. O PostgreSQL suporta arrays
+  de enum nativamente e o Prisma mapeia-os directamente. Três tabelas de junção aqui
+  seriam três <span class="mono">JOIN</span> por leitura sem nada em troca.
+</div>
+
+<!-- ============================ 5 ============================ -->
+<h2>5. Dicionário de campos</h2>
+
+<p>
+  A coluna <strong>42ping</strong> é o nome do campo no formulário público
+  (<span class="mono">src/lib/evaluation.ts</span>). A coluna <strong>Admin</strong> é o
+  nome no painel (<span class="mono">src/lib/feedback-visitas.ts</span>). A API usa
+  nomes em inglês, como o resto do <span class="mono">checkcadeteapi</span>; a conversão
+  faz-se na camada de cliente do painel, como já acontece com os eventos.
+</p>
+
+<h4>Etapa 1 — organização e representante</h4>
+<table>
+  <tr><th style="width:23%">API</th><th style="width:20%">42ping</th><th style="width:20%">Admin</th><th style="width:13%">Tipo</th><th style="width:24%">Regra</th></tr>
+  <tr><td class="mono">companyName</td><td class="mono">nomeEmpresa</td><td class="mono">nomeEmpresa</td><td>string</td><td><span class="tag req">obrigatório</span> 1–160</td></tr>
+  <tr><td class="mono">sector</td><td class="mono">setor</td><td class="mono">setor</td><td>enum</td><td><span class="tag opt">opcional</span></td></tr>
+  <tr><td class="mono">representativeName</td><td class="mono">nomeRepresentante</td><td class="mono">nomeRepresentante</td><td>string</td><td><span class="tag req">obrigatório</span> 1–120</td></tr>
+  <tr><td class="mono">jobTitle</td><td class="mono">cargo</td><td class="mono">cargo</td><td>string</td><td><span class="tag opt">opcional</span> 0–120</td></tr>
+  <tr><td class="mono">email</td><td class="mono">email</td><td class="mono">email</td><td>string</td><td><span class="tag req">obrigatório</span> e-mail válido</td></tr>
+  <tr><td class="mono">phone</td><td class="mono">telefone</td><td class="mono">telefone</td><td>string</td><td><span class="tag opt">opcional</span> 0–32</td></tr>
+  <tr><td class="mono">visitDate</td><td class="mono">dataVisita</td><td class="mono">dataVisita</td><td>date</td><td><span class="tag req">obrigatório</span> <span class="mono">YYYY-MM-DD</span>, não futura</td></tr>
+  <tr><td class="mono">visitDuration</td><td class="mono">duracaoVisita</td><td class="mono">duracaoVisita</td><td>enum</td><td><span class="tag opt">opcional</span></td></tr>
+  <tr><td class="mono">participantCount</td><td class="mono">numeroParticipantes</td><td class="mono">numeroParticipantes</td><td>int</td><td><span class="tag opt">opcional</span> 1–500 &middot; ver nota A</td></tr>
+</table>
+
+<h4>Etapa 2 — áreas de interesse</h4>
+<table>
+  <tr><th style="width:23%">API</th><th style="width:20%">42ping</th><th style="width:20%">Admin</th><th style="width:13%">Tipo</th><th style="width:24%">Regra</th></tr>
+  <tr><td class="mono">interestAreas</td><td class="mono">areasInteresse</td><td class="mono">areasInteresse</td><td>enum[]</td><td><span class="tag req">obrigatório</span> mín. 1, sem repetidos</td></tr>
+  <tr><td class="mono">partnershipGoals</td><td class="mono">objectivosParceria</td><td class="mono">objectivosParceria</td><td>enum[]</td><td><span class="tag req">obrigatório</span> mín. 1, sem repetidos</td></tr>
+  <tr><td class="mono">soughtProfile</td><td class="mono">perfilProcurado</td><td class="mono">perfilProcurado</td><td>string</td><td><span class="tag opt">opcional</span> 0–1000</td></tr>
+  <tr><td class="mono">urgencyLevel</td><td class="mono">nivelUrgencia</td><td class="mono">nivelUrgencia</td><td>enum</td><td><span class="tag opt">opcional</span></td></tr>
+</table>
+
+<h4>Etapa 3 — o campus</h4>
+<table>
+  <tr><th style="width:23%">API</th><th style="width:20%">42ping</th><th style="width:20%">Admin</th><th style="width:13%">Tipo</th><th style="width:24%">Regra</th></tr>
+  <tr><td class="mono">ratingFacilities</td><td class="mono">notaInstalacoes</td><td class="mono">notaInstalacoes</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingEquipment</td><td class="mono">notaEquipamentos</td><td class="mono">notaEquipamentos</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingEnvironment</td><td class="mono">notaAmbiente</td><td class="mono">notaAmbiente</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingMethodology</td><td class="mono">notaMetodologia</td><td class="mono">notaMetodologia</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingOrganization</td><td class="mono">notaOrganizacao</td><td class="mono">notaOrganizacao</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">knewMethodology</td><td class="mono">conheciaMetodologia</td><td class="mono">conheciaMetodologia</td><td>enum</td><td><span class="tag opt">opcional</span></td></tr>
+  <tr><td class="mono">infrastructureComment</td><td class="mono">comentarioInfra</td><td class="mono">comentarioInfra</td><td>string</td><td><span class="tag opt">opcional</span> 0–2000</td></tr>
+</table>
+
+<h4>Etapa 4 — equipa e estudantes</h4>
+<table>
+  <tr><th style="width:23%">API</th><th style="width:20%">42ping</th><th style="width:20%">Admin</th><th style="width:13%">Tipo</th><th style="width:24%">Regra</th></tr>
+  <tr><td class="mono">ratingReceptiveness</td><td class="mono">notaReceptividade</td><td class="mono">notaReceptividade</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingPresentation</td><td class="mono">notaApresentacao</td><td class="mono">notaApresentacao</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingKnowledge</td><td class="mono">notaConhecimento</td><td class="mono">notaConhecimento</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingProfessionalism</td><td class="mono">notaProfissionalismo</td><td class="mono">notaProfissionalismo</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">ratingAutonomy</td><td class="mono">notaAutonomia</td><td class="mono">notaAutonomia</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">positiveHighlight</td><td class="mono">destaquePositivo</td><td class="mono">destaquePositivo</td><td>string</td><td><span class="tag opt">opcional</span> 0–2000</td></tr>
+</table>
+
+<h4>Etapa 5 — interesse em parceria</h4>
+<table>
+  <tr><th style="width:23%">API</th><th style="width:20%">42ping</th><th style="width:20%">Admin</th><th style="width:13%">Tipo</th><th style="width:24%">Regra</th></tr>
+  <tr><td class="mono">partnershipInterest</td><td class="mono">interessadoParceria</td><td class="mono">interessadoParceria</td><td>enum</td><td><span class="tag req">obrigatório</span></td></tr>
+  <tr><td class="mono">collaborationTypes</td><td class="mono">tiposColaboracao</td><td class="mono">tiposColaboracao</td><td>enum[]</td><td>mín. 1 <strong>se</strong> interesse &ne; <span class="mono">NO</span></td></tr>
+  <tr><td class="mono">startTimeframe</td><td class="mono">prazoInicio</td><td class="mono">prazoInicio</td><td>enum</td><td>obrigatório <strong>se</strong> interesse &ne; <span class="mono">NO</span></td></tr>
+  <tr><td class="mono">openPositions</td><td class="mono">numeroVagas</td><td class="mono">numeroVagas</td><td>int</td><td><span class="tag opt">opcional</span> 0–9999 &middot; ver nota A</td></tr>
+  <tr><td class="mono">acceptsFollowUp</td><td class="mono">aceitaSeguimento</td><td class="mono">aceitaSeguimento</td><td>bool</td><td>omisso = <span class="mono">false</span></td></tr>
+  <tr><td class="mono">partnershipNotes</td><td class="mono">observacoesParceria</td><td class="mono">observacoesParceria</td><td>string</td><td><span class="tag opt">opcional</span> 0–2000</td></tr>
+</table>
+
+<h4>Etapa 6 — avaliação final</h4>
+<table>
+  <tr><th style="width:23%">API</th><th style="width:20%">42ping</th><th style="width:20%">Admin</th><th style="width:13%">Tipo</th><th style="width:24%">Regra</th></tr>
+  <tr><td class="mono">overallRating</td><td class="mono">notaGeral</td><td class="mono">notaGeral</td><td>int</td><td><span class="tag req">obrigatório</span> 1–5</td></tr>
+  <tr><td class="mono">npsScore</td><td class="mono">recomendacaoNps</td><td class="mono">recomendacaoNps</td><td>int</td><td><span class="tag req">obrigatório</span> 0–10 &middot; ver nota B</td></tr>
+  <tr><td class="mono">strengths</td><td class="mono">pontosFortes</td><td class="mono">pontosFortes</td><td>string</td><td><span class="tag opt">opcional</span> 0–2000</td></tr>
+  <tr><td class="mono">improvements</td><td class="mono">sugestoesMelhoria</td><td class="mono">sugestoesMelhoria</td><td>string</td><td><span class="tag opt">opcional</span> 0–2000</td></tr>
+  <tr><td class="mono">allowsPublicUse</td><td class="mono">autorizaDivulgacao</td><td class="mono">autorizaDivulgacao</td><td>bool</td><td>omisso = <span class="mono">false</span></td></tr>
+</table>
+
+<div class="callout">
+  <span class="t">Nota A &mdash; números que chegam como texto</span>
+  No formulário, <span class="mono">numeroParticipantes</span> e <span class="mono">numeroVagas</span>
+  são campos de texto livre e podem chegar vazios ou com lixo (&laquo;4 a 6&raquo;). O 42ping
+  converte-os antes de enviar: um inteiro válido, ou <span class="mono">null</span>. A API
+  deve aceitar <span class="mono">null</span> e rejeitar qualquer outra coisa que não seja inteiro.
+</div>
+
+<div class="callout">
+  <span class="t">Nota B &mdash; o zero do NPS é uma resposta</span>
+  A escala de recomendação vai de 0 a 10 e <strong>zero é uma resposta legítima</strong>.
+  No formulário, o valor &laquo;por preencher&raquo; é <span class="mono">-1</span>, e a
+  validação da última etapa não deixa submeter nesse estado. A API deve aceitar
+  <span class="mono">0</span> e rejeitar <span class="mono">-1</span> — tratar o zero como
+  &laquo;vazio&raquo; apagaria exactamente os detractores que interessa ver.
+</div>
+
+<!-- ============================ 6 ============================ -->
+<h2>6. Listas de valores</h2>
+
+<p>
+  O formulário guarda <strong>identificadores, não texto</strong>: uma resposta dada em
+  inglês e outra em português chegam com o mesmo valor. A tabela liga o valor que o
+  42ping envia (&laquo;wire&raquo;), o valor do enum Prisma e o rótulo que o painel mostra.
+</p>
+
+<div style="display:flex; gap:10pt;">
+<div style="flex:1">
+<h4>Sector de actividade</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">banca</td><td class="mono">BANKING</td><td>Banca &amp; Seguros</td></tr>
+  <tr><td class="mono">telecom</td><td class="mono">TELECOM</td><td>Telecomunicações</td></tr>
+  <tr><td class="mono">energia</td><td class="mono">ENERGY</td><td>Energia &amp; Petróleo</td></tr>
+  <tr><td class="mono">tecnologia</td><td class="mono">TECHNOLOGY</td><td>Tecnologia &amp; Software</td></tr>
+  <tr><td class="mono">retalho</td><td class="mono">RETAIL</td><td>Retalho &amp; Distribuição</td></tr>
+  <tr><td class="mono">saude</td><td class="mono">HEALTH</td><td>Saúde</td></tr>
+  <tr><td class="mono">educacao</td><td class="mono">EDUCATION</td><td>Educação</td></tr>
+  <tr><td class="mono">publico</td><td class="mono">PUBLIC_SECTOR</td><td>Administração Pública</td></tr>
+  <tr><td class="mono">logistica</td><td class="mono">LOGISTICS</td><td>Logística &amp; Transportes</td></tr>
+  <tr><td class="mono">consultoria</td><td class="mono">CONSULTING</td><td>Consultoria</td></tr>
+  <tr><td class="mono">startup</td><td class="mono">STARTUP</td><td>Startup</td></tr>
+  <tr><td class="mono">outro</td><td class="mono">OTHER</td><td>Outro</td></tr>
+</table>
+</div>
+<div style="flex:1">
+<h4>Áreas de TI</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">web</td><td class="mono">WEB</td><td>Desenvolvimento Web</td></tr>
+  <tr><td class="mono">mobile</td><td class="mono">MOBILE</td><td>Aplicações Mobile</td></tr>
+  <tr><td class="mono">ciberseguranca</td><td class="mono">CYBERSECURITY</td><td>Cibersegurança</td></tr>
+  <tr><td class="mono">dados</td><td class="mono">DATA</td><td>Dados &amp; IA</td></tr>
+  <tr><td class="mono">cloud</td><td class="mono">CLOUD</td><td>Cloud &amp; DevOps</td></tr>
+  <tr><td class="mono">redes</td><td class="mono">NETWORKS</td><td>Redes &amp; Infraestrutura</td></tr>
+  <tr><td class="mono">design</td><td class="mono">DESIGN</td><td>UI / UX Design</td></tr>
+  <tr><td class="mono">embebidos</td><td class="mono">EMBEDDED</td><td>Sistemas Embebidos</td></tr>
+  <tr><td class="mono">blockchain</td><td class="mono">BLOCKCHAIN</td><td>Blockchain</td></tr>
+  <tr><td class="mono">jogos</td><td class="mono">GAMES</td><td>Game Development</td></tr>
+  <tr><td class="mono">robotica</td><td class="mono">ROBOTICS</td><td>Automação &amp; Robótica</td></tr>
+  <tr><td class="mono">suporte</td><td class="mono">SUPPORT</td><td>Suporte &amp; Helpdesk</td></tr>
+</table>
+</div>
+</div>
+
+<div style="display:flex; gap:10pt;">
+<div style="flex:1">
+<h4>Objectivos da parceria</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">recrutamento</td><td class="mono">RECRUITMENT</td><td>Recrutamento</td></tr>
+  <tr><td class="mono">estagios</td><td class="mono">INTERNSHIPS</td><td>Estágios curriculares</td></tr>
+  <tr><td class="mono">projectos</td><td class="mono">JOINT_PROJECTS</td><td>Projectos conjuntos</td></tr>
+  <tr><td class="mono">formacao</td><td class="mono">TRAINING</td><td>Formação de colaboradores</td></tr>
+  <tr><td class="mono">patrocinio</td><td class="mono">SPONSORSHIP</td><td>Patrocínio / Mecenato</td></tr>
+  <tr><td class="mono">mentoria</td><td class="mono">MENTORING</td><td>Mentoria</td></tr>
+  <tr><td class="mono">hackathons</td><td class="mono">HACKATHONS</td><td>Hackathons &amp; Desafios</td></tr>
+  <tr><td class="mono">visitas</td><td class="mono">TECHNICAL_VISITS</td><td>Visitas técnicas</td></tr>
+</table>
+
+<h4>Prazo de arranque</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">imediato</td><td class="mono">IMMEDIATE</td><td>Imediato</td></tr>
+  <tr><td class="mono">curto</td><td class="mono">SHORT</td><td>1 a 3 meses</td></tr>
+  <tr><td class="mono">medio</td><td class="mono">MEDIUM</td><td>3 a 6 meses</td></tr>
+  <tr><td class="mono">longo</td><td class="mono">LONG</td><td>Mais de 6 meses</td></tr>
+  <tr><td class="mono">indefinido</td><td class="mono">UNDEFINED</td><td>Ainda indefinido</td></tr>
+</table>
+</div>
+<div style="flex:1">
+<h4>Formatos de colaboração</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">contratacao</td><td class="mono">DIRECT_HIRING</td><td>Contratação directa</td></tr>
+  <tr><td class="mono">estagios</td><td class="mono">INTERNSHIP_PROGRAM</td><td>Programa de estágios</td></tr>
+  <tr><td class="mono">desafio</td><td class="mono">SPONSORED_CHALLENGE</td><td>Desafio técnico patrocinado</td></tr>
+  <tr><td class="mono">equipamento</td><td class="mono">EQUIPMENT_DONATION</td><td>Doação de equipamento</td></tr>
+  <tr><td class="mono">bolsas</td><td class="mono">SCHOLARSHIPS</td><td>Bolsas de estudo</td></tr>
+  <tr><td class="mono">palestras</td><td class="mono">TALKS</td><td>Palestras &amp; Workshops</td></tr>
+  <tr><td class="mono">acordo</td><td class="mono">INSTITUTIONAL_AGREEMENT</td><td>Acordo institucional</td></tr>
+</table>
+
+<h4>Urgência</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">exploratorio</td><td class="mono">EXPLORATORY</td><td>Exploratório</td></tr>
+  <tr><td class="mono">esteAno</td><td class="mono">THIS_YEAR</td><td>Planeado para este ano</td></tr>
+  <tr><td class="mono">activa</td><td class="mono">ACTIVE</td><td>Necessidade activa</td></tr>
+  <tr><td class="mono">urgente</td><td class="mono">URGENT</td><td>Urgente</td></tr>
+</table>
+
+<h4>Duração &middot; Resposta sim/não/talvez</h4>
+<table style="font-size:7.5pt">
+  <tr><th>Wire</th><th>Enum</th><th>Rótulo</th></tr>
+  <tr><td class="mono">menos1h</td><td class="mono">UNDER_1H</td><td>Menos de 1 hora</td></tr>
+  <tr><td class="mono">uma</td><td class="mono">ONE_HOUR</td><td>1 hora</td></tr>
+  <tr><td class="mono">duas</td><td class="mono">TWO_HOURS</td><td>2 horas</td></tr>
+  <tr><td class="mono">meioDia</td><td class="mono">HALF_DAY</td><td>Meio dia</td></tr>
+  <tr><td class="mono">diaInteiro</td><td class="mono">FULL_DAY</td><td>Dia inteiro</td></tr>
+  <tr><td class="mono">sim</td><td class="mono">YES</td><td>Sim</td></tr>
+  <tr><td class="mono">nao</td><td class="mono">NO</td><td>Não</td></tr>
+  <tr><td class="mono">talvez</td><td class="mono">MAYBE</td><td>Talvez</td></tr>
+</table>
+</div>
+</div>
+
+<div class="callout warn">
+  <span class="t">Cuidado com <span class="mono">estagios</span></span>
+  O identificador <span class="mono">estagios</span> aparece em <strong>duas listas
+  diferentes</strong>: em objectivos significa &laquo;Estágios curriculares&raquo;
+  (<span class="mono">INTERNSHIPS</span>) e em formatos de colaboração significa
+  &laquo;Programa de estágios&raquo; (<span class="mono">INTERNSHIP_PROGRAM</span>). O
+  mapeamento tem de ser feito por campo, nunca com um dicionário global partilhado.
+</div>
+
+<!-- ============================ 7 ============================ -->
+<h2>7. Endpoints</h2>
+
+<p>
+  Todos sob o prefixo global <span class="mono">/api/v1</span>. A autenticação é por
+  cookie <span class="mono">access_token</span> (httpOnly), como no resto da API.
+  Controller sugerido: <span class="mono">src/modules/visit-feedback/</span>.
+</p>
+
+<h3>7.1 Submeter uma avaliação</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb post">POST</span>/api/v1/visit-feedback
+    <span class="auth">PÚBLICO &mdash; sem autenticação</span>
+  </div>
+  <div class="body">
+    <p>Recebe a submissão do formulário do 42ping. É o único endpoint público deste módulo.</p>
+    <p><strong>Corpo:</strong> <span class="mono">CreateVisitFeedbackDto</span> (secção 8), mais o campo opcional
+    <span class="mono">inviteToken</span>.</p>
+    <p><strong>201 Created</strong> — resposta deliberadamente mínima: o site público não precisa de saber mais nada.</p>
+<pre>{ "id": "clx7f2k9a0001", "submittedAt": "2026-09-24T14:32:10.482Z" }</pre>
+    <p><strong>Erros:</strong></p>
+    <table style="margin-bottom:0">
+      <tr><th style="width:12%">Código</th><th>Quando</th></tr>
+      <tr><td class="mono">400</td><td>Validação falhou. O corpo traz a lista de mensagens (formato NestJS por omissão).</td></tr>
+      <tr><td class="mono">404</td><td><span class="mono">inviteToken</span> enviado mas não corresponde a nenhum convidado.</td></tr>
+      <tr><td class="mono">409</td><td>Esse convidado já respondeu (<span class="mono">feedbackSubmittedAt</span> preenchido), ou submissão duplicada — ver 9.1.</td></tr>
+      <tr><td class="mono">429</td><td>Limite de submissões por IP excedido — ver secção 10.</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="callout warn">
+  <span class="t">Isto obriga a mexer no CORS</span>
+  O <span class="mono">main.ts</span> permite hoje apenas <span class="mono">APP_FRONTEND_URL</span>
+  e <span class="mono">ADMIN_FRONTEND_URL</span>. O 42ping é uma <strong>terceira origem</strong> e
+  sem ela o browser bloqueia a submissão. Acrescentar uma variável
+  (p. ex. <span class="mono">PARTNERS_FRONTEND_URL</span>) à lista de <span class="mono">origin</span>.
+  <br><br>
+  Boa notícia: <strong>não há guard global</strong> no projecto — os guards são aplicados por
+  controller. Um controller novo sem <span class="mono">@UseGuards(JwtAuthGuard)</span> à cabeça
+  nasce público, e as rotas protegidas levam o guard método a método.
+</div>
+
+<h3>7.2 Listar avaliações</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <p>É o endpoint que o painel usa para tudo. Devolve <span class="mono">PaginatedResponse&lt;VisitFeedbackResponseDto&gt;</span>,
+    o mesmo envelope de <span class="mono">src/common/pagination/paginated-response.ts</span>.</p>
+    <table>
+      <tr><th style="width:22%">Query</th><th style="width:16%">Tipo</th><th>Descrição</th></tr>
+      <tr><td class="mono">page</td><td>int, def. 1</td><td>Página.</td></tr>
+      <tr><td class="mono">perPage</td><td>int, def. 20, máx. 100</td><td>Itens por página.</td></tr>
+      <tr><td class="mono">managedEventId</td><td>string</td><td>Só as de um evento. <span class="mono">none</span> devolve as que ainda não têm evento associado.</td></tr>
+      <tr><td class="mono">partnershipInterest</td><td>enum</td><td><span class="mono">YES</span> &middot; <span class="mono">NO</span> &middot; <span class="mono">MAYBE</span></td></tr>
+      <tr><td class="mono">sector</td><td>enum</td><td>Sector da organização.</td></tr>
+      <tr><td class="mono">search</td><td>string</td><td>Procura em <span class="mono">companyName</span>, <span class="mono">representativeName</span> e <span class="mono">email</span>, sem distinguir maiúsculas.</td></tr>
+      <tr><td class="mono">from</td><td>date</td><td><span class="mono">visitDate</span> &ge; valor.</td></tr>
+      <tr><td class="mono">to</td><td>date</td><td><span class="mono">visitDate</span> &le; valor.</td></tr>
+      <tr><td class="mono">sort</td><td>string, def. <span class="mono">-submittedAt</span></td><td>Campo de ordenação; o prefixo <span class="mono">-</span> inverte.</td></tr>
+    </table>
+    <div class="callout" style="margin-bottom:0">
+      <span class="t">O painel precisa da lista inteira</span>
+      As médias, o NPS e as recomendações são calculados sobre <strong>todas</strong> as
+      avaliações do âmbito, não sobre a página visível. O painel já sabe percorrer
+      páginas — faz o mesmo nos relatórios de eventos, em
+      <span class="mono">src/lib/reports/events-report.ts</span>. Manter
+      <span class="mono">perPage</span> até 100 é suficiente; não é preciso um modo &laquo;devolve tudo&raquo;.
+    </div>
+  </div>
+</div>
+
+<h3>7.3 Ver uma avaliação</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback/:id
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <p>Devolve um <span class="mono">VisitFeedbackResponseDto</span>. <span class="mono">404</span> se não existir.</p>
+  </div>
+</div>
+
+<h3>7.4 Associar a um evento</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb patch">PATCH</span>/api/v1/visit-feedback/:id
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <p>Resolve as submissões que chegaram sem convite (Decisão 1, opção B como rede de segurança).
+    Único campo editável — o resto da avaliação é o que o convidado escreveu e não se altera.</p>
+<pre>{ "managedEventId": "clx6a1b2c3004" }   // null desassocia</pre>
+  </div>
+</div>
+
+<h3>7.5 Apagar uma avaliação</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb delete">DELETE</span>/api/v1/visit-feedback/:id
+    <span class="auth">ADMIN</span>
+  </div>
+  <div class="body">
+    <p>Para spam que passe o filtro e para pedidos de remoção de dados pessoais. Só ADMIN.
+    <span class="mono">204 No Content</span>.</p>
+  </div>
+</div>
+
+<h3>7.6 Convite de feedback</h3>
+
+<p>
+  Assenta na máquina de envio que o documento de gestão de eventos já descreve em §6.5
+  (renderiza um modelo de mensagem e despacha por e-mail ou WhatsApp). Aqui só se
+  acrescenta o <em>porquê</em> do envio.
+</p>
+
+<div class="endpoint">
+  <div class="head">
+    <span class="verb post">POST</span>/api/v1/managed-events/:eventId/guests/:guestId/feedback-invite
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <p>Gera <span class="mono">feedbackToken</span> se ainda não existir e envia o link ao
+    convidado. Idempotente — serve também para reenviar.</p>
+<pre>// pedido
+{ "channel": "email" }        // ou "whatsapp"
+
+// 200
+{
+  "guestId": "clx7...",
+  "url": "https://42luanda.com/pt/avaliacao?convite=vK9xQ2mB7pL4nR8sT1wY6zA3",
+  "feedbackSentAt": "2026-07-24T09:12:00.000Z"
+}</pre>
+    <p>
+      Erros como em §6.5 do documento irmão: <span class="mono">400</span> se faltar
+      e-mail ou telefone para o canal pedido, <span class="mono">502</span>/<span class="mono">503</span>
+      se o envio falhar — e nesse caso <strong>não</strong> marcar como enviado.
+    </p>
+    <p>
+      Vale a pena o equivalente em massa,
+      <span class="mono">POST /managed-events/:eventId/guests/feedback-invite</span>, aplicado
+      a quem ainda não respondeu. Convidar 40 empresas uma a uma não é trabalho para uma pessoa.
+    </p>
+  </div>
+</div>
+
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback/invites/:token
+    <span class="auth">PÚBLICO &mdash; sem autenticação</span>
+  </div>
+  <div class="body">
+    <p>O 42ping chama-o ao abrir o formulário, para mostrar o nome do evento e
+    pré-preencher a organização. Devolve o mínimo — é público e o token anda em links
+    que podem ser reencaminhados.</p>
+<pre>// 200
+{
+  "valid": true,
+  "eventName": "Hackathon de IA para o Turismo Sustentável",
+  "visitDate": "2026-07-23",
+  "companyName": "Unitel",          // guest.institution
+  "representativeName": "Amélia dos Santos"
+}
+
+// 200 com token gasto ou inexistente — não é erro: o site mostra uma mensagem
+{ "valid": false, "reason": "SUBMITTED" }   // ou "NOT_FOUND"</pre>
+  </div>
+</div>
+
+<div class="callout">
+  <span class="t">Quem ainda não respondeu</span>
+  Não precisa de endpoint próprio. O <span class="mono">GET /managed-events/:eventId/guests</span>
+  que já está especificado passa a aceitar <span class="mono">?feedback=pending</span> |
+  <span class="mono">submitted</span> | <span class="mono">not-sent</span>, e o painel constrói
+  a lista de seguimento a partir daí.
+</div>
+
+<h3>7.7 Agregados <span class="tag opt">fase 2</span></h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback/summary
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <p><strong>Não construir agora</strong> — ver Decisão 3. Fica aqui o contrato para
+    quando o volume o justificar. Aceita os mesmos filtros de 7.2.</p>
+<pre>{
+  "total": 20,
+  "averageOverall": 4.02,
+  "nps": { "score": 30, "responses": 20, "promoters": 8, "passives": 10, "detractors": 2 },
+  "byCriterion": [{ "criterion": "ratingMethodology", "average": 4.25 }],
+  "partnership": { "yes": 8, "maybe": 10, "no": 2, "openPositions": 109 }
+}</pre>
+  </div>
+</div>
+
+<!-- ============================ 8 ============================ -->
+<h2>8. DTOs</h2>
+
+<p>
+  Seguem o estilo dos DTOs existentes: <span class="mono">class-validator</span> com
+  <span class="mono">@ApiProperty</span> para o Swagger. Lembrar que o
+  <span class="mono">ValidationPipe</span> global corre com
+  <span class="mono">whitelist: true</span> e <span class="mono">forbidNonWhitelisted: true</span> —
+  um campo a mais no corpo é <span class="mono">400</span>, o que ajuda a apanhar
+  divergências de contrato cedo.
+</p>
+
+<h3>8.1 <span class="mono">create-visit-feedback.dto.ts</span> (excerto)</h3>
+
+<pre>import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsEmail,
+  IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateIf,
+} from 'class-validator';
+import {
+  VisitSector, VisitDuration, VisitInterestArea, VisitPartnershipGoal,
+  VisitCollaborationType, VisitTimeframe, VisitUrgency, YesNoMaybe,
+} from '../../../../generated/prisma/enums';
+
+export class CreateVisitFeedbackDto {
+  @ApiPropertyOptional({ description: 'Token do convite, quando existe.' })
+  @IsOptional() @IsString() @MaxLength(64)
+  inviteToken?: string;
+
+  // ---------- Etapa 1 ----------
+  @ApiProperty({ example: 'Unitel' })
+  @IsString() @MaxLength(160)
+  companyName!: string;
+
+  @ApiPropertyOptional({ enum: VisitSector })
+  @IsOptional() @IsEnum(VisitSector)
+  sector?: VisitSector;
+
+  @ApiProperty({ example: 'Amélia dos Santos' })
+  @IsString() @MaxLength(120)
+  representativeName!: string;
+
+  @ApiProperty({ example: 'amelia@unitel.ao' })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({ example: '2026-07-23', description: 'YYYY-MM-DD, não futura.' })
+  @IsDateString()
+  visitDate!: string;
+
+  @ApiPropertyOptional({ example: 4, nullable: true })
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500)
+  participantCount?: number | null;
+
+  // ---------- Etapa 2 ----------
+  @ApiProperty({ enum: VisitInterestArea, isArray: true, example: ['DATA', 'CLOUD'] })
+  @IsArray() @ArrayMinSize(1) @ArrayUnique()
+  @IsEnum(VisitInterestArea, { each: true })
+  interestAreas!: VisitInterestArea[];
+
+  // ---------- Etapa 3 e 4: os dez critérios ----------
+  @ApiProperty({ minimum: 1, maximum: 5, example: 5 })
+  @IsInt() @Min(1) @Max(5)
+  ratingFacilities!: number;
+
+  // ... os outros nove critérios seguem exactamente este padrão
+
+  // ---------- Etapa 5 ----------
+  @ApiProperty({ enum: YesNoMaybe })
+  @IsEnum(YesNoMaybe)
+  partnershipInterest!: YesNoMaybe;
+
+  // Só exigido quando houve algum interesse — espelha a regra do formulário.
+  @ApiPropertyOptional({ enum: VisitCollaborationType, isArray: true })
+  @ValidateIf((o) => o.partnershipInterest !== YesNoMaybe.NO)
+  @IsArray() @ArrayMinSize(1) @ArrayUnique()
+  @IsEnum(VisitCollaborationType, { each: true })
+  collaborationTypes!: VisitCollaborationType[];
+
+  @ApiPropertyOptional({ enum: VisitTimeframe })
+  @ValidateIf((o) => o.partnershipInterest !== YesNoMaybe.NO)
+  @IsEnum(VisitTimeframe)
+  startTimeframe!: VisitTimeframe;
+
+  @ApiPropertyOptional({ default: false })
+  @IsOptional() @IsBoolean()
+  acceptsFollowUp?: boolean;
+
+  // ---------- Etapa 6 ----------
+  @ApiProperty({ minimum: 1, maximum: 5 })
+  @IsInt() @Min(1) @Max(5)
+  overallRating!: number;
+
+  // Zero é resposta legítima; -1 (por preencher) tem de ser rejeitado.
+  @ApiProperty({ minimum: 0, maximum: 10, example: 9 })
+  @IsInt() @Min(0) @Max(10)
+  npsScore!: number;
+
+  @ApiPropertyOptional({ maxLength: 2000 })
+  @IsOptional() @IsString() @MaxLength(2000)
+  strengths?: string;
+}</pre>
+
+<h3>8.2 <span class="mono">visit-feedback-response.dto.ts</span></h3>
+
+<p>Devolve os campos do modelo, com as datas em ISO 8601 e o
+<span class="mono">invite</span> reduzido ao essencial:</p>
+
+<pre>{
+  "id": "clx7f2k9a0001",
+  "managedEventId": "clx6a1b2c3004",
+  "guestId": "clx6z9y8x7003",        // null quando chegou sem token
+  "submittedAt": "2026-07-25T11:00:00.000Z",
+  "locale": "pt",
+
+  "companyName": "Unitel",
+  "sector": "TELECOM",
+  "representativeName": "Amélia dos Santos",
+  "jobTitle": "Directora de RH",
+  "email": "amelia@unitel.ao",
+  "phone": "+244 933400000",
+  "visitDate": "2026-07-23",
+  "visitDuration": "FULL_DAY",
+  "participantCount": 8,
+
+  "interestAreas": ["DATA", "CLOUD"],
+  "partnershipGoals": ["TRAINING", "RECRUITMENT"],
+  "soughtProfile": "Programadores full-stack com autonomia.",
+  "urgencyLevel": "ACTIVE",
+
+  "ratingFacilities": 5, "ratingEquipment": 4, "ratingEnvironment": 4,
+  "ratingMethodology": 5, "ratingOrganization": 4,
+  "knewMethodology": "NO",
+  "infrastructureComment": "Clusters bem equipados.",
+
+  "ratingReceptiveness": 5, "ratingPresentation": 4, "ratingKnowledge": 4,
+  "ratingProfessionalism": 5, "ratingAutonomy": 4,
+  "positiveHighlight": "A disponibilidade dos estudantes.",
+
+  "partnershipInterest": "YES",
+  "collaborationTypes": ["INTERNSHIP_PROGRAM"],
+  "startTimeframe": "SHORT",
+  "openPositions": 12,
+  "acceptsFollowUp": true,
+  "partnershipNotes": null,
+
+  "overallRating": 5,
+  "npsScore": 10,
+  "strengths": "O portefólio de projectos poupa-nos metade da triagem.",
+  "improvements": null,
+  "allowsPublicUse": true
+}</pre>
+
+<!-- ============================ 9 ============================ -->
+<h2>9. Regras de validação</h2>
+
+<p>
+  O 42ping já valida tudo isto etapa a etapa antes de deixar submeter
+  (<span class="mono">42ping/src/lib/evaluation.ts</span>, função <span class="mono">validateStep</span>).
+  A API deve repetir a validação — o formulário é público e ninguém garante que o
+  corpo veio do formulário.
+</p>
+
+<table>
+  <tr><th style="width:16%">Etapa</th><th style="width:44%">Regra</th><th style="width:40%">Porquê</th></tr>
+  <tr>
+    <td>1 — Básicos</td>
+    <td><span class="mono">companyName</span>, <span class="mono">representativeName</span>,
+        <span class="mono">email</span> e <span class="mono">visitDate</span> preenchidos;
+        e-mail com formato válido.</td>
+    <td>Sem isto a avaliação não é contactável, e o valor da visita perde-se.</td>
+  </tr>
+  <tr>
+    <td>2 — Interesses</td>
+    <td>Pelo menos uma área e pelo menos um objectivo, sem repetidos.</td>
+    <td>É o que orienta a ligação aos estudantes certos.</td>
+  </tr>
+  <tr>
+    <td>3 e 4 — Notas</td>
+    <td>Os dez critérios entre 1 e 5. Zero não é aceite.</td>
+    <td>No formulário, zero significa &laquo;por classificar&raquo;, e a etapa não avança assim.</td>
+  </tr>
+  <tr>
+    <td>5 — Parceria</td>
+    <td><span class="mono">partnershipInterest</span> obrigatório. Se for diferente de
+        <span class="mono">NO</span>: <span class="mono">collaborationTypes</span> com pelo
+        menos um valor e <span class="mono">startTimeframe</span> preenchido.</td>
+    <td>Quem diz &laquo;não&raquo; não responde ao resto da etapa — exigir seria rejeitar submissões válidas.</td>
+  </tr>
+  <tr>
+    <td>6 — Final</td>
+    <td><span class="mono">overallRating</span> entre 1 e 5; <span class="mono">npsScore</span> entre 0 e 10.</td>
+    <td>Ver nota B da secção 5: o zero conta.</td>
+  </tr>
+  <tr>
+    <td>Transversal</td>
+    <td><span class="mono">visitDate</span> não pode ser futura.</td>
+    <td>Avalia-se uma visita que aconteceu.</td>
+  </tr>
+</table>
+
+<h3>9.1 Duplicados</h3>
+<p>
+  Uma empresa pode visitar o campus mais do que uma vez, por isso
+  <strong>não</strong> se deve impor unicidade em <span class="mono">email</span>. A
+  protecção contra submissões repetidas por engano (duplo clique, recarregar a página)
+  faz-se assim:
+</p>
+<ul>
+  <li><strong>Com convite:</strong> <span class="mono">guestId</span> é <span class="mono">@unique</span> — a segunda submissão do mesmo link devolve <span class="mono">409</span>.</li>
+  <li><strong>Sem convite:</strong> rejeitar com <span class="mono">409</span> uma submissão com o mesmo <span class="mono">email</span> e <span class="mono">visitDate</span> nos últimos 10 minutos.</li>
+</ul>
+
+<!-- ============================ 10 ============================ -->
+<h2>10. Segurança do endpoint público</h2>
+
+<p>
+  <span class="mono">POST /visit-feedback</span> é a única porta aberta da API. Sem
+  cuidados, é um formulário de spam com base de dados incluída.
+</p>
+
+<table>
+  <tr><th style="width:26%">Medida</th><th>Como</th></tr>
+  <tr>
+    <td><strong>Limite por IP</strong></td>
+    <td><span class="mono">@nestjs/throttler</span> — <strong>não está instalado</strong>, é
+        dependência nova. Sugestão: 5 submissões por hora por IP no
+        <span class="mono">POST</span>, e 30 por hora no <span class="mono">GET</span> do convite.</td>
+  </tr>
+  <tr>
+    <td><strong>CORS</strong></td>
+    <td>Acrescentar a origem do 42ping à lista do <span class="mono">main.ts</span>. Não usar
+        <span class="mono">*</span>: com <span class="mono">credentials: true</span> o browser recusa.</td>
+  </tr>
+  <tr>
+    <td><strong>Campo-armadilha</strong></td>
+    <td>O 42ping envia um campo escondido que um humano nunca preenche. Se vier com
+        conteúdo, responder <span class="mono">201</span> e <strong>descartar</strong> em
+        silêncio — um <span class="mono">400</span> ensina o robô a contornar.</td>
+  </tr>
+  <tr>
+    <td><strong>Limites de tamanho</strong></td>
+    <td>Os <span class="mono">@MaxLength</span> da secção 5 não são decorativos: são o que
+        impede que um campo de texto livre encha a tabela.</td>
+  </tr>
+  <tr>
+    <td><strong>Dados pessoais fora dos logs</strong></td>
+    <td>O corpo traz nome, e-mail e telefone de pessoas reais. Registar
+        <span class="mono">id</span> e resultado, nunca o corpo.</td>
+  </tr>
+  <tr>
+    <td><strong>Sem enumeração de convites</strong></td>
+    <td><span class="mono">feedbackToken</span> gerado com
+        <span class="mono">crypto.randomBytes(24)</span>, nunca derivado do
+        <span class="mono">id</span> ou do e-mail do convidado.
+        <span class="mono">GET /invites/:token</span> devolve só o nome do evento, da
+        organização e do representante — nunca a lista de convidados nem contactos.</td>
+  </tr>
+</table>
+
+<div class="callout warn">
+  <span class="t">Consentimento de divulgação</span>
+  <span class="mono">allowsPublicUse</span> é a autorização do convidado para a escola citar
+  publicamente o que ele escreveu. É o que o painel usa para propor testemunhos para a
+  página de parcerias. Tratar como consentimento a sério: quando é
+  <span class="mono">false</span>, aquele texto não sai do backoffice.
+</div>
+
+<!-- ============================ 11 ============================ -->
+<h2>11. Contrato de erros</h2>
+
+<p>
+  Manter o formato de erro por omissão do NestJS — o painel já o sabe ler em
+  <span class="mono">src/lib/http/errors.ts</span>, que espera
+  <span class="mono">{ statusCode, message, error }</span> com
+  <span class="mono">message</span> em texto ou lista.
+</p>
+
+<pre>// 400 de validação
+{
+  "statusCode": 400,
+  "message": [
+    "email must be an email",
+    "ratingFacilities must not be less than 1"
+  ],
+  "error": "Bad Request"
+}</pre>
+
+<table>
+  <tr><th style="width:14%">Código</th><th>Significado neste módulo</th></tr>
+  <tr><td class="mono">400</td><td>Corpo inválido, ou campo não previsto no DTO.</td></tr>
+  <tr><td class="mono">401</td><td>Sem cookie de sessão válido, nas rotas protegidas.</td></tr>
+  <tr><td class="mono">403</td><td>Autenticado mas sem <span class="mono">STAFF</span>/<span class="mono">ADMIN</span>.</td></tr>
+  <tr><td class="mono">404</td><td>Avaliação, convidado ou token inexistente.</td></tr>
+  <tr><td class="mono">409</td><td>Convidado já respondeu, ou submissão duplicada (secção 9.1).</td></tr>
+  <tr><td class="mono">429</td><td>Limite de pedidos excedido.</td></tr>
+</table>
+
+<!-- ============================ 12 ============================ -->
+<h2>12. O que muda do lado do frontend</h2>
+
+<p>Para que se veja o que fica a depender desta API, e o que não fica.</p>
+
+<h3>12.1 No 42ping</h3>
+<ul>
+  <li><span class="mono">src/components/layout/EvaluationProvider.tsx</span> — a função
+      <span class="mono">submit()</span> passa a fazer o <span class="mono">POST</span>
+      em vez de simular latência.</li>
+  <li>Converter os identificadores para os valores de enum (tabelas da secção 6) e os
+      dois campos numéricos de texto para inteiro ou <span class="mono">null</span>.</li>
+  <li>Ler <span class="mono">?convite=</span> do URL, validar com
+      <span class="mono">GET /invites/:token</span>, pré-preencher a organização e o
+      representante, e enviar o token na submissão.</li>
+  <li>Enviar <span class="mono">locale</span> — o idioma em que o formulário foi preenchido.</li>
+  <li>Tratar os erros: manter o rascunho em <span class="mono">localStorage</span> se a
+      submissão falhar. Perder um formulário de seis etapas por causa de uma falha de
+      rede é a pior coisa que pode acontecer aqui.</li>
+</ul>
+
+<h3>12.2 No checkcadeteadmin</h3>
+<ul>
+  <li>Criar <span class="mono">src/lib/feedback/client.ts</span>, como
+      <span class="mono">src/lib/events/client.ts</span>.</li>
+  <li>Mapear a resposta da API para o modelo do painel (colunas <strong>API</strong> &rarr;
+      <strong>Admin</strong> da secção 5). O modelo em
+      <span class="mono">src/lib/feedback-visitas.ts</span> <strong>não muda</strong>.</li>
+  <li>Apagar <span class="mono">src/lib/mock-feedback-visitas.ts</span> e trocar a origem
+      dos dados em <span class="mono">src/app/backoffice/gestao-eventos/page.tsx</span>.
+      É uma linha.</li>
+  <li>Botão de envio do convite de feedback na lista de participantes (já existe a
+      coluna de convites) e coluna &laquo;respondeu / por responder&raquo;, a partir de
+      <span class="mono">?feedback=</span> no <span class="mono">GET</span> de convidados.</li>
+</ul>
+
+<div class="callout">
+  <span class="t">O que não muda</span>
+  Toda a análise — NPS, médias, funil, leads, recomendações — e os relatórios em PDF e
+  CSV estão em <span class="mono">src/lib/feedback-visitas.ts</span> e
+  <span class="mono">src/lib/reports/feedback-report.ts</span>, e funcionam sobre o modelo,
+  não sobre a origem dos dados. Trocar dados de exemplo por dados reais não lhes toca.
+</div>
+
+<!-- ============================ 13 ============================ -->
+<h2>13. Faseamento e checklist de aceitação</h2>
+
+<div class="callout warn" style="margin-bottom:10pt">
+  <span class="t">Pré-requisito</span>
+  Os models <span class="mono">ManagedEvent</span> e <span class="mono">EventGuest</span>
+  (passos 1 e 2 do faseamento do documento de gestão de eventos) têm de existir antes da
+  Fase 2 daqui. A Fase 1 pode avançar em paralelo, desde que
+  <span class="mono">managedEventId</span> e <span class="mono">guestId</span> comecem sem
+  <span class="mono">@relation</span> — ver Decisão 2.
+</div>
+
+<h3>Fase 1 — o essencial (desbloqueia o painel)</h3>
+<ul>
+  <li>Model <span class="mono">VisitFeedback</span> + enums + migração.</li>
+  <li><span class="mono">POST /visit-feedback</span> público, validado, com limite por IP.</li>
+  <li><span class="mono">GET /visit-feedback</span> paginado com filtros, e <span class="mono">GET /:id</span>.</li>
+  <li>Origem do 42ping acrescentada ao CORS.</li>
+</ul>
+
+<h3>Fase 2 — convites (depende da gestão de eventos)</h3>
+<ul>
+  <li>Os três campos de feedback em <span class="mono">EventGuest</span> + chaves estrangeiras
+      em <span class="mono">VisitFeedback</span>.</li>
+  <li><span class="mono">POST .../guests/:guestId/feedback-invite</span> e
+      <span class="mono">GET /visit-feedback/invites/:token</span> (7.6).</li>
+  <li>Filtro <span class="mono">?feedback=</span> no <span class="mono">GET</span> de convidados.</li>
+  <li><span class="mono">PATCH</span> e <span class="mono">DELETE</span> (7.4 e 7.5).</li>
+</ul>
+
+<h3>Fase 3 — só se o volume pedir</h3>
+<ul>
+  <li><span class="mono">GET /visit-feedback/summary</span> (7.7).</li>
+</ul>
+
+<h3>Checklist de aceitação</h3>
+<table>
+  <tr><th style="width:6%"></th><th>Critério</th></tr>
+  <tr><td class="mono">[ ]</td><td>Uma submissão completa do 42ping em produção devolve <span class="mono">201</span> e fica gravada com todos os campos.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Uma submissão com <span class="mono">npsScore: 0</span> é aceite e aparece como detractor no painel.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Uma submissão com <span class="mono">npsScore: -1</span> ou com uma nota a zero é rejeitada com <span class="mono">400</span>.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Com <span class="mono">partnershipInterest: "NO"</span>, a submissão passa sem <span class="mono">collaborationTypes</span> nem <span class="mono">startTimeframe</span>.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Um campo extra no corpo devolve <span class="mono">400</span> (<span class="mono">forbidNonWhitelisted</span>).</td></tr>
+  <tr><td class="mono">[ ]</td><td>O mesmo link de convite usado duas vezes devolve <span class="mono">409</span> à segunda.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Uma submissão com token válido fica com <span class="mono">managedEventId</span> e <span class="mono">guestId</span> preenchidos sem intervenção humana.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Depois de submeter, <span class="mono">guest.feedbackSubmittedAt</span> fica preenchido e o convidado sai da lista de pendentes.</td></tr>
+  <tr><td class="mono">[ ]</td><td><span class="mono">GET /visit-feedback</span> sem cookie devolve <span class="mono">401</span>; com cookie de <span class="mono">STUDENT</span> devolve <span class="mono">403</span>.</td></tr>
+  <tr><td class="mono">[ ]</td><td><span class="mono">managedEventId=none</span> devolve só as submissões por associar.</td></tr>
+  <tr><td class="mono">[ ]</td><td>O 42ping submete do seu domínio sem erro de CORS.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Os limites por IP disparam <span class="mono">429</span> ao serem excedidos.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Nenhum log contém e-mails, telefones ou o corpo da submissão.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Os endpoints aparecem no Swagger em <span class="mono">/api/v1/docs</span> sob a tag <em>Feedback de Visitas</em>.</td></tr>
+</table>
+
+<div class="callout" style="margin-top:14pt">
+  <span class="t">Dúvidas</span>
+  As três decisões da secção 3 são as que precisam de resposta da equipa antes de
+  começar. O resto está fechado e implementável tal como está escrito.
+  <br><br>
+  Duas referências vivas, que ganham a este PDF em caso de divergência:
+  <span class="mono">checkcadeteadmin/src/lib/feedback-visitas.ts</span> para o modelo e as
+  listas de valores, e <span class="mono">checkcadeteadmin/docs/BACKEND_GESTAO_EVENTOS.md</span>
+  para tudo o que toque em <span class="mono">ManagedEvent</span> e
+  <span class="mono">EventGuest</span>.
+</div>
+
+</body>
+</html>

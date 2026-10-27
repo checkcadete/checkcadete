@@ -1,0 +1,198 @@
+/* ============================================
+   Design Tokens - Check Cadete Admin
+   ============================================
+   Centralized visual design tokens for:
+   - Spacing (ISSUE-004)
+   - Border Radius (ISSUE-005)
+   - Sombras / Elevation (ISSUE-006)
+   - Design Tokens (ISSUE-007)
+   - Grid System (ISSUE-008)
+   - Breakpoints (ISSUE-009)
+   - Escala Tipografica (ISSUE-010)
+   - Motion Guidelines (ISSUE-012)
+   - Z-Index, Opacity, Sizes, Durations
+   ============================================ */
+
+:root {
+  /* ============================================
+     ISSUE-004: Sistema de Espacamentos (Spacing System)
+     Base multiplier: 4px / 8px scale
+     ============================================ */
+  --spacing-3xs: 0.125rem; /* 2px */
+  --spacing-2xs: 0.25rem; /* 4px  - XS */
+  --spacing-xs: 0.5rem; /* 8px  - XS/SM */
+  --spacing-sm: 0.75rem; /* 12px - SM */
+  --spacing-md: 1rem; /* 16px - MD */
+  --spacing-lg: 1.5rem; /* 24px - LG */
+  --spacing-xl: 2rem; /* 32px - XL */
+  --spacing-2xl: 3rem; /* 48px - XXL */
+  --spacing-3xl: 4rem; /* 64px */
+  --spacing-4xl: 6rem; /* 96px */
+
+  /* Semantic Spacing Aliases */
+  --space-internal: var(--spacing-sm); /* 12px - Espacamento interno em badges, inputs pequenos */
+  --space-component: var(--spacing-md); /* 16px - Espacamento interno de componentes */
+  --space-card: var(--spacing-lg); /* 24px - Padding em cards e modais */
+  --space-element-gap: var(--spacing-md); /* 16px - Gap padrao entre elementos */
+  --space-section: var(--spacing-2xl); /* 48px - Espacamento entre secoes */
+
+  /* ============================================
+     ISSUE-005: Sistema de Border Radius
+     ============================================ */
+  --radius-none: 0px;
+  --radius-sm: 0.25rem; /* 4px  - Small: badges, tags, tooltips */
+  --radius-md: 0.5rem; /* 8px  - Medium: inputs, botoes, selects */
+  --radius-lg: 0.75rem; /* 12px - Large: cards, popovers, dropdowns */
+  --radius-xl: 1rem; /* 16px - Extra Large: modais, dialogs, drawers */
+  --radius-2xl: 1.5rem; /* 24px - Super Large: heros, banners */
+  --radius-full: 9999px; /* Full Rounded: avatares, pills, badges redondos */
+
+  /* Component Radius Mapping */
+  --radius-button: var(--radius-md);
+  --radius-input: var(--radius-md);
+  --radius-card: var(--radius-lg);
+  --radius-modal: var(--radius-xl);
+  --radius-avatar: var(--radius-full);
+  --radius-badge: var(--radius-full);
+  --radius-dropdown: var(--radius-md);
+  --radius-tooltip: var(--radius-sm);
+
+  /* ============================================
+     ISSUE-006: Sistema de Sombras (Elevation)
+     ============================================ */
+  --shadow-none: none;
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-sm: 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.08), 0 2px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.12), 0 4px 8px -2px rgba(0, 0, 0, 0.06);
+  --shadow-xl: 0 24px 48px -12px rgba(0, 0, 0, 0.25);
+  --shadow-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
+
+  /* Elevation mapping */
+  --elevation-flat: var(--shadow-none);
+  --elevation-card: var(--shadow-sm);
+  --elevation-card-hover: var(--shadow-md);
+  --elevation-dropdown: var(--shadow-md);
+  --elevation-popover: var(--shadow-md);
+  --elevation-tooltip: var(--shadow-md);
+  --elevation-sidebar: var(--shadow-lg);
+  --elevation-modal: var(--shadow-xl);
+
+  /* ============================================
+     ISSUE-007: Opacity, Border Width, Sizes, Z-Index
+     ============================================ */
+  /* Opacity */
+  --opacity-disabled: 0.38;
+  --opacity-subtle: 0.1;
+  --opacity-medium: 0.6;
+  --opacity-hover: 0.85;
+  --opacity-full: 1;
+
+  /* Border Width */
+  --border-width-none: 0px;
+  --border-width-thin: 1px;
+  --border-width-medium: 2px;
+  --border-width-thick: 4px;
+
+  /* Z-Index Scale */
+  --z-hide: -1;
+  --z-base: 0;
+  --z-elevated: 1;
+  --z-dropdown: 1000;
+  --z-sticky: 1100;
+  --z-fixed: 1200;
+  --z-drawer: 1250;
+  --z-modal-backdrop: 1300;
+  --z-modal: 1400;
+  --z-popover: 1500;
+  --z-tooltip: 1600;
+  --z-toast: 1700;
+
+  /* Size Tokens */
+  --size-icon-xs: 0.75rem; /* 12px */
+  --size-icon-sm: 1rem; /* 16px */
+  --size-icon-md: 1.25rem; /* 20px */
+  --size-icon-lg: 1.5rem; /* 24px */
+  --size-icon-xl: 2rem; /* 32px */
+
+  --size-avatar-xs: 1.5rem; /* 24px */
+  --size-avatar-sm: 2rem; /* 32px */
+  --size-avatar-md: 2.5rem; /* 40px */
+  --size-avatar-lg: 3rem; /* 48px */
+  --size-avatar-xl: 4rem; /* 64px */
+
+  --height-button-xs: 1.75rem; /* 28px */
+  --height-button-sm: 2rem; /* 32px */
+  --height-button-md: 2.25rem; /* 36px */
+  --height-button-lg: 2.5rem; /* 40px */
+
+  --height-input-sm: 2rem; /* 32px */
+  --height-input-md: 2.25rem; /* 36px */
+  --height-input-lg: 2.5rem; /* 40px */
+
+  /* ============================================
+     ISSUE-008: Grid System Tokens
+     ============================================ */
+  --grid-columns: 12;
+  --grid-gutter-sm: 0.75rem; /* 12px mobile */
+  --grid-gutter-md: 1rem; /* 16px tablet */
+  --grid-gutter-lg: 1.5rem; /* 24px desktop */
+  --grid-gutter-xl: 2rem; /* 32px ultrawide */
+
+  --container-padding-mobile: 1rem; /* 16px */
+  --container-padding-tablet: 1.5rem; /* 24px */
+  --container-padding-desktop: 2rem; /* 32px */
+  --container-padding-wide: 3rem; /* 48px */
+
+  --container-sm: 640px;
+  --container-md: 768px;
+  --container-lg: 1024px;
+  --container-xl: 1280px;
+  --container-2xl: 1400px;
+  --container-max: 1920px;
+
+  /* ============================================
+     ISSUE-009: Breakpoint Values (CSS Info)
+     ============================================ */
+  --breakpoint-mobile: 320px;
+  --breakpoint-mobile-lg: 480px;
+  --breakpoint-tablet: 768px;
+  --breakpoint-laptop: 1024px;
+  --breakpoint-desktop: 1280px;
+  --breakpoint-desktop-lg: 1440px;
+  --breakpoint-ultrawide: 1920px;
+
+  /* ============================================
+     ISSUE-012: Motion Guidelines Tokens
+     ============================================ */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+  --duration-ultra-slow: 500ms;
+
+  --ease-default: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-bounce: cubic-bezier(0.68, -0.55, 0.265, 1.55);
+
+  --transition-fast: all var(--duration-fast) var(--ease-out);
+  --transition-normal: all var(--duration-normal) var(--ease-default);
+  --transition-slow: all var(--duration-slow) var(--ease-default);
+  --transition-transform: transform var(--duration-fast) var(--ease-out);
+  --transition-shadow: box-shadow var(--duration-fast) var(--ease-out);
+  --transition-colors:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+/* Dark Theme Shadow Adjustments */
+.dark {
+  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 2px 4px -1px rgba(0, 0, 0, 0.5), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 12px 24px -4px rgba(0, 0, 0, 0.7), 0 4px 8px -2px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 24px 48px -12px rgba(0, 0, 0, 0.9);
+}

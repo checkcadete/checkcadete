@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8">
+<title>API do 42ping — Avaliação de Visitas</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#d8d8d8; --accent:#0d9b83;
+          --accent-soft:#e8f7f4; --code-bg:#f6f7f8; --warn-bg:#fff8e6; --warn-line:#e0a900; }
+  * { box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:9.5pt;
+         line-height:1.5; color:var(--ink); margin:0; }
+  h1,h2,h3,h4 { line-height:1.25; margin:0; }
+  h1 { font-size:22pt; letter-spacing:-0.4pt; }
+  h2 { font-size:13pt; margin:20pt 0 8pt; padding-bottom:4pt;
+       border-bottom:1.5pt solid var(--accent); break-after:avoid; }
+  h3 { font-size:10.5pt; margin:14pt 0 5pt; break-after:avoid; }
+  h4 { font-size:9.5pt; margin:12pt 0 4pt; break-after:avoid;
+       font-family:"DejaVu Sans Mono","Courier New",monospace; color:#0b5f52; }
+  p { margin:0 0 7pt; }
+  ul { margin:0 0 8pt; padding-left:16pt; }
+  li { margin-bottom:3pt; }
+  code { font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt; }
+  p code,li code,td code,h4 code { background:var(--code-bg); padding:0.5pt 2.5pt; border-radius:2pt; }
+  pre { background:var(--code-bg); border-left:2.5pt solid var(--accent); padding:7pt 9pt;
+        margin:0 0 9pt; font-family:"DejaVu Sans Mono","Courier New",monospace;
+        font-size:7.6pt; line-height:1.45; white-space:pre-wrap; overflow-wrap:break-word;
+        orphans:4; widows:4; }
+  table { width:100%; border-collapse:collapse; margin:0 0 10pt; font-size:8.3pt; }
+  th { background:#ececec; text-align:left; padding:4pt 5pt; border:0.5pt solid var(--line);
+       font-size:7.5pt; text-transform:uppercase; letter-spacing:0.3pt; }
+  td { padding:3.5pt 5pt; border:0.5pt solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafafa; }
+  blockquote { background:var(--warn-bg); border-left:2.5pt solid var(--warn-line);
+               padding:7pt 9pt; margin:0 0 9pt; break-inside:avoid; }
+  blockquote p:last-child { margin-bottom:0; }
+  hr { border:0; border-top:0.5pt solid var(--line); margin:14pt 0; }
+  .capa { padding-top:52mm; break-after:page; }
+  .capa .eyebrow { font-size:8.5pt; letter-spacing:2pt; text-transform:uppercase;
+                   color:var(--accent); font-weight:bold; margin-bottom:10pt; }
+  .capa .sub { font-size:12pt; color:var(--muted); margin-top:8pt; }
+  .capa .meta { margin-top:36pt; font-size:9pt; color:var(--muted); }
+  .capa .meta div { margin-bottom:3pt; }
+  .capa .rule { width:60pt; height:3pt; background:var(--accent); margin:18pt 0; }
+
+  ol { margin:0 0 8pt; padding-left:18pt; } ol li { margin-bottom:4pt; }
+</style></head><body>
+<section class="capa">
+  <div class="eyebrow">Check Cadete &middot; 42 Luanda</div>
+  <h1>API do 42ping<br>Avaliação de visitas</h1>
+  <div class="rule"></div>
+  <div class="sub">Oito endpoints para o site público e para o painel.</div>
+  <div class="meta">
+    <div><strong>Para:</strong> equipa do <code>checkcadeteapi</code></div>
+    <div><strong>Envolve:</strong> <code>42ping</code> (site público) e <code>checkcadeteadmin</code> (painel)</div>
+    <div><strong>Estado hoje:</strong> nada implementado &mdash; o formulário não envia e o painel mostra exemplos.</div>
+  </div>
+</section>
+<h2>1. O que se quer, em quatro passos</h2>
+<ol><li>Uma organização visita o campus. Já está registada como <code>ManagedEventParticipant</code> do evento.</li><li>No fim da visita faz-se o <strong>check-out</strong> no painel. Isso gera um <strong>link de uso único</strong> e envia-o por e-mail ao representante.</li><li>O representante abre o link, cai no formulário do 42ping <strong>já identificado</strong> e responde. O link morre na submissão.</li><li>O painel lê as respostas no separador <strong>42ping</strong>, com análise e relatório.</li></ol>
+<p>O que falta implementar é o passo 2 (gerar e enviar), o 3 (validar e receber) e o 4 (ler).</p>
+<hr>
+<h2>2. O que já existe e não muda</h2>
+<p>Estes endpoints já estão implementados e o painel já os consome. Ficam aqui só para situar:</p>
+<table><thead><tr><th>Endpoint</th><th>Serve para</th></tr></thead><tbody><tr><td><code>GET /managed-events</code></td><td>lista de eventos</td></tr><tr><td><code>GET /managed-events/:eventId/participants</code></td><td>quem participou</td></tr><tr><td><code>POST /managed-events/:eventId/attendance/checkout</code></td><td>registar a saída (o gatilho)</td></tr><tr><td><code>GET /managed-events/:eventId/invites/pdf</code></td><td>convites de participação em PDF</td></tr></tbody></table>
+<blockquote><p><strong>Atenção, não confundir:</strong> «convite» já é usado no backend para o <strong>convite de participação</strong> (o PDF com o QR Code, em <code>invites/</code>). O que este documento descreve é outra coisa — o <strong>convite para avaliar</strong>, enviado depois da visita. Sugere-se o prefixo <code>feedback-invite</code> para os manter separados.</p></blockquote>
+<hr>
+<h2>3. Modelo de dados</h2>
+<h3>3.1 Porque é que <code>ManagedEventParticipantReview</code> não serve</h3>
+<p>Já existe este modelo no schema:</p>
+<pre>model ManagedEventParticipantReview {
+  rating  Int
+  comment String?
+}</pre>
+<p>São dois campos. O formulário do 42ping tem <strong>37</strong>, incluindo dez notas separadas, quatro listas de escolha múltipla e seis campos de texto livre. Meter isso em <code>rating</code> + <code>comment</code> perderia tudo o que dá valor ao relatório — não dava para calcular NPS, nem médias por critério, nem cruzar por sector.</p>
+<p>Proposta: <strong>deixar <code>ManagedEventParticipantReview</code> como está</strong> (serve para uma avaliação rápida de participante) e criar um modelo próprio para a avaliação institucional.</p>
+<h3>3.2 <code>VisitFeedbackInvite</code> — o link de uso único</h3>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Notas</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>String</code></td><td>cuid</td></tr><tr><td><code>token</code></td><td><code>String</code></td><td><strong>único</strong>, 32 bytes aleatórios em hex (64 chars)</td></tr><tr><td><code>participantId</code></td><td><code>String</code></td><td>FK para <code>ManagedEventParticipant</code></td></tr><tr><td><code>managedEventId</code></td><td><code>String</code></td><td>desnormalizado, para filtrar sem join</td></tr><tr><td><code>sentAt</code></td><td><code>DateTime?</code></td><td>quando o e-mail saiu</td></tr><tr><td><code>expiresAt</code></td><td><code>DateTime</code></td><td>sugestão: 30 dias</td></tr><tr><td><code>usedAt</code></td><td><code>DateTime?</code></td><td>preenchido na submissão — é isto que o torna único</td></tr><tr><td><code>createdAt</code></td><td><code>DateTime</code></td><td></td></tr></tbody></table>
+<p>Índices: <code>@@unique([token])</code>, <code>@@index([participantId])</code>, <code>@@index([managedEventId])</code>.</p>
+<p>O token vai no URL do 42ping: <code>https://42ping.example/pt?convite=&lt;token&gt;</code>.</p>
+<h3>3.3 <code>VisitFeedback</code> — a resposta</h3>
+<p>Chaves e ligações:</p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Notas</th></tr></thead><tbody><tr><td><code>id</code></td><td><code>String</code></td><td>cuid</td></tr><tr><td><code>inviteId</code></td><td><code>String</code></td><td><strong>único</strong> — uma resposta por convite</td></tr><tr><td><code>participantId</code></td><td><code>String?</code></td><td><code>SetNull</code> se o participante for removido</td></tr><tr><td><code>managedEventId</code></td><td><code>String?</code></td><td>idem, para o feedback sobreviver ao evento</td></tr><tr><td><code>submittedAt</code></td><td><code>DateTime</code></td><td><code>@default(now())</code></td></tr></tbody></table>
+<p>Os 37 campos do formulário, pela ordem das seis etapas:</p>
+<p><strong>1 — Informações básicas</strong></p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Regras</th></tr></thead><tbody><tr><td><code>nomeEmpresa</code></td><td><code>String</code></td><td>sim</td><td>2–120</td></tr><tr><td><code>setor</code></td><td><code>String</code></td><td>sim</td><td>um de <strong>SETORES</strong> (4.1)</td></tr><tr><td><code>nomeRepresentante</code></td><td><code>String</code></td><td>sim</td><td>2–120</td></tr><tr><td><code>cargo</code></td><td><code>String</code></td><td>sim</td><td>2–120</td></tr><tr><td><code>email</code></td><td><code>String</code></td><td>sim</td><td>formato e-mail</td></tr><tr><td><code>telefone</code></td><td><code>String</code></td><td>sim</td><td>6–20, dígitos, <code>+</code>, espaços e <code>-</code></td></tr><tr><td><code>dataVisita</code></td><td><code>String</code></td><td>sim</td><td><code>YYYY-MM-DD</code>, não futura</td></tr><tr><td><code>duracaoVisita</code></td><td><code>String</code></td><td>sim</td><td>um de <strong>DURACOES</strong> (4.2)</td></tr><tr><td><code>numeroParticipantes</code></td><td><code>Int</code></td><td>sim</td><td>1–500</td></tr></tbody></table>
+<p><strong>2 — Áreas de interesse</strong></p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Regras</th></tr></thead><tbody><tr><td><code>areasInteresse</code></td><td><code>String[]</code></td><td>sim</td><td>≥1, valores de <strong>AREAS_INTERESSE</strong></td></tr><tr><td><code>objectivosParceria</code></td><td><code>String[]</code></td><td>sim</td><td>≥1, valores de <strong>OBJECTIVOS_PARCERIA</strong></td></tr><tr><td><code>perfilProcurado</code></td><td><code>String</code></td><td>não</td><td>até 1000</td></tr><tr><td><code>nivelUrgencia</code></td><td><code>String</code></td><td>sim</td><td>um de <strong>NIVEIS_URGENCIA</strong></td></tr></tbody></table>
+<p><strong>3 — Infraestrutura e ensino</strong></p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Regras</th></tr></thead><tbody><tr><td><code>notaInstalacoes</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaEquipamentos</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaAmbiente</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaMetodologia</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaOrganizacao</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>conheciaMetodologia</code></td><td><code>String</code></td><td>sim</td><td><code>sim</code> \</td><td><code>nao</code> \</td><td><code>talvez</code></td></tr><tr><td><code>comentarioInfra</code></td><td><code>String</code></td><td>não</td><td>até 1000</td></tr></tbody></table>
+<p><strong>4 — Interação e equipa</strong></p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Regras</th></tr></thead><tbody><tr><td><code>notaReceptividade</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaApresentacao</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaConhecimento</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaProfissionalismo</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>notaAutonomia</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>destaquePositivo</code></td><td><code>String</code></td><td>não</td><td>até 1000</td></tr></tbody></table>
+<p><strong>5 — Interesse em parceria</strong></p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Regras</th></tr></thead><tbody><tr><td><code>interessadoParceria</code></td><td><code>String</code></td><td>sim</td><td><code>sim</code> \</td><td><code>nao</code> \</td><td><code>talvez</code></td></tr><tr><td><code>tiposColaboracao</code></td><td><code>String[]</code></td><td>condicional</td><td>≥1 <strong>se</strong> <code>interessadoParceria = "sim"</code></td></tr><tr><td><code>prazoInicio</code></td><td><code>String</code></td><td>condicional</td><td>um de <strong>PRAZOS</strong>, idem</td></tr><tr><td><code>numeroVagas</code></td><td><code>Int?</code></td><td>não</td><td>0–999</td></tr><tr><td><code>aceitaSeguimento</code></td><td><code>Boolean</code></td><td>sim</td><td><code>@default(false)</code></td></tr><tr><td><code>observacoesParceria</code></td><td><code>String</code></td><td>não</td><td>até 1000</td></tr></tbody></table>
+<p><strong>6 — Avaliação final</strong></p>
+<table><thead><tr><th>Campo</th><th>Tipo</th><th>Obrigatório</th><th>Regras</th></tr></thead><tbody><tr><td><code>notaGeral</code></td><td><code>Int</code></td><td>sim</td><td>1–5</td></tr><tr><td><code>recomendacaoNps</code></td><td><code>Int</code></td><td>sim</td><td><strong>0–10</strong> (atenção: escala NPS)</td></tr><tr><td><code>pontosFortes</code></td><td><code>String</code></td><td>não</td><td>até 1000</td></tr><tr><td><code>sugestoesMelhoria</code></td><td><code>String</code></td><td>não</td><td>até 1000</td></tr><tr><td><code>autorizaDivulgacao</code></td><td><code>Boolean</code></td><td>sim</td><td><code>@default(false)</code></td></tr></tbody></table>
+<blockquote><p><strong>As condicionais da etapa 5 importam.</strong> Se <code>interessadoParceria</code> for <code>nao</code> ou <code>talvez</code>, <code>tiposColaboracao</code> e <code>prazoInicio</code> vêm vazios e isso é válido. Uma validação que os exija sempre bloqueia metade das respostas legítimas.</p></blockquote>
+<hr>
+<h2>4. Tabelas de valores</h2>
+<p>São os valores que o 42ping envia. Guardar a <strong>chave</strong>, nunca o rótulo — o formulário existe em português e inglês e o rótulo muda com o idioma.</p>
+<h3>4.1 SETORES</h3>
+<p><code>banca</code> · <code>telecom</code> · <code>energia</code> · <code>tecnologia</code> · <code>retalho</code> · <code>saude</code> · <code>educacao</code> · <code>publico</code> · <code>logistica</code> · <code>consultoria</code> · <code>startup</code> · <code>outro</code></p>
+<h3>4.2 DURACOES</h3>
+<p><code>menos1h</code> · <code>uma</code> · <code>duas</code> · <code>meioDia</code> · <code>diaInteiro</code></p>
+<h3>4.3 AREAS_INTERESSE</h3>
+<p><code>web</code> · <code>mobile</code> · <code>ciberseguranca</code> · <code>dados</code> · <code>cloud</code> · <code>redes</code> · <code>design</code> · <code>embebidos</code> · <code>blockchain</code> · <code>jogos</code> · <code>robotica</code> · <code>suporte</code></p>
+<h3>4.4 OBJECTIVOS_PARCERIA</h3>
+<p><code>recrutamento</code> · <code>estagios</code> · <code>projectos</code> · <code>formacao</code> · <code>patrocinio</code> · <code>mentoria</code> · <code>hackathons</code> · <code>visitas</code></p>
+<h3>4.5 TIPOS_COLABORACAO</h3>
+<p><code>contratacao</code> · <code>estagios</code> · <code>desafio</code> · <code>equipamento</code> · <code>bolsas</code> · <code>palestras</code> · <code>acordo</code></p>
+<h3>4.6 PRAZOS</h3>
+<p><code>imediato</code> · <code>curto</code> · <code>medio</code> · <code>longo</code> · <code>indefinido</code></p>
+<h3>4.7 NIVEIS_URGENCIA</h3>
+<p><code>exploratorio</code> · <code>esteAno</code> · <code>activa</code> · <code>urgente</code></p>
+<h3>4.8 Resposta de três estados</h3>
+<p><code>sim</code> · <code>nao</code> · <code>talvez</code></p>
+<hr>
+<h2>5. Endpoints</h2>
+<p>Oito endpoints em três grupos. Os do grupo B são os únicos <strong>públicos</strong>; todos os outros exigem sessão e <code>@Roles(ADMIN, STAFF)</code>.</p>
+<h3>Grupo A — gerar e enviar o link (painel)</h3>
+<h4>A1. <code>POST /managed-events/:eventId/participants/:participantId/feedback-invite</code></h4>
+<p>Gera o link e envia-o por e-mail ao participante. Chamado pelo botão «Enviar convite de avaliação» do painel, e também automaticamente no check-out (ver A4).</p>
+<p><strong>Corpo:</strong> vazio, ou <code>{ "reenviar": true }</code> para forçar novo envio.</p>
+<p><strong>Devolve <code>201</code>:</strong></p>
+<pre>{
+  &quot;id&quot;: &quot;cm...&quot;,
+  &quot;participantId&quot;: &quot;cm...&quot;,
+  &quot;email&quot;: &quot;maria@unitel.ao&quot;,
+  &quot;sentAt&quot;: &quot;2026-09-28T10:12:00.000Z&quot;,
+  &quot;expiresAt&quot;: &quot;2026-10-28T10:12:00.000Z&quot;,
+  &quot;url&quot;: &quot;https://42ping.example/pt?convite=a1b2c3...&quot;
+}</pre>
+<p>O <code>token</code> em bruto <strong>não</strong> deve aparecer noutras respostas além desta — é a credencial.</p>
+<p><strong>Erros:</strong></p>
+<table><thead><tr><th>Código</th><th>Quando</th></tr></thead><tbody><tr><td><code>404</code></td><td>participante não existe ou não é deste evento</td></tr><tr><td><code>409</code></td><td>participante sem e-mail</td></tr><tr><td><code>409</code></td><td>já existe convite por usar e <code>reenviar</code> não veio</td></tr><tr><td><code>409</code></td><td>já respondeu (<code>usedAt</code> preenchido)</td></tr></tbody></table>
+<h4>A2. <code>POST /managed-events/:eventId/feedback-invites</code></h4>
+<p>Envia a todos de uma vez. Alvo por omissão: quem fez check-out, tem e-mail e ainda não respondeu.</p>
+<p><strong>Corpo opcional:</strong> <code>{ "participantIds": ["cm...", "cm..."] }</code> para escolher a dedo.</p>
+<p><strong>Devolve <code>200</code>:</strong></p>
+<pre>{
+  &quot;enviados&quot;: 24,
+  &quot;ignorados&quot;: [
+    { &quot;participantId&quot;: &quot;cm...&quot;, &quot;nome&quot;: &quot;João Sousa&quot;, &quot;motivo&quot;: &quot;sem email&quot; },
+    { &quot;participantId&quot;: &quot;cm...&quot;, &quot;nome&quot;: &quot;Ana Dias&quot;, &quot;motivo&quot;: &quot;ja respondeu&quot; }
+  ]
+}</pre>
+<blockquote><p><strong>Não deve ser tudo-ou-nada.</strong> Ao contrário da importação de participantes, aqui um e-mail que falha não pode impedir os outros de sair. Daí devolver a lista dos ignorados em vez de <code>400</code>.</p></blockquote>
+<h4>A3. <code>GET /managed-events/:eventId/feedback-invites</code></h4>
+<p>Estado dos convites do evento — é o que alimenta o ecrã «quem ainda não respondeu».</p>
+<p><strong>Devolve <code>200</code>:</strong></p>
+<pre>{
+  &quot;data&quot;: [
+    {
+      &quot;participantId&quot;: &quot;cm...&quot;,
+      &quot;nome&quot;: &quot;Maria Silva&quot;,
+      &quot;email&quot;: &quot;maria@unitel.ao&quot;,
+      &quot;instituicao&quot;: &quot;UNITEL&quot;,
+      &quot;checkedOutAt&quot;: &quot;2026-09-27T16:30:00.000Z&quot;,
+      &quot;sentAt&quot;: &quot;2026-09-27T16:31:00.000Z&quot;,
+      &quot;expiresAt&quot;: &quot;2026-10-27T16:31:00.000Z&quot;,
+      &quot;usedAt&quot;: null,
+      &quot;estado&quot;: &quot;por_responder&quot;
+    }
+  ],
+  &quot;resumo&quot;: { &quot;total&quot;: 30, &quot;enviados&quot;: 24, &quot;respondidos&quot;: 11, &quot;expirados&quot;: 2 }
+}</pre>
+<p><code>estado</code> ∈ <code>sem_email</code> | <code>por_enviar</code> | <code>por_responder</code> | <code>respondido</code> | <code>expirado</code>.</p>
+<h4>A4. Check-out passa a disparar o convite</h4>
+<p><code>POST /managed-events/:eventId/attendance/checkout</code> já existe e não muda de assinatura. Pede-se que, <strong>depois</strong> de gravar a saída, dispare A1 para aquele participante.</p>
+<p>Duas condições: o envio não pode fazer o check-out falhar (se o e-mail rebentar, a saída fica na mesma registada), e não deve bloquear a resposta — fila ou <code>void</code> com log serve.</p>
+<p>Convém poder desligar: uma definição do evento ou uma variável de ambiente.</p>
+<h3>Grupo B — usar o link (público, sem sessão)</h3>
+<p>Estes dois são chamados pelo browser do visitante, a partir do 42ping. <strong>Não levam guard.</strong> A única credencial é o token do URL.</p>
+<h4>B1. <code>GET /visit-feedback/invites/:token</code></h4>
+<p>Valida o link e devolve o que pré-preenche o formulário. O 42ping chama isto ao abrir a página com <code>?convite=</code>.</p>
+<p><strong>Devolve <code>200</code>:</strong></p>
+<pre>{
+  &quot;valido&quot;: true,
+  &quot;evento&quot;: { &quot;id&quot;: &quot;cm...&quot;, &quot;nome&quot;: &quot;Visita UNITEL&quot;, &quot;data&quot;: &quot;2026-09-27&quot; },
+  &quot;participante&quot;: {
+    &quot;nome&quot;: &quot;Maria Silva&quot;,
+    &quot;email&quot;: &quot;maria@unitel.ao&quot;,
+    &quot;instituicao&quot;: &quot;UNITEL&quot;,
+    &quot;cargo&quot;: &quot;Diretora de Inovação&quot;
+  },
+  &quot;expiresAt&quot;: &quot;2026-10-27T16:31:00.000Z&quot;
+}</pre>
+<p>Mapeia para <code>nomeRepresentante</code>, <code>email</code>, <code>nomeEmpresa</code>, <code>cargo</code> e <code>dataVisita</code> no formulário.</p>
+<p><strong>Erros:</strong> <code>404</code> token inexistente · <code>410</code> já usado · <code>410</code> expirado.</p>
+<blockquote><p>Distinguir <code>404</code> de <code>410</code> é útil: «este link já foi usado» e «este link não existe» pedem mensagens diferentes ao visitante.</p></blockquote>
+<h4>B2. <code>POST /visit-feedback/invites/:token</code></h4>
+<p>Recebe a avaliação. <strong>Corpo:</strong> os 37 campos da secção 3.3.</p>
+<p><strong>Devolve <code>201</code>:</strong> <code>{ "id": "cm...", "submittedAt": "..." }</code></p>
+<p><strong>Erros:</strong> <code>404</code> / <code>410</code> como em B1 · <code>400</code> validação, com a lista de campos.</p>
+<blockquote><p><strong>Tem de ser atómico.</strong> Gravar a resposta e marcar <code>usedAt</code> na mesma transação. Se ficarem separados, uma falha a meio deixa o link vivo com a resposta já gravada — e a pessoa responde duas vezes.</p></blockquote>
+<blockquote><p><strong>Protecção contra abuso:</strong> sendo público, convém limitar por IP (por exemplo 10 tentativas por hora) para não servir de oráculo a quem queira adivinhar tokens.</p></blockquote>
+<h3>Grupo C — ler o feedback (painel)</h3>
+<h4>C1. <code>GET /visit-feedback</code></h4>
+<p>Lista com paginação e filtros. É o que enche o separador 42ping.</p>
+<p><strong>Query:</strong> <code>page</code> · <code>perPage</code> (máx. 100) · <code>managedEventId</code> · <code>setor</code> · <code>interessadoParceria</code> · <code>npsMin</code> · <code>npsMax</code> · <code>dataDe</code> · <code>dataAte</code> · <code>search</code> (empresa ou representante).</p>
+<p><strong>Devolve <code>200</code>:</strong> envelope igual ao de <code>managed-events</code>:</p>
+<pre>{
+  &quot;data&quot;: [{ &quot;id&quot;: &quot;cm...&quot;, &quot;...&quot;: &quot;os 37 campos + evento e participante&quot; }],
+  &quot;pagination&quot;: {
+    &quot;page&quot;: 1,
+    &quot;perPage&quot;: 20,
+    &quot;total&quot;: 57,
+    &quot;totalPages&quot;: 3,
+    &quot;hasNextPage&quot;: true,
+    &quot;hasPreviousPage&quot;: false
+  }
+}</pre>
+<h4>C2. <code>GET /visit-feedback/:id</code></h4>
+<p>Uma avaliação completa. <code>404</code> se não existir.</p>
+<h4>C3. <code>DELETE /visit-feedback/:id</code></h4>
+<p>Apaga. Devolve <code>{ "message": "Avaliação eliminada com sucesso." }</code>.</p>
+<h4>C4. <code>GET /visit-feedback/summary</code></h4>
+<p>Os números já calculados. <strong>Query:</strong> <code>managedEventId</code> opcional — sem ele, é o total da escola.</p>
+<pre>{
+  &quot;total&quot;: 57,
+  &quot;nps&quot;: { &quot;promotores&quot;: 34, &quot;passivos&quot;: 15, &quot;detratores&quot;: 8, &quot;score&quot;: 45.6 },
+  &quot;medias&quot;: {
+    &quot;notaGeral&quot;: 4.3,
+    &quot;campus&quot;: {
+      &quot;notaInstalacoes&quot;: 4.5,
+      &quot;notaEquipamentos&quot;: 3.9,
+      &quot;notaAmbiente&quot;: 4.7,
+      &quot;notaMetodologia&quot;: 4.4,
+      &quot;notaOrganizacao&quot;: 4.2
+    },
+    &quot;equipa&quot;: {
+      &quot;notaReceptividade&quot;: 4.8,
+      &quot;notaApresentacao&quot;: 4.4,
+      &quot;notaConhecimento&quot;: 4.6,
+      &quot;notaProfissionalismo&quot;: 4.7,
+      &quot;notaAutonomia&quot;: 4.5
+    }
+  },
+  &quot;porSetor&quot;: [{ &quot;setor&quot;: &quot;telecom&quot;, &quot;total&quot;: 12, &quot;notaGeral&quot;: 4.5, &quot;nps&quot;: 58.3 }],
+  &quot;parceria&quot;: { &quot;sim&quot;: 31, &quot;talvez&quot;: 18, &quot;nao&quot;: 8, &quot;comSeguimento&quot;: 27 },
+  &quot;areasInteresse&quot;: [{ &quot;chave&quot;: &quot;dados&quot;, &quot;total&quot;: 28 }],
+  &quot;objectivosParceria&quot;: [{ &quot;chave&quot;: &quot;estagios&quot;, &quot;total&quot;: 33 }]
+}</pre>
+<blockquote><p><strong>Porque é que isto é um endpoint e não conta do lado do painel:</strong> hoje o painel agrega tudo no browser, e por isso a página de Análises chega a fazer mais de 200 pedidos. Com a lista paginada, contar no cliente passa a dar números errados assim que houver mais de uma página. A fórmula do NPS tem de ser a do servidor: promotores 9–10, passivos 7–8, detratores 0–6, <code>score = %promotores − %detratores</code>.</p></blockquote>
+<hr>
+<h2>6. Regras transversais</h2>
+<p><strong>Autenticação.</strong> Grupos A e C: <code>@UseGuards(JwtAuthGuard, RolesGuard)</code> na classe e <code>@Roles(Role.ADMIN, Role.STAFF)</code> nos métodos. Grupo B sem guard nenhum — é público de propósito.</p>
+<blockquote><p>Convém o guard ficar <strong>na classe</strong>. Há no projecto um controlador com <code>@Roles</code> nos métodos mas sem <code>@UseGuards</code> na classe, e o efeito é as rotas ficarem abertas: o <code>@Roles</code> sozinho não protege nada.</p></blockquote>
+<p><strong>Validação.</strong> O <code>ValidationPipe</code> global já corre com <code>whitelist: true</code> e <code>forbidNonWhitelisted: true</code> — campos a mais dão <code>400</code>, o que é o desejado aqui.</p>
+<p><strong>Guardar chaves, não rótulos.</strong> O formulário é bilingue. <code>setor: "banca"</code>, nunca <code>setor: "Banca e Seguros"</code>.</p>
+<p><strong>CORS.</strong> O <code>main.ts</code> autoriza hoje duas origens — <code>APP_FRONTEND_URL</code> e <code>ADMIN_FRONTEND_URL</code>. O 42ping não é nenhuma delas, por isso o grupo B seria bloqueado pelo browser. É preciso acrescentar uma terceira origem (por exemplo <code>PING_FRONTEND_URL</code>) à lista.</p>
+<hr>
+<h2>7. Checklist de aceitação</h2>
+<ul><li>Check-out gera e envia o convite; se o e-mail falhar, a saída fica registada na mesma.</li><li>O mesmo link recusa a segunda submissão com <code>410</code>.</li><li>Link expirado dá <code>410</code>, link inexistente dá <code>404</code>.</li><li><code>POST</code> da avaliação grava a resposta e marca <code>usedAt</code> na mesma transação.</li><li>Resposta com <code>interessadoParceria: "nao"</code> e sem <code>tiposColaboracao</code> é aceite.</li><li><code>recomendacaoNps</code> aceita <code>0</code> e <code>10</code>; recusa <code>11</code>.</li><li>Envio em massa devolve os ignorados em vez de falhar tudo.</li><li>O <code>token</code> só aparece na resposta de A1.</li><li>Os endpoints do grupo A e C respondem <code>401</code> sem sessão; os do B respondem sem ela.</li><li><code>summary</code> bate certo com a soma da lista completa.</li></ul>
+</body></html>

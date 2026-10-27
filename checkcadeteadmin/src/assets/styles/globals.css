@@ -1,0 +1,177 @@
+@import "tailwindcss";
+@import "./colors.css";
+@import "./tokens.css";
+@import "./typography.css";
+@import "./grid.css";
+@import "./motion.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================
+   Tailwind CSS v4 Theme Integration
+   ============================================ */
+@theme inline {
+  /* Spacing Tokens
+     ATENÇÃO: registar `sm`/`md`/`lg`/`xl`... na escala de espaçamento faz com
+     que o Tailwind resolva TODAS as utilities dimensionais por estes valores,
+     não só as de espaço. `p-md` dá 16px (é o que se quer), mas `max-w-sm`
+     passa a significar 12px em vez dos 24rem do Tailwind — e colapsa o
+     elemento sem dar erro. Para larguras e alturas use valores explícitos,
+     `max-w-[24rem]`, nunca `max-w-sm`/`w-lg`/`h-xl`. */
+  --spacing-3xs: var(--spacing-3xs);
+  --spacing-2xs: var(--spacing-2xs);
+  --spacing-xs: var(--spacing-xs);
+  --spacing-sm: var(--spacing-sm);
+  --spacing-md: var(--spacing-md);
+  --spacing-lg: var(--spacing-lg);
+  --spacing-xl: var(--spacing-xl);
+  --spacing-2xl: var(--spacing-2xl);
+  --spacing-3xl: var(--spacing-3xl);
+  --spacing-4xl: var(--spacing-4xl);
+
+  /* Radius Tokens */
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --radius-2xl: var(--radius-2xl);
+  --radius-full: var(--radius-full);
+
+  /* Shadow / Elevation Tokens */
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+
+  /* Breakpoint Tokens */
+  --breakpoint-xs: 320px;
+  --breakpoint-sm: 480px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1440px;
+  --breakpoint-ultrawide: 1920px;
+}
+
+/* ============================================
+   42 Luanda Custom Utilities & Signatures
+   ============================================ */
+@layer utilities {
+  /* Signature 42 Luanda Top Diagonal Stripe.
+     Segue o acento do módulo ativo — turquesa por omissão.
+
+     A segunda banda sai de `--color-module-stripe-b`, que por omissão é
+     branca (como sempre foi). Os módulos com palete arcade redefinem-na para
+     uma segunda cor da parede do átrio, e a faixa passa a ter três tons em
+     vez de dois — é daí que vem a alegria da referência. */
+  .bg-42-stripe {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--color-module-accent) 0px,
+      var(--color-module-accent) 10px,
+      transparent 10px,
+      transparent 20px,
+      var(--color-module-stripe-b, #ffffff) 20px,
+      var(--color-module-stripe-b, #ffffff) 24px,
+      transparent 24px,
+      transparent 34px
+    );
+  }
+
+  /* 42 Luanda Brand Gradient Backgrounds */
+  .bg-42-gradient-main {
+    background: linear-gradient(160deg, #1b0b3f 0%, #3b1590 55%, #1b0b3f 100%);
+  }
+
+  .bg-42-gradient-vibrant {
+    background: linear-gradient(135deg, #5b21c4 0%, #14e8c4 100%);
+  }
+
+  /* Polygon Cut-Corner Geometry Signature */
+  .clip-42-corner {
+    clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+  }
+
+  .clip-42-corner-sm {
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+
+  .clip-42-corner-lg {
+    clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+  }
+
+  /* Accent Lines */
+  .accent-42-bar-left {
+    position: relative;
+  }
+  .accent-42-bar-left::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 5px;
+    background-color: #14e8c4;
+  }
+
+  /* 42 Label Style */
+  .text-42-label {
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  /* Themed scrollbar for dark surfaces (dropdowns, modals, scrollable panels) */
+  .scrollbar-42 {
+    scrollbar-width: thin;
+    scrollbar-color: #5b21c4 transparent;
+  }
+  .scrollbar-42::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scrollbar-42::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .scrollbar-42::-webkit-scrollbar-thumb {
+    background-color: #5b21c4;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  .scrollbar-42::-webkit-scrollbar-thumb:hover {
+    background-color: #14e8c4;
+  }
+}
+
+/* ============================================
+   Base Resets & Application Globals
+   ============================================ */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-family-sans);
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Accessibility focus ring defaults */
+  :focus-visible {
+    outline: 2px solid #14e8c4;
+    outline-offset: 2px;
+  }
+}

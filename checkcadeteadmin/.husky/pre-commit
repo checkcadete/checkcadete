@@ -1,0 +1,9 @@
+echo "Linting and Formatting..."
+npx lint-staged
+
+echo "Type checking..."
+npm run type-check
+
+# Descomente a linha abaixo se realmente quiser rodar o build em todos os commits
+# echo "Checking build..."
+# npm run build

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Fotos das Refeições — Correção no Backend</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#d8d8d8; --accent:#0d9b83;
+          --accent-soft:#e8f7f4; --code-bg:#f6f7f8; --warn-bg:#fff8e6; --warn-line:#e0a900;
+          --danger-bg:#fdeaea; --danger-line:#c0392b; --ok:#1e7d54; }
+  * { box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:9.5pt;
+         line-height:1.5; color:var(--ink); margin:0; }
+  h1,h2,h3,h4 { line-height:1.25; margin:0; }
+  h1 { font-size:22pt; letter-spacing:-0.4pt; }
+  h2 { font-size:13pt; margin:20pt 0 8pt; padding-bottom:4pt;
+       border-bottom:1.5pt solid var(--accent); break-after:avoid; }
+  h3 { font-size:10.5pt; margin:14pt 0 5pt; break-after:avoid; }
+  p { margin:0 0 7pt; }
+  ul { margin:0 0 8pt; padding-left:16pt; }
+  li { margin-bottom:3pt; }
+  code { font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt; }
+  p code,li code,td code { background:var(--code-bg); padding:0.5pt 2.5pt; border-radius:2pt; }
+  pre { background:var(--code-bg); border-left:2.5pt solid var(--accent); padding:7pt 9pt;
+        margin:0 0 9pt; font-family:"DejaVu Sans Mono","Courier New",monospace;
+        font-size:7.8pt; line-height:1.45; white-space:pre-wrap; overflow-wrap:break-word;
+        orphans:4; widows:4; }
+  table { width:100%; border-collapse:collapse; margin:0 0 10pt; font-size:8.5pt; }
+  th { background:#ececec; text-align:left; padding:4pt 5pt; border:0.5pt solid var(--line);
+       font-size:7.5pt; text-transform:uppercase; letter-spacing:0.3pt; }
+  td { padding:3.5pt 5pt; border:0.5pt solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafafa; }
+  .ok { color:var(--ok); font-weight:bold; }
+  .no { color:var(--danger-line); font-weight:bold; }
+  .part { color:#a8790a; font-weight:bold; }
+
+  .capa { padding-top:55mm; break-after:page; }
+  .capa .eyebrow { font-size:8.5pt; letter-spacing:2pt; text-transform:uppercase;
+                   color:var(--accent); font-weight:bold; margin-bottom:10pt; }
+  .capa .sub { font-size:12pt; color:var(--muted); margin-top:8pt; }
+  .capa .meta { margin-top:40pt; font-size:9pt; color:var(--muted); }
+  .capa .meta div { margin-bottom:3pt; }
+  .capa .rule { width:60pt; height:3pt; background:var(--accent); margin:18pt 0; }
+
+  .callout { background:var(--accent-soft); border-left:2.5pt solid var(--accent);
+             padding:7pt 9pt; margin:0 0 9pt; break-inside:avoid; }
+  .callout.warn { background:var(--warn-bg); border-left-color:var(--warn-line); }
+  .callout.danger { background:var(--danger-bg); border-left-color:var(--danger-line); }
+  .callout .t { font-weight:bold; display:block; margin-bottom:2pt; }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <div class="eyebrow">Check Cadete &middot; 42 Luanda</div>
+  <h1>Fotos das refeições<br>não chegam ao frontend</h1>
+  <div class="rule"></div>
+  <div class="sub">O upload funciona. Falta forma de ler a imagem.</div>
+  <div class="meta">
+    <div><strong>Para:</strong> equipa do <code>checkcadeteapi</code></div>
+    <div><strong>Módulo:</strong> <code>src/modules/meals</code> + <code>src/modules/storage</code></div>
+    <div><strong>Origem:</strong> painel administrativo (<code>checkcadeteadmin</code>)</div>
+  </div>
+</section>
+
+<h2>O problema em duas linhas</h2>
+<p>
+  A imagem é guardada no MinIO sem erro, mas a API devolve apenas a chave do objecto
+  (<code>imageKey</code>). Não existe nenhum endpoint que sirva o ficheiro, nem URL assinado, e o
+  bucket é privado — por isso o browser recebe uma chave que não consegue transformar em imagem, e
+  os cartões de refeição mostram um marcador em vez da fotografia.
+</p>
+
+<h2>A cadeia, passo a passo</h2>
+<table>
+  <thead>
+    <tr><th style="width:32%">Passo</th><th style="width:33%">Onde</th><th>Estado</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Upload para o MinIO</td>
+      <td><code>meals.service.ts</code> &rarr; <code>StorageService.upload()</code></td>
+      <td><span class="ok">OK</span> funciona</td>
+    </tr>
+    <tr>
+      <td><code>imageKey</code> guardado na base de dados</td>
+      <td><code>Meal.imageKey</code></td>
+      <td><span class="ok">OK</span> funciona</td>
+    </tr>
+    <tr>
+      <td>API devolve a imagem</td>
+      <td><code>MealsMapper.toResponse()</code></td>
+      <td><span class="part">PARCIAL</span> devolve só <code>imageKey</code>, não um URL</td>
+    </tr>
+    <tr>
+      <td>Método de leitura no storage</td>
+      <td><code>StorageService</code></td>
+      <td><span class="no">FALTA</span> só tem <code>upload</code>, <code>delete</code>, <code>ensureBucket</code></td>
+    </tr>
+    <tr>
+      <td>Endpoint que sirva o ficheiro</td>
+      <td>—</td>
+      <td><span class="no">FALTA</span> não existe</td>
+    </tr>
+    <tr>
+      <td>Bucket acessível ao browser</td>
+      <td>MinIO <code>checkcadete</code></td>
+      <td><span class="no">FALTA</span> privado</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Como confirmar em 30 segundos</h3>
+<p>
+  O MinIO está de pé (<code>:9000</code> responde 200 em <code>/minio/health/live</code>), mas o
+  bucket recusa leitura anónima:
+</p>
+<pre>$ curl -i http://localhost:9000/checkcadete/meals/qualquer-coisa.png
+HTTP/1.1 403 Forbidden
+
+&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;Error&gt;
+  &lt;Code&gt;AccessDenied&lt;/Code&gt;
+  &lt;Message&gt;Access Denied.&lt;/Message&gt;
+  &lt;BucketName&gt;checkcadete&lt;/BucketName&gt;
+&lt;/Error&gt;</pre>
+
+<div class="callout warn">
+  <span class="t">Nota sobre as portas, porque baralha</span>
+  O <code>:9001</code> é a <strong>consola</strong> de administração (uma aplicação web); quem
+  serve objectos é o <code>:9000</code>, a API S3. Ter a consola a funcionar não significa que as
+  imagens estejam acessíveis.
+</div>
+
+<p>
+  E em todo o backend só há um sítio a devolver <code>image/png</code> — o QR Code dos
+  participantes, em <code>participants.controller.ts</code>. Para refeições não há nada.
+</p>
+
+<h2>Solução proposta: URL assinado</h2>
+<p>
+  Acrescentar um método de leitura ao <code>StorageService</code> e devolver um
+  <code>imageUrl</code> ao lado do <code>imageKey</code>. São duas alterações pequenas e não mexem
+  no upload.
+</p>
+
+<h3>1. <code>src/modules/storage/storage.service.ts</code></h3>
+<pre>/**
+ * URL temporário de leitura para um objecto privado.
+ *
+ * O bucket continua fechado: o link é assinado e expira, por isso não serve
+ * para partilhar nem fica válido indefinidamente se aparecer num log.
+ */
+async presignedUrl(
+    objectKey: string,
+    expiresInSeconds = 60 * 60, // 1 hora
+): Promise&lt;string&gt; {
+    try {
+        return await this.client.presignedGetObject(
+            this.bucket,
+            objectKey,
+            expiresInSeconds,
+        );
+    } catch (error) {
+        console.error('Storage presign error:', error);
+
+        throw new InternalServerErrorException(
+            'Não foi possível gerar o endereço da imagem.',
+        );
+    }
+}</pre>
+<p>
+  O <code>presignedGetObject</code> já existe no SDK que está instalado
+  (<code>minio@^8.0.7</code>).
+</p>
+
+<h3>2. <code>src/modules/meals/meals.mapper.ts</code></h3>
+<p>O mapper passa a ser assíncrono, porque a assinatura devolve uma <code>Promise</code>:</p>
+<pre>import { Injectable } from '@nestjs/common';
+import { Meal } from '../../../generated/prisma/client';
+import { StorageService } from '../storage/storage.service';
+
+@Injectable()
+export class MealsMapper {
+    constructor(private readonly storage: StorageService) {}
+
+    async toResponse(meal: Meal) {
+        return {
+            id: meal.id,
+            name: meal.name,
+            type: meal.type,
+            quantity: meal.quantity,
+            cursusId: meal.cursusId,
+            imageKey: meal.imageKey,
+            // Novo. `null` quando a refeição não tem foto.
+            imageUrl: meal.imageKey
+                ? await this.storage.presignedUrl(meal.imageKey)
+                : null,
+            createdAt: meal.createdAt,
+            updatedAt: meal.updatedAt,
+        };
+    }
+
+    async toResponseList(meals: Meal[]) {
+        return Promise.all(
+            meals.map((meal) =&gt; this.toResponse(meal)),
+        );
+    }
+}</pre>
+
+<h3>3. <code>src/modules/meals/meals.service.ts</code></h3>
+<p>Acrescentar <code>await</code> nas quatro chamadas ao mapper — linhas 56, 89, 115 e 173:</p>
+<pre>return await this.mapper.toResponse(meal);</pre>
+<p>
+  Não é preciso mexer em módulos: o <code>MealsModule</code> já importa o
+  <code>StorageModule</code>, e o <code>StorageModule</code> já exporta o
+  <code>StorageService</code> — a injecção no mapper funciona tal como está.
+</p>
+
+<h3>Sobre o custo</h3>
+<p>
+  A assinatura é calculada localmente pelo SDK — não há chamada de rede ao MinIO por imagem. Numa
+  listagem de 20 refeições são 20 assinaturas em memória.
+</p>
+
+<h2>O que o frontend já faz</h2>
+<div class="callout">
+  <span class="t">Nenhuma alteração é necessária do lado do admin</span>
+  O helper <code>src/lib/meals/image.ts</code> já trata os dois casos.
+</div>
+<pre>// Já é um URL completo: o backend passou a devolver o endereço da imagem.
+if (/^https?:\/\//i.test(imageKey)) return imageKey;</pre>
+<p>
+  Basta que o campo chegue como URL — seja em <code>imageUrl</code> (e nesse caso ajustamos uma
+  linha no admin para o ler) ou no próprio <code>imageKey</code>. Assim que a API devolver o
+  endereço, as fotos aparecem.
+</p>
+
+<h2>Alternativas consideradas</h2>
+<p>
+  <strong>Tornar o bucket público</strong> (consola do MinIO &rarr; <code>checkcadete</code> &rarr;
+  Anonymous &rarr; regra <code>readonly</code> no prefixo <code>meals/</code>) resolve sem escrever
+  código nenhum, e o admin só precisa da variável
+  <code>NEXT_PUBLIC_MEAL_IMAGE_BASE_URL</code>. É a via mais rápida para desbloquear o
+  desenvolvimento.
+</p>
+<div class="callout danger">
+  <span class="t">O reparo</span>
+  Fica <strong>público para sempre a quem souber a chave</strong> — sem sessão e sem expiração.
+  Para fotos de pratos do refeitório talvez seja aceitável; se algum dia lá forem parar
+  fotografias com pessoas, deixa de ser. Por isso fica como solução de recurso e não como a
+  recomendada.
+</div>
+<p>
+  <strong>Endpoint próprio</strong> (<code>GET /meals/:id/image</code> a transmitir o ficheiro,
+  como já se faz no QR dos participantes) é a opção com melhor controlo de acesso, porque passa
+  pelo <code>JwtAuthGuard</code>. Custa mais: obriga a mais uma rota, e cada imagem passa a
+  atravessar o servidor Nest em vez de ir directa ao MinIO. Vale a pena se as fotos vierem a ser
+  sensíveis.
+</p>
+<p>
+  A do URL assinado fica no meio: mantém o bucket fechado, dá expiração e não põe tráfego de
+  imagens a passar pela API.
+</p>
+
+</body>
+</html>

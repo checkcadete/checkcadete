@@ -1,0 +1,227 @@
+FÓRMULAS UTILIZADAS NOS RELATÓRIOS (src/app/backoffice/relatorios/page.tsx)
+============================================================================
+Este documento lista todas as fórmulas de cálculo usadas nas análises da
+página de Relatórios, tanto para Eventos como para Refeições. Os dados de
+origem (MOCK_EVENTS / MOCK_MEALS) são mock; as fórmulas abaixo aplicam-se
+da mesma forma quando ligadas a dados reais do backend.
+
+
+============================================================================
+1. EVENTOS — Relatório de Presença (aba "Relatório de Presença")
+============================================================================
+
+1.1 Taxa de presença de um evento
+    attendanceRate = arredondar( (presentes / registados) * 100 )
+    - "presentes"  = inscritos que fizeram check-in E check-out.
+    - "registados" = total de inscritos no evento (nbr_subscribers).
+
+1.2 Divisão dos inscritos em 3 grupos (por evento)
+    presentes     = fizeram check-in e check-out
+    checkinApenas = fizeram check-in mas não check-out
+    ausentes      = registados - presentes - checkinApenas
+
+1.3 Resumo agregado (todos os eventos do período)
+    totalRegistados      = soma dos registados de cada evento
+    totalPresentes        = soma dos presentes de cada evento
+    totalCheckinApenas    = soma dos checkinApenas de cada evento
+    totalAusentes         = soma dos ausentes de cada evento
+    taxaMédiaDePresença   = arredondar( (totalPresentes / totalRegistados) * 100 )
+
+
+============================================================================
+2. EVENTOS — Taxa de Participação / Ocupação (aba "Taxa de Participação")
+============================================================================
+
+2.1 Taxa de ocupação de um evento
+    rate = arredondar( (participantes / capacidade) * 100 )
+    - "participantes" = nbr_subscribers
+    - "capacidade"    = max_people
+
+2.2 Classificação do estado de ocupação (getOccupancyStatus)
+    rate >= 100            -> "Lotado/Sobrelotado"   (badge vermelho)
+    75 <= rate < 100        -> "Boa Ocupação"          (badge verde)
+    50 <= rate < 75         -> "Ocupação Moderada"      (badge amarelo)
+    rate < 50               -> "Baixa Ocupação"         (badge neutro)
+
+2.3 Contagem de eventos por classificação (para os 4 cartões finais)
+    eventosLotados        = nº de eventos com rate >= 100
+    eventosBoaOcupação    = nº de eventos com 75 <= rate < 100
+    eventosOcupaçãoModerada = nº de eventos com 50 <= rate < 75
+    eventosBaixaOcupação  = nº de eventos com rate < 50
+
+
+============================================================================
+3. EVENTOS — Dashboard Executivo (aba "Dashboard Executivo")
+============================================================================
+
+3.1 Total de participantes
+    totalParticipantes = soma de "participantes" de todos os eventos do período
+
+3.2 Taxa de ocupação média (cartão "Taxa de Ocupação")
+    avgOccupancyRate = arredondar( média aritmética simples das taxas de
+                        ocupação (rate) de cada evento )
+    Nota: é a média das percentagens por evento, não o total de
+    participantes a dividir pelo total de capacidade.
+
+3.3 Avaliação média
+    avgRating = arredondar( média das "rating" dos eventos com rating > 0, 1 c.d. )
+    (eventos sem avaliação/rating = 0 são excluídos do cálculo)
+
+3.4 Alertas e Insights (regras aplicadas por esta ordem)
+    SE avgOccupancyRate < 50%             -> alerta "Taxa de ocupação média
+                                              está abaixo de 50%"
+    SE nº de eventos lotados > 0           -> alerta "N evento(s) lotado(s) —
+                                              considere aumentar a capacidade"
+    SE avgRating >= 4.5                    -> alerta positivo "Avaliação
+                                              média excelente"
+    SE nenhuma das anteriores se aplica    -> "Nenhum alerta para o período
+                                              selecionado."
+
+3.5 Eventos de Destaque
+    Ordenar todos os eventos por "participantes" (decrescente) e mostrar
+    os 3 primeiros.
+
+3.6 Eventos que Precisam de Atenção
+    Filtrar eventos com rate < 50%, ordenar por rate (crescente) e mostrar
+    os 3 primeiros.
+
+
+============================================================================
+4. REFEIÇÕES — Métricas base por refeição
+============================================================================
+
+4.1 Inscrições (1ª via)
+    subscriptions = nº de utilizadores inscritos na refeição
+
+4.2 Taxa de consumo de uma refeição
+    rate = arredondar( (subscriptions / quantity) * 100 )
+    - "quantity" = porções preparadas/disponíveis para a refeição.
+    - Pode ultrapassar 100% se as inscrições excederem as porções
+      inicialmente previstas.
+
+4.3 Avaliação média de uma refeição
+    avgRating = média aritmética simples de todas as notas (ratings)
+                dessa refeição (0 se não houver avaliações)
+
+4.4 Classificação do consumo (getConsumptionStatus)
+    rate >= 100             -> "Excelente"  (badge verde)
+    70 <= rate < 100         -> "Bom"        (badge azul)
+    40 <= rate < 70          -> "Moderado"   (badge amarelo)
+    rate < 40                -> "Baixo"      (badge vermelho)
+
+
+============================================================================
+5. REFEIÇÕES — Segunda Via (aba "Segunda Via")
+============================================================================
+
+5.1 Pessoas que pediram segunda via
+    secondServings = nº de utilizadores que repetiram a refeição
+
+5.2 Taxa de repetição (segunda via) de uma refeição
+    secondServingsRate = arredondar( (secondServings / subscriptions) * 100 )
+
+5.3 Porções disponíveis para segunda via
+    availableForSeconds = max( 0, quantity - subscriptions )
+    (porções que sobraram depois de servir a 1ª via a todos os inscritos)
+
+5.4 Sobra de segunda via (porções preparadas para repetição que ninguém
+    levantou)
+    secondServingsLeftover = max( 0, availableForSeconds - secondServings )
+
+5.5 Porção ideal sugerida (para não haver desperdício nem falta)
+    idealQuantity = subscriptions + secondServings
+    (exatamente o suficiente para a 1ª via de todos + as segundas vias que
+    realmente foram pedidas)
+
+5.6 Diferença entre o preparado e o ideal
+    portionDiff = quantity - idealQuantity
+    portionDiff > 0  -> "Sobrando N"   (preparou-se a mais)
+    portionDiff < 0  -> "Em falta N"   (preparou-se a menos)
+    portionDiff = 0  -> "Ideal"
+
+5.7 Agregados globais (todas as refeições do período)
+    totalSecondServings           = soma de secondServings de cada refeição
+    avgSecondServingsRate         = arredondar( (totalSecondServings /
+                                     totalSubscriptions) * 100 )
+    totalSecondServingsLeftover   = soma de secondServingsLeftover de cada
+                                     refeição
+    totalIdealQuantity            = soma de idealQuantity de cada refeição
+    totalPortionDiff              = totalQuantity - totalIdealQuantity
+
+
+============================================================================
+6. REFEIÇÕES — Estatísticas gerais (topo da página / aba "Visão Geral")
+============================================================================
+
+6.1 Total de refeições / Total de inscrições
+    totalMeals         = nº de refeições no período
+    totalSubscriptions = soma de subscriptions de todas as refeições
+
+6.2 Taxa de consumo média geral
+    avgConsumptionRate = arredondar( (totalSubscriptions / totalQuantity) * 100 )
+    - totalQuantity = soma das porções (quantity) de todas as refeições.
+    - Nota: é uma média ponderada pelo volume (total/total), diferente da
+      média simples das taxas individuais.
+
+6.3 Avaliação média geral
+    overallAvgRating = média das avgRating de cada refeição avaliada
+                        (arredondada a 1 casa decimal); refeições sem
+                        avaliações são ignoradas.
+
+6.4 Top 5 Refeições
+    Ordenar todas as refeições por "rate" (taxa de consumo) decrescente e
+    mostrar as 5 primeiras.
+
+
+============================================================================
+7. REFEIÇÕES — Análise por Tipo / Categoria (aba "Por Tipo")
+============================================================================
+
+Agrupamento por categoria (Pequeno-almoço, Almoço, Jantar), somando os
+valores de todas as refeições dessa categoria:
+    count[tipo]                = nº de refeições dessa categoria
+    subscriptions[tipo]        = soma das inscrições (1ª via) da categoria
+    secondServings[tipo]       = soma das segundas vias da categoria
+    secondServingsLeftover[tipo] = soma da sobra de 2ª via da categoria
+    avgRating[tipo]             = média ponderada das avaliações da
+                                   categoria (soma de nota×contagem a
+                                   dividir pela contagem total de notas)
+    percentage[tipo]            = arredondar( (subscriptions[tipo] /
+                                   totalSubscriptions) * 100 )
+                                   → usado na fatia do gráfico circular
+                                   "Distribuição por Tipo"
+
+
+============================================================================
+8. REFEIÇÕES — Cartões "Destaques" (aba "Visão Geral")
+============================================================================
+
+Todos os três cartões seguintes usam os totais AGRUPADOS POR CATEGORIA
+(secção 7 acima), não por refeição individual — encontra-se a categoria
+com o maior valor de cada métrica:
+
+8.1 Categoria Mais Consumida
+    Para cada categoria: consumoTotal[tipo] = subscriptions[tipo] +
+                          secondServings[tipo]
+    Escolhe-se a categoria com o maior consumoTotal.
+
+8.2 Mais Inscrições
+    Escolhe-se a categoria com o maior subscriptions[tipo] (só 1ª via).
+
+8.3 Maior Sobra de 2ª Via
+    Escolhe-se a categoria com o maior secondServingsLeftover[tipo].
+
+
+============================================================================
+9. NOTAS GERAIS
+============================================================================
+
+- Todas as percentagens são arredondadas ao número inteiro mais próximo
+  (Math.round), exceto onde indicado "1 casa decimal" (avaliações).
+- "arredondar" = Math.round(x) no código.
+- As barras de progresso visuais limitam a largura a 100% (Math.min(100,
+  valor)) mesmo quando a taxa real ultrapassa 100%, para não quebrar o
+  layout — o número apresentado ao lado continua a mostrar o valor real
+  (ex.: 127%).
+- No relatório de eventos, apenas eventos já terminados (end_at no
+  passado) entram nos cálculos de presença/ocupação/dashboard.

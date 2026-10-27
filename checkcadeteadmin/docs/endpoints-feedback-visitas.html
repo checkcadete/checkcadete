@@ -1,0 +1,732 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Endpoints — Feedback de Visitas</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  :root {
+    --ink:#1a1a1a; --muted:#5a5a5a; --line:#d8d8d8; --accent:#0d9b83;
+    --accent-soft:#e8f7f4; --code-bg:#f6f7f8; --warn-bg:#fff8e6; --warn-line:#e0a900;
+    --danger-bg:#fdeaea; --danger-line:#c0392b;
+  }
+  * { box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:9.5pt;
+         line-height:1.5; color:var(--ink); margin:0; }
+  h1,h2,h3,h4 { line-height:1.25; margin:0; }
+  h1 { font-size:22pt; letter-spacing:-0.4pt; }
+  h2 { font-size:13pt; margin:20pt 0 8pt; padding-bottom:4pt;
+       border-bottom:1.5pt solid var(--accent); break-after:avoid; }
+  h3 { font-size:10.5pt; margin:14pt 0 5pt; break-after:avoid; }
+  h4 { font-size:9.5pt; margin:10pt 0 3pt; color:var(--muted);
+       text-transform:uppercase; letter-spacing:0.5pt; break-after:avoid; }
+  p { margin:0 0 7pt; }
+  ul,ol { margin:0 0 8pt; padding-left:16pt; }
+  li { margin-bottom:3pt; }
+  code,.mono { font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt; }
+  p code,li code,td code { background:var(--code-bg); padding:0.5pt 2.5pt; border-radius:2pt; }
+  pre { background:var(--code-bg); border-left:2.5pt solid var(--accent); padding:7pt 9pt;
+        margin:0 0 9pt; font-family:"DejaVu Sans Mono","Courier New",monospace;
+        font-size:8pt; line-height:1.45; white-space:pre-wrap; overflow-wrap:break-word;
+        orphans:4; widows:4; }
+  table { width:100%; border-collapse:collapse; margin:0 0 10pt; font-size:8.5pt; }
+  th { background:#ececec; text-align:left; padding:4pt 5pt; border:0.5pt solid var(--line);
+       font-size:7.5pt; text-transform:uppercase; letter-spacing:0.3pt; }
+  td { padding:3.5pt 5pt; border:0.5pt solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafafa; }
+
+  .capa { padding-top:55mm; break-after:page; }
+  .capa .eyebrow { font-size:8.5pt; letter-spacing:2pt; text-transform:uppercase;
+                   color:var(--accent); font-weight:bold; margin-bottom:10pt; }
+  .capa .sub { font-size:12pt; color:var(--muted); margin-top:8pt; }
+  .capa .meta { margin-top:40pt; font-size:9pt; color:var(--muted); }
+  .capa .meta div { margin-bottom:3pt; }
+  .capa .rule { width:60pt; height:3pt; background:var(--accent); margin:18pt 0; }
+
+  .callout { background:var(--accent-soft); border-left:2.5pt solid var(--accent);
+             padding:7pt 9pt; margin:0 0 9pt; break-inside:avoid; }
+  .callout.warn { background:var(--warn-bg); border-left-color:var(--warn-line); }
+  .callout.danger { background:var(--danger-bg); border-left-color:var(--danger-line); }
+  .callout .t { font-weight:bold; display:block; margin-bottom:2pt; }
+
+  .endpoint { border:0.5pt solid var(--line); margin:0 0 12pt; }
+  .endpoint > .head { background:#f2f2f2; padding:5pt 8pt; border-bottom:0.5pt solid var(--line);
+                      font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt;
+                      break-after:avoid; }
+  .endpoint > .body { padding:8pt; }
+  .verb { display:inline-block; padding:1pt 5pt; border-radius:2pt; color:#fff; font-weight:bold;
+          font-size:7.5pt; margin-right:5pt; font-family:Helvetica,Arial,sans-serif;
+          letter-spacing:0.5pt; }
+  .verb.get{background:#2563a8;} .verb.post{background:#1e8e5a;}
+  .verb.patch{background:#b3701a;} .verb.delete{background:#b02a2a;}
+  .auth { float:right; font-family:Helvetica,Arial,sans-serif; font-size:7.5pt;
+          color:var(--muted); padding-top:1pt; }
+  .serve { background:var(--accent-soft); padding:5pt 7pt; margin:0 0 8pt;
+           border-left:2pt solid var(--accent); font-size:9pt; }
+  .serve strong { display:block; font-size:7pt; text-transform:uppercase;
+                  letter-spacing:0.4pt; color:var(--muted); margin-bottom:1pt; }
+
+  .steps { counter-reset:step; margin:6pt 0 12pt 11pt; padding:0; list-style:none; }
+  .steps > li { position:relative; padding:0 0 10pt 30pt; margin:0;
+                border-left:1pt solid var(--line); }
+  .steps > li:last-child { border-left:1pt solid transparent; }
+  .steps > li::before { counter-increment:step; content:counter(step);
+    position:absolute; left:-9pt; top:-1pt; width:18pt; height:18pt; border-radius:50%;
+    background:var(--accent); color:#fff; font-size:8.5pt; font-weight:bold;
+    display:flex; align-items:center; justify-content:center; }
+  .steps .who { font-size:7pt; text-transform:uppercase; letter-spacing:0.4pt;
+                color:var(--accent); font-weight:bold; display:block; }
+  .steps .what { font-weight:bold; display:block; margin:1pt 0 2pt; }
+  .steps .how { color:var(--muted); font-size:8.5pt; }
+
+  .newpage { break-before:page; }
+  .tag { display:inline-block; font-size:7pt; padding:0.5pt 4pt; border-radius:2pt;
+         text-transform:uppercase; letter-spacing:0.3pt; font-weight:bold; }
+  .tag.new { background:#e3f2ec; color:#0b6b5a; }
+  .tag.ext { background:#fff3cd; color:#85640a; }
+  .tag.pub { background:#e6effa; color:#1d4e89; }
+
+  .state { display:flex; gap:0; align-items:stretch; margin:4pt 0 10pt; }
+  .state .s { flex:1; border:0.5pt solid var(--line); padding:6pt; text-align:center;
+              background:#fafafa; }
+  .state .s .n { font-weight:bold; font-size:8.5pt; display:block; }
+  .state .s .d { font-size:7pt; color:var(--muted); display:block; margin-top:2pt; }
+  .state .a { display:flex; align-items:center; padding:0 5pt; font-size:12pt;
+              color:var(--accent); font-weight:bold; }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <div class="eyebrow">CheckCadete &middot; Documento de integração</div>
+  <h1>Endpoints &mdash; Feedback de Visitas</h1>
+  <div class="rule"></div>
+  <div class="sub">
+    Os endpoints necessários, para que serve cada um, e como deve funcionar o link
+    de uso único que leva o visitante ao formulário do 42ping.
+  </div>
+  <div class="meta">
+    <div><strong>Para:</strong> equipa de backend &mdash; <span class="mono">checkcadeteapi</span> (NestJS + Prisma + PostgreSQL)</div>
+    <div><strong>De:</strong> equipa de frontend &mdash; <span class="mono">checkcadeteadmin</span> / <span class="mono">42ping</span></div>
+    <div><strong>Versão:</strong> 1.0 &middot; <strong>Data:</strong> 24 de Setembro de 2026</div>
+  </div>
+  <div class="meta" style="margin-top:22pt; border-top:0.5pt solid var(--line); padding-top:10pt;">
+    <div>
+      Complementa <span class="mono">api-feedback-visitas.pdf</span>, que tem o modelo de
+      dados e o dicionário de campos. Este concentra-se no <strong>que fazer e por que ordem</strong>.
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1. FLUXO ===================== -->
+<h2>1. O fluxo, de ponta a ponta</h2>
+
+<p>
+  Tudo assenta numa regra: <strong>no fim da visita é gerado um link, esse link é enviado
+  por e-mail ao visitante, e só pode ser usado uma vez</strong>. É o que liga a avaliação
+  à pessoa certa e ao evento certo sem pedir nada disso no formulário.
+</p>
+
+<ul class="steps">
+  <li>
+    <span class="who">Backoffice &middot; staff</span>
+    <span class="what">O visitante faz check-out do evento</span>
+    <span class="how">
+      Já existe: <span class="mono">POST /managed-events/:eventId/checkout</span> com o
+      <span class="mono">qrPayload</span> da credencial. É este o momento em que a visita
+      termina para aquela pessoa &mdash; e por isso é o gatilho natural do resto.
+    </span>
+  </li>
+  <li>
+    <span class="who">Backend &middot; automático</span>
+    <span class="what">Gera o <span class="mono">feedbackToken</span> do convidado</span>
+    <span class="how">
+      Aleatório, 32 caracteres URL-safe, guardado em
+      <span class="mono">EventGuest.feedbackToken</span>. Um por convidado, nunca derivado
+      do <span class="mono">id</span> nem do e-mail.
+    </span>
+  </li>
+  <li>
+    <span class="who">Backend &middot; automático</span>
+    <span class="what">Envia o e-mail com o link</span>
+    <span class="how">
+      Para <span class="mono">EventGuest.email</span>. O link é
+      <span class="mono">https://42luanda.com/avaliacao?convite=&lt;token&gt;</span>.
+      Marca <span class="mono">feedbackSentAt</span> só quando o envio tiver sucesso.
+    </span>
+  </li>
+  <li>
+    <span class="who">Visitante &middot; 42ping</span>
+    <span class="what">Abre o link e o site valida o token</span>
+    <span class="how">
+      <span class="mono">GET /visit-feedback/invites/:token</span>. Devolve o nome do evento
+      e da organização para pré-preencher &mdash; ou diz que o link já foi usado.
+    </span>
+  </li>
+  <li>
+    <span class="who">Visitante &middot; 42ping</span>
+    <span class="what">Preenche as seis etapas e submete</span>
+    <span class="how">
+      <span class="mono">POST /visit-feedback</span> com o token no corpo. O backend grava a
+      avaliação, associa-a ao convidado e ao evento, e <strong>queima o token</strong>.
+    </span>
+  </li>
+  <li>
+    <span class="who">Backoffice &middot; staff</span>
+    <span class="what">O feedback aparece dentro do evento</span>
+    <span class="how">
+      <span class="mono">GET /visit-feedback?managedEventId=...</span>. O painel calcula o
+      NPS, as médias e as recomendações e gera o relatório.
+    </span>
+  </li>
+</ul>
+
+<div class="callout">
+  <span class="t">Porque é que o check-out é o gatilho certo</span>
+  Porque é o único momento em que o sistema <em>sabe</em> que a visita acabou para aquela
+  pessoa. Enviar quando o evento passa a &laquo;Concluído&raquo; atrasaria o pedido em
+  horas ou dias &mdash; e a opinião de quem visitou o campus vale mais fresca. Mesmo assim,
+  o envio manual e o envio em massa (secção 3) ficam disponíveis para quem saiu sem
+  passar pelo scanner.
+</div>
+
+<!-- ===================== 2. CICLO DE VIDA ===================== -->
+<h2>2. O ciclo de vida do link</h2>
+
+<div class="state">
+  <div class="s"><span class="n">Por gerar</span><span class="d">feedbackToken = null</span></div>
+  <div class="a">&rarr;</div>
+  <div class="s"><span class="n">Gerado</span><span class="d">token criado<br>feedbackSentAt = null</span></div>
+  <div class="a">&rarr;</div>
+  <div class="s"><span class="n">Enviado</span><span class="d">feedbackSentAt preenchido<br>à espera de resposta</span></div>
+  <div class="a">&rarr;</div>
+  <div class="s"><span class="n">Usado</span><span class="d">feedbackSubmittedAt preenchido<br>link morto</span></div>
+</div>
+
+<table>
+  <tr><th style="width:20%">Estado</th><th style="width:40%">Como se reconhece</th><th style="width:40%">O que o link faz se for aberto</th></tr>
+  <tr>
+    <td><strong>Por gerar</strong></td>
+    <td><span class="mono">feedbackToken</span> a nulo</td>
+    <td>Não existe link.</td>
+  </tr>
+  <tr>
+    <td><strong>Gerado</strong></td>
+    <td>token preenchido, <span class="mono">feedbackSentAt</span> a nulo</td>
+    <td>Funciona. Acontece quando o token foi criado mas o e-mail falhou.</td>
+  </tr>
+  <tr>
+    <td><strong>Enviado</strong></td>
+    <td><span class="mono">feedbackSentAt</span> preenchido, <span class="mono">feedbackSubmittedAt</span> a nulo</td>
+    <td>Funciona. É o estado normal enquanto se espera resposta.</td>
+  </tr>
+  <tr>
+    <td><strong>Usado</strong></td>
+    <td><span class="mono">feedbackSubmittedAt</span> preenchido</td>
+    <td>Recusa. O site mostra &laquo;já recebemos a sua avaliação, obrigado&raquo;.</td>
+  </tr>
+</table>
+
+<div class="callout danger">
+  <span class="t">Uso único tem de ser atómico &mdash; ler antes de escrever não chega</span>
+  Duplo clique em &laquo;submeter&raquo;, ou o visitante a recarregar a página, produzem dois
+  pedidos quase simultâneos. Verificar <span class="mono">feedbackSubmittedAt</span> e só
+  depois gravar deixa passar os dois: ambos leram &laquo;ainda não respondeu&raquo;.
+  <br><br>
+  Duas defesas, e convém ter as duas:
+  <ol style="margin:4pt 0 0">
+    <li><strong>Transação</strong> — gravar a avaliação e marcar
+        <span class="mono">feedbackSubmittedAt</span> no mesmo
+        <span class="mono">$transaction</span>.</li>
+    <li><strong>Garantia na base de dados</strong> —
+        <span class="mono">VisitFeedback.guestId</span> é <span class="mono">@unique</span>.
+        A segunda inserção falha com <span class="mono">P2002</span>, que se traduz em
+        <span class="mono">409</span>. É esta que apanha a corrida, mesmo com vários
+        processos a correr.</li>
+  </ol>
+</div>
+
+<pre>// visit-feedback.service.ts — o essencial da submissão com token
+async submit(dto: CreateVisitFeedbackDto) {
+  const { inviteToken, ...answers } = dto;
+
+  if (!inviteToken) {
+    // Sem token: entra sem evento e é associada à mão no painel.
+    return this.prisma.visitFeedback.create({ data: answers });
+  }
+
+  const guest = await this.prisma.eventGuest.findUnique({
+    where: { feedbackToken: inviteToken },
+    select: { id: true, managedEventId: true, feedbackSubmittedAt: true },
+  });
+
+  if (!guest) throw new NotFoundException('Link de avaliação inválido.');
+  if (guest.feedbackSubmittedAt) {
+    throw new ConflictException('Esta avaliação já foi submetida.');
+  }
+
+  try {
+    return await this.prisma.$transaction(async (tx) => {
+      const feedback = await tx.visitFeedback.create({
+        data: { ...answers, guestId: guest.id, managedEventId: guest.managedEventId },
+      });
+      await tx.eventGuest.update({
+        where: { id: guest.id },
+        data: { feedbackSubmittedAt: new Date() },
+      });
+      return feedback;
+    });
+  } catch (e) {
+    // P2002 no guestId: outra submissão ganhou a corrida.
+    if (e.code === 'P2002') throw new ConflictException('Esta avaliação já foi submetida.');
+    throw e;
+  }
+}</pre>
+
+<div class="callout warn">
+  <span class="t">Não apagar o token depois de usado</span>
+  É tentador pôr <span class="mono">feedbackToken = null</span> ao submeter. Não convém: quem
+  voltar ao link (porque carregou duas vezes no e-mail) receberia
+  <span class="mono">404 &laquo;link inválido&raquo;</span>, que parece um erro do site. Manter
+  o token e usar <span class="mono">feedbackSubmittedAt</span> como travão permite responder
+  &laquo;já recebemos a sua avaliação&raquo;, que é verdade e não alarma ninguém.
+</div>
+
+<!-- ===================== 3. MAPA ===================== -->
+<h2>3. Mapa dos endpoints</h2>
+
+<p>
+  Nove endpoints ao todo. Três são extensões de coisas que o documento de gestão de eventos
+  já especifica; os outros são novos.
+</p>
+
+<h4>A &mdash; Gerar e enviar o link <span style="text-transform:none; letter-spacing:0">(backoffice)</span></h4>
+<table>
+  <tr><th style="width:38%">Endpoint</th><th style="width:12%">Estado</th><th style="width:50%">Para que serve</th></tr>
+  <tr>
+    <td class="mono">POST /managed-events/:eventId/checkout</td>
+    <td><span class="tag ext">estender</span></td>
+    <td>Regista a saída do visitante e, a partir de agora, <strong>dispara a geração e o envio do link</strong>.</td>
+  </tr>
+  <tr>
+    <td class="mono">POST /managed-events/:eventId/guests/:guestId/feedback-link</td>
+    <td><span class="tag new">novo</span></td>
+    <td>Gera e envia o link a um convidado à mão. Serve para reenviar e para quem saiu sem fazer check-out.</td>
+  </tr>
+  <tr>
+    <td class="mono">POST /managed-events/:eventId/guests/feedback-link</td>
+    <td><span class="tag new">novo</span></td>
+    <td>O mesmo, para todos os convidados de uma vez. Evita 40 cliques.</td>
+  </tr>
+  <tr>
+    <td class="mono">GET /managed-events/:eventId/guests?feedback=...</td>
+    <td><span class="tag ext">estender</span></td>
+    <td>Saber quem recebeu, quem respondeu e quem falta. É a lista de seguimento.</td>
+  </tr>
+</table>
+
+<h4>B &mdash; Usar o link <span style="text-transform:none; letter-spacing:0">(42ping, público)</span></h4>
+<table>
+  <tr><th style="width:38%">Endpoint</th><th style="width:12%">Estado</th><th style="width:50%">Para que serve</th></tr>
+  <tr>
+    <td class="mono">GET /visit-feedback/invites/:token</td>
+    <td><span class="tag pub">público</span></td>
+    <td>Validar o link ao abrir o formulário e devolver o que é preciso para o pré-preencher.</td>
+  </tr>
+  <tr>
+    <td class="mono">POST /visit-feedback</td>
+    <td><span class="tag pub">público</span></td>
+    <td>Receber a avaliação submetida e queimar o token.</td>
+  </tr>
+</table>
+
+<h4>C &mdash; Ler o feedback <span style="text-transform:none; letter-spacing:0">(backoffice)</span></h4>
+<table>
+  <tr><th style="width:38%">Endpoint</th><th style="width:12%">Estado</th><th style="width:50%">Para que serve</th></tr>
+  <tr>
+    <td class="mono">GET /visit-feedback</td>
+    <td><span class="tag new">novo</span></td>
+    <td>A lista paginada com filtros. É de onde sai tudo o que o painel mostra e calcula.</td>
+  </tr>
+  <tr>
+    <td class="mono">GET /visit-feedback/:id</td>
+    <td><span class="tag new">novo</span></td>
+    <td>Uma avaliação completa, para o detalhe.</td>
+  </tr>
+  <tr>
+    <td class="mono">PATCH /visit-feedback/:id</td>
+    <td><span class="tag new">novo</span></td>
+    <td>Associar a um evento as submissões que chegaram sem token.</td>
+  </tr>
+  <tr>
+    <td class="mono">DELETE /visit-feedback/:id</td>
+    <td><span class="tag new">novo</span></td>
+    <td>Spam que passe o filtro e pedidos de remoção de dados pessoais.</td>
+  </tr>
+</table>
+
+<!-- ===================== 4. DETALHE A ===================== -->
+<h2>4. Grupo A &mdash; gerar e enviar o link</h2>
+
+<h3>4.1 Check-out passa a disparar o convite</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb post">POST</span>/api/v1/managed-events/:eventId/checkout
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Continua a fazer o que já fazia &mdash; registar a saída &mdash; e passa a ser o
+      momento em que o pedido de avaliação sai.
+    </div>
+    <p><strong>O que muda:</strong> depois de gravar <span class="mono">checkedOutAt</span>,
+    e só se o convidado ainda não tiver respondido:</p>
+    <ol>
+      <li>Gerar <span class="mono">feedbackToken</span> se ainda não existir.</li>
+      <li>Enfileirar o envio do e-mail (ver 4.4).</li>
+      <li>Responder ao scanner <strong>sem esperar pelo e-mail</strong>.</li>
+    </ol>
+    <div class="callout danger" style="margin-bottom:0">
+      <span class="t">O check-out não pode falhar por causa do e-mail</span>
+      Há uma pessoa à frente do scanner à espera do &laquo;saída registada&raquo;. Se o
+      servidor de e-mail estiver lento ou em baixo, o check-out tem de passar na mesma: o
+      envio vai para uma fila e tenta outra vez sozinho. Fazer o envio de forma síncrona
+      transforma uma avaria do e-mail numa fila de pessoas à porta.
+    </div>
+  </div>
+</div>
+
+<h3>4.2 Enviar ou reenviar a um convidado</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb post">POST</span>/api/v1/managed-events/:eventId/guests/:guestId/feedback-link
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Mandar o link à mão: a quem saiu sem passar pelo scanner, a quem diz que não recebeu,
+      ou quando o envio automático falhou.
+    </div>
+    <p><strong>Corpo:</strong> vazio, ou <span class="mono">{ "force": true }</span> para
+    gerar um token novo e invalidar o anterior.</p>
+<pre>// 200
+{
+  "guestId": "clx6z9y8x7003",
+  "email": "amelia@unitel.ao",
+  "url": "https://42luanda.com/avaliacao?convite=vK9xQ2mB7pL4nR8sT1wY6zA3",
+  "feedbackSentAt": "2026-07-23T18:04:00.000Z"
+}</pre>
+    <table style="margin-bottom:0">
+      <tr><th style="width:14%">Erro</th><th>Quando</th></tr>
+      <tr><td class="mono">400</td><td>O convidado não tem e-mail. Não há para onde enviar &mdash; dizê-lo em vez de falhar em silêncio.</td></tr>
+      <tr><td class="mono">404</td><td>Convidado inexistente, ou de outro evento.</td></tr>
+      <tr><td class="mono">409</td><td>O convidado já respondeu. Reenviar não faz sentido &mdash; a menos que venha <span class="mono">force</span>.</td></tr>
+      <tr><td class="mono">502</td><td>O envio falhou. <strong>Não</strong> marcar <span class="mono">feedbackSentAt</span>.</td></tr>
+    </table>
+  </div>
+</div>
+
+<h3>4.3 Enviar a todos de uma vez</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb post">POST</span>/api/v1/managed-events/:eventId/guests/feedback-link
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Pedir a avaliação a um evento inteiro. Sem isto, convidar 40 empresas é 40 cliques.
+    </div>
+    <p><strong>Corpo:</strong> <span class="mono">{ "target": "checked-out" }</span> (padrão)
+    ou <span class="mono">"all"</span>. Salta sempre quem já respondeu e quem não tem e-mail.</p>
+<pre>// 200 — um resumo, não um erro por cada falha
+{
+  "sent": 34,
+  "skippedAlreadySubmitted": 3,
+  "skippedNoEmail": 2,
+  "failed": [{ "guestId": "clx...", "reason": "SMTP timeout" }]
+}</pre>
+    <p style="margin-bottom:0">
+      Devolver um resumo em vez de rebentar no primeiro erro: com 40 convidados, um e-mail
+      inválido não pode impedir os outros 39 de sair.
+    </p>
+  </div>
+</div>
+
+<h3>4.4 O e-mail</h3>
+<p>
+  Usa a mesma máquina de envio que o documento de gestão de eventos descreve em §6.5 e §7
+  (modelo guardado nas definições, substituição de variáveis, despacho). Acrescenta-se um
+  modelo próprio, <span class="mono">feedbackEmailTemplate</span>, em
+  <span class="mono">ManagedEventSettings</span>.
+</p>
+<table>
+  <tr><th style="width:26%">Variável</th><th>Vem de</th></tr>
+  <tr><td class="mono">{{nome}}</td><td><span class="mono">EventGuest.name</span></td></tr>
+  <tr><td class="mono">{{evento}}</td><td><span class="mono">ManagedEvent.name</span></td></tr>
+  <tr><td class="mono">{{data}}</td><td><span class="mono">ManagedEvent.date</span></td></tr>
+  <tr><td class="mono">{{link}}</td><td>O URL com <span class="mono">?convite=&lt;token&gt;</span></td></tr>
+</table>
+<div class="callout">
+  <span class="t">Duas coisas que o e-mail deve dizer</span>
+  Quanto tempo leva (o formulário tem seis etapas &mdash; esconder isso irrita quem começa)
+  e que o link é pessoal e serve uma vez. A segunda evita que alguém o reencaminhe a um
+  colega e depois nenhum dos dois consiga responder.
+</div>
+
+<!-- ===================== 5. DETALHE B ===================== -->
+<h2 class="newpage">5. Grupo B &mdash; usar o link (público)</h2>
+
+<div class="callout warn">
+  <span class="t">Estes dois são as únicas portas abertas da API</span>
+  Não levam <span class="mono">JwtAuthGuard</span>. Precisam de limite por IP
+  (<span class="mono">@nestjs/throttler</span>, que ainda não é dependência do projecto) e
+  da origem do 42ping acrescentada ao CORS do <span class="mono">main.ts</span>, que hoje só
+  permite o painel e a app.
+</div>
+
+<h3>5.1 Validar o link</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback/invites/:token
+    <span class="auth">PÚBLICO</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O 42ping chama-o mal o formulário abre, para saber se o link ainda vale e para
+      pré-preencher a organização e o representante &mdash; quem já se identificou à entrada
+      não tem de o voltar a fazer.
+    </div>
+<pre>// 200 — link válido
+{
+  "valid": true,
+  "eventName": "Hackathon de IA para o Turismo Sustentável",
+  "visitDate": "2026-07-23",
+  "companyName": "Unitel",               // EventGuest.institution
+  "representativeName": "Amélia dos Santos"
+}
+
+// 200 — link já usado
+{ "valid": false, "reason": "SUBMITTED" }
+
+// 200 — token que não existe
+{ "valid": false, "reason": "NOT_FOUND" }</pre>
+    <div class="callout" style="margin-bottom:0">
+      <span class="t">Porquê 200 e não 404 para um token inválido</span>
+      Porque quem abre o link é um visitante, não um programador. Um
+      <span class="mono">404</span> faz o site mostrar um ecrã de erro; um
+      <span class="mono">200</span> com <span class="mono">valid: false</span> deixa-o
+      explicar em português o que aconteceu. Além disso, responder sempre
+      <span class="mono">200</span> não distingue &laquo;token inexistente&raquo; de
+      &laquo;token já usado&raquo; para quem esteja a adivinhar tokens à sorte.
+    </div>
+  </div>
+</div>
+
+<h3>5.2 Submeter a avaliação</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb post">POST</span>/api/v1/visit-feedback
+    <span class="auth">PÚBLICO</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Receber as respostas das seis etapas, ligá-las ao convidado e ao evento, e fechar o link.
+    </div>
+    <p>
+      <strong>Corpo:</strong> <span class="mono">CreateVisitFeedbackDto</span> &mdash; os 38
+      campos do formulário, no dicionário de <span class="mono">api-feedback-visitas.pdf</span>
+      &mdash; mais <span class="mono">inviteToken</span>.
+    </p>
+<pre>// 201 — resposta mínima: o site público não precisa de saber mais
+{ "id": "clx7f2k9a0001", "submittedAt": "2026-07-25T11:00:00.000Z" }</pre>
+    <p><strong>O que o servidor faz, por ordem:</strong></p>
+    <ol>
+      <li>Valida o corpo (as mesmas regras das seis etapas do formulário).</li>
+      <li>Se veio token: carrega o convidado, recusa se já respondeu.</li>
+      <li>Numa transação: grava a avaliação com <span class="mono">guestId</span> e
+          <span class="mono">managedEventId</span> do convidado, e marca
+          <span class="mono">feedbackSubmittedAt</span>.</li>
+      <li>Sem token: grava sem evento, para ser associada à mão no painel.</li>
+    </ol>
+    <table style="margin-bottom:0">
+      <tr><th style="width:14%">Erro</th><th>Quando</th></tr>
+      <tr><td class="mono">400</td><td>Validação falhou, ou veio um campo não previsto (<span class="mono">forbidNonWhitelisted</span>).</td></tr>
+      <tr><td class="mono">404</td><td>O <span class="mono">inviteToken</span> não corresponde a nenhum convidado.</td></tr>
+      <tr><td class="mono">409</td><td>Esse convidado já respondeu &mdash; o uso único em acção.</td></tr>
+      <tr><td class="mono">429</td><td>Demasiadas submissões do mesmo IP.</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ===================== 6. DETALHE C ===================== -->
+<h2>6. Grupo C &mdash; ler o feedback</h2>
+
+<h3>6.1 Listar</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      É o endpoint de que o painel vive. O resumo, o NPS, as oportunidades e o relatório em
+      PDF saem todos desta lista.
+    </div>
+    <table>
+      <tr><th style="width:24%">Query</th><th>Para que serve</th></tr>
+      <tr><td class="mono">page &middot; perPage</td><td>Paginação. Envelope <span class="mono">{ data, pagination }</span>, como no resto da API.</td></tr>
+      <tr><td class="mono">managedEventId</td><td>O feedback de um evento. <span class="mono">none</span> devolve as submissões por associar.</td></tr>
+      <tr><td class="mono">partnershipInterest</td><td>Separar quem quer parceria de quem não quer.</td></tr>
+      <tr><td class="mono">sector</td><td>Filtrar por sector de actividade.</td></tr>
+      <tr><td class="mono">search</td><td>Procurar por organização, representante ou e-mail.</td></tr>
+      <tr><td class="mono">from &middot; to</td><td>Intervalo de <span class="mono">visitDate</span>.</td></tr>
+    </table>
+    <div class="callout" style="margin-bottom:0">
+      <span class="t">O painel percorre todas as páginas</span>
+      As médias e o NPS são calculados sobre o conjunto inteiro do âmbito, não sobre a página
+      visível. O painel já faz isso nos relatórios de eventos. <span class="mono">perPage</span>
+      até 100 chega; não é preciso um modo &laquo;devolve tudo&raquo;.
+    </div>
+  </div>
+</div>
+
+<h3>6.2 Ver, associar e apagar</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/visit-feedback/:id
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve" style="margin-bottom:0">
+      <strong>Para que serve</strong>
+      O detalhe de uma avaliação, com as respostas das seis etapas, para o painel mostrar na
+      ficha do visitante.
+    </div>
+  </div>
+</div>
+
+<div class="endpoint">
+  <div class="head">
+    <span class="verb patch">PATCH</span>/api/v1/visit-feedback/:id
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Arrumar as submissões que chegaram sem token &mdash; alguém que abriu o formulário por
+      um link partilhado. Sem isto, essas respostas ficavam órfãs.
+    </div>
+<pre>{ "managedEventId": "clx6a1b2c3004" }   // null desassocia</pre>
+    <p style="margin-bottom:0">
+      Único campo editável. O resto é o que o visitante escreveu e ninguém no backoffice
+      deve poder alterar.
+    </p>
+  </div>
+</div>
+
+<div class="endpoint">
+  <div class="head">
+    <span class="verb delete">DELETE</span>/api/v1/visit-feedback/:id
+    <span class="auth">ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve" style="margin-bottom:0">
+      <strong>Para que serve</strong>
+      Spam que passe o limite por IP, e pedidos de remoção de dados pessoais. Só ADMIN,
+      <span class="mono">204 No Content</span>.
+    </div>
+  </div>
+</div>
+
+<h3>6.3 Quem ainda não respondeu</h3>
+<div class="endpoint">
+  <div class="head">
+    <span class="verb get">GET</span>/api/v1/managed-events/:eventId/guests?feedback=pending
+    <span class="auth">STAFF &middot; ADMIN</span>
+  </div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      A lista de seguimento. Hoje não há forma de saber quem visitou e não avaliou.
+    </div>
+    <p>Acrescenta-se um filtro ao endpoint de convidados que já está especificado:</p>
+    <table style="margin-bottom:0">
+      <tr><th style="width:24%">Valor</th><th>Devolve</th></tr>
+      <tr><td class="mono">not-sent</td><td>Ainda não receberam o link (<span class="mono">feedbackSentAt</span> a nulo).</td></tr>
+      <tr><td class="mono">pending</td><td>Receberam e ainda não responderam. <strong>É a lista que interessa.</strong></td></tr>
+      <tr><td class="mono">submitted</td><td>Já responderam.</td></tr>
+    </table>
+  </div>
+</div>
+
+<!-- ===================== 7. FRONTEND ===================== -->
+<h2 class="newpage">7. Dois pontos do lado do 42ping</h2>
+
+<p>Não são trabalho do backend, mas fazem parte deste fluxo e alguém tem de os fazer.</p>
+
+<div class="callout danger">
+  <span class="t">Defeito confirmado &mdash; mudar de idioma perde o token</span>
+  O selector de idioma em <span class="mono">src/components/ui/LanguageToggle.tsx</span>
+  constrói o destino com <span class="mono">usePathname()</span>, que
+  <strong>não inclui a query string</strong>. Um visitante que abra o link e carregue em
+  &laquo;EN&raquo; vai parar a <span class="mono">/en/avaliacao</span> <em>sem</em>
+  <span class="mono">?convite=</span> &mdash; e a avaliação dele deixa de conseguir ser
+  ligada ao evento. Corrige-se acrescentando os
+  <span class="mono">searchParams</span> ao <span class="mono">href</span>.
+</div>
+
+<div class="callout">
+  <span class="t">Verificado &mdash; o redireccionamento de idioma não perde o token</span>
+  <span class="mono">src/proxy.ts</span> usa <span class="mono">request.nextUrl.clone()</span> e
+  só troca o <span class="mono">pathname</span>, por isso a query sobrevive. Um link sem
+  idioma, <span class="mono">42luanda.com/avaliacao?convite=abc</span>, chega a
+  <span class="mono">/pt/avaliacao?convite=abc</span> intacto &mdash; o que permite enviar
+  no e-mail um link curto e deixar o site escolher o idioma do visitante.
+</div>
+
+<p>Além disso, na submissão:</p>
+<ul>
+  <li>Guardar o rascunho em <span class="mono">localStorage</span> até o
+      <span class="mono">201</span> chegar. Perder um formulário de seis etapas por causa de
+      uma falha de rede é a pior coisa que pode acontecer aqui.</li>
+  <li>Perante um <span class="mono">409</span>, mostrar &laquo;já recebemos a sua
+      avaliação&raquo; e limpar o rascunho &mdash; não é um erro, é o uso único a funcionar.</li>
+</ul>
+
+<!-- ===================== 8. CHECKLIST ===================== -->
+<h2>8. Checklist de aceitação</h2>
+
+<table>
+  <tr><th style="width:6%"></th><th>Critério</th></tr>
+  <tr><td class="mono">[ ]</td><td>O check-out de um convidado com e-mail gera o token e faz sair o e-mail com o link.</td></tr>
+  <tr><td class="mono">[ ]</td><td>O check-out responde depressa mesmo com o servidor de e-mail em baixo, e o envio é retomado depois.</td></tr>
+  <tr><td class="mono">[ ]</td><td>O check-out de um convidado sem e-mail regista a saída na mesma, sem falhar.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Abrir o link devolve <span class="mono">valid: true</span> com o nome do evento e da organização.</td></tr>
+  <tr><td class="mono">[ ]</td><td>A submissão com token grava a avaliação com <span class="mono">guestId</span> e <span class="mono">managedEventId</span> preenchidos, sem intervenção humana.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Depois de submeter, abrir o mesmo link devolve <span class="mono">valid: false, reason: "SUBMITTED"</span>.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Submeter duas vezes com o mesmo token devolve <span class="mono">409</span> à segunda, e fica <strong>uma</strong> avaliação na base de dados.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Dois pedidos <strong>simultâneos</strong> com o mesmo token deixam uma só avaliação (teste de corrida, não sequencial).</td></tr>
+  <tr><td class="mono">[ ]</td><td>Uma submissão sem token entra com <span class="mono">managedEventId</span> a nulo e aparece em <span class="mono">?managedEventId=none</span>.</td></tr>
+  <tr><td class="mono">[ ]</td><td>O envio em massa devolve o resumo e não pára no primeiro e-mail inválido.</td></tr>
+  <tr><td class="mono">[ ]</td><td><span class="mono">?feedback=pending</span> devolve só quem recebeu o link e não respondeu.</td></tr>
+  <tr><td class="mono">[ ]</td><td>O 42ping submete do seu domínio sem erro de CORS.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Os limites por IP disparam <span class="mono">429</span> nos dois endpoints públicos.</td></tr>
+  <tr><td class="mono">[ ]</td><td>Nenhum log contém tokens, e-mails, telefones ou o corpo da submissão.</td></tr>
+</table>
+
+<div class="callout" style="margin-top:12pt">
+  <span class="t">Documento companheiro</span>
+  O modelo de dados, os enums, o dicionário dos 38 campos e as regras de validação de cada
+  etapa estão em <span class="mono">api-feedback-visitas.pdf</span>, na mesma pasta. Este
+  documento assume esse; onde os dois divergirem, ganha o que estiver em
+  <span class="mono">checkcadeteadmin/src/lib/feedback-visitas.ts</span>.
+</div>
+
+</body>
+</html>

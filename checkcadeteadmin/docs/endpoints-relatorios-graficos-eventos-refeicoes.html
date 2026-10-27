@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Endpoints de Relatórios e Gráficos</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#d8d8d8; --accent:#0d9b83;
+          --accent-soft:#e8f7f4; --code-bg:#f6f7f8; --warn-bg:#fff8e6; --warn-line:#e0a900;
+          --danger-bg:#fdeaea; --danger-line:#c0392b; }
+  * { box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:9.5pt;
+         line-height:1.5; color:var(--ink); margin:0; }
+  h1,h2,h3,h4 { line-height:1.25; margin:0; }
+  h1 { font-size:22pt; letter-spacing:-0.4pt; }
+  h2 { font-size:13pt; margin:20pt 0 8pt; padding-bottom:4pt;
+       border-bottom:1.5pt solid var(--accent); break-after:avoid; }
+  h3 { font-size:10.5pt; margin:14pt 0 5pt; break-after:avoid; }
+  h4 { font-size:9pt; margin:10pt 0 3pt; color:var(--muted);
+       text-transform:uppercase; letter-spacing:0.5pt; break-after:avoid; }
+  p { margin:0 0 7pt; }
+  ul,ol { margin:0 0 8pt; padding-left:16pt; }
+  li { margin-bottom:3pt; }
+  code,.mono { font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt; }
+  p code,li code,td code { background:var(--code-bg); padding:0.5pt 2.5pt; border-radius:2pt; }
+  pre { background:var(--code-bg); border-left:2.5pt solid var(--accent); padding:7pt 9pt;
+        margin:0 0 9pt; font-family:"DejaVu Sans Mono","Courier New",monospace;
+        font-size:7.8pt; line-height:1.45; white-space:pre-wrap; overflow-wrap:break-word;
+        orphans:4; widows:4; }
+  table { width:100%; border-collapse:collapse; margin:0 0 10pt; font-size:8.5pt; }
+  th { background:#ececec; text-align:left; padding:4pt 5pt; border:0.5pt solid var(--line);
+       font-size:7.5pt; text-transform:uppercase; letter-spacing:0.3pt; }
+  td { padding:3.5pt 5pt; border:0.5pt solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafafa; }
+
+  .capa { padding-top:55mm; break-after:page; }
+  .capa .eyebrow { font-size:8.5pt; letter-spacing:2pt; text-transform:uppercase;
+                   color:var(--accent); font-weight:bold; margin-bottom:10pt; }
+  .capa .sub { font-size:12pt; color:var(--muted); margin-top:8pt; }
+  .capa .meta { margin-top:40pt; font-size:9pt; color:var(--muted); }
+  .capa .meta div { margin-bottom:3pt; }
+  .capa .rule { width:60pt; height:3pt; background:var(--accent); margin:18pt 0; }
+
+  .callout { background:var(--accent-soft); border-left:2.5pt solid var(--accent);
+             padding:7pt 9pt; margin:0 0 9pt; break-inside:avoid; }
+  .callout.warn { background:var(--warn-bg); border-left-color:var(--warn-line); }
+  .callout.danger { background:var(--danger-bg); border-left-color:var(--danger-line); }
+  .callout .t { font-weight:bold; display:block; margin-bottom:2pt; }
+
+  .endpoint { border:0.5pt solid var(--line); margin:0 0 11pt; }
+  .endpoint > .head { background:#f2f2f2; padding:5pt 8pt; border-bottom:0.5pt solid var(--line);
+                      font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt;
+                      break-after:avoid; }
+  .endpoint > .body { padding:8pt; }
+  .verb { display:inline-block; padding:1pt 5pt; border-radius:2pt; color:#fff; font-weight:bold;
+          font-size:7.5pt; margin-right:5pt; font-family:Helvetica,Arial,sans-serif;
+          letter-spacing:0.5pt; background:#2563a8; }
+  .serve { background:var(--accent-soft); padding:5pt 7pt; margin:0 0 8pt;
+           border-left:2pt solid var(--accent); font-size:9pt; }
+  .serve strong { display:block; font-size:7pt; text-transform:uppercase;
+                  letter-spacing:0.4pt; color:var(--muted); margin-bottom:1pt; }
+  .repl { font-size:8pt; color:var(--muted); margin:0 0 7pt; }
+  .repl b { color:var(--ink); }
+
+  .newpage { break-before:page; }
+  .tag { display:inline-block; font-size:7pt; padding:0.5pt 4pt; border-radius:2pt;
+         text-transform:uppercase; letter-spacing:0.3pt; font-weight:bold; }
+  .tag.p1 { background:#fde8e8; color:#9b1c1c; }
+  .tag.p2 { background:#fff3cd; color:#85640a; }
+  .tag.p3 { background:#eef1f4; color:#55606b; }
+  .tag.dep { background:#e6effa; color:#1d4e89; }
+  pre.keep { break-inside:avoid; }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <div class="eyebrow">CheckCadete &middot; Especificação de backend</div>
+  <h1>Endpoints de Relatórios e Gráficos<br>Eventos e Refeições</h1>
+  <div class="sub">O que cada endpoint deve fazer e devolver para alimentar os relatórios
+    (ecrã e PDF) e os gráficos do painel administrativo.</div>
+  <div class="rule"></div>
+  <div class="meta">
+    <div><b>Para:</b> equipa de backend &mdash; checkcadeteapi</div>
+    <div><b>De:</b> equipa de frontend &mdash; checkcadeteadmin</div>
+    <div><b>Âmbito:</b> apenas eventos e refeições</div>
+    <div><b>Versão:</b> 1.0 &middot; 1 de Outubro de 2026</div>
+  </div>
+</section>
+
+<h2>1. Resumo</h2>
+<p>Hoje a API não tem nenhum endpoint de agregação. Para desenhar um gráfico ou gerar um
+relatório, o painel descarrega todas as listas (eventos, participantes, avaliações, refeições,
+recepções) e faz as contas no browser &mdash; dezenas a centenas de pedidos por ecrã.
+Pede-se <b>cinco endpoints</b> que devolvam os números já calculados:</p>
+
+<table>
+  <tr><th>#</th><th>Rota</th><th>Serve</th></tr>
+  <tr><td>E1</td><td><code>GET /reports/events</code></td><td>Relatório de eventos: Dashboard Executivo, Taxa de Participação, Relatório de Presença, PDF.</td></tr>
+  <tr><td>E2</td><td><code>GET /reports/events/:eventId/attendees</code></td><td>Listas nominais (presentes, só check-in, ausentes) do PDF de eventos.</td></tr>
+  <tr><td>M1</td><td><code>GET /reports/meals</code></td><td>Relatório de refeições: Visão Geral, Por Tipo, Detalhado, PDF; cartões &laquo;Insights&raquo; e &laquo;Por tipo&raquo; e gráfico &laquo;Adesão&raquo; do painel.</td></tr>
+  <tr><td>M2</td><td><code>GET /reports/meals/timeline</code></td><td>Gráficos temporais: Tendência de Consumo, Porções Consumidas, Porções Sobrando, Análise de Actividade.</td></tr>
+  <tr><td>M3</td><td><code>GET /reports/meals/ratings</code></td><td>Cartão &laquo;Avaliações&raquo; e distribuição das notas.</td></tr>
+</table>
+
+<h2>2. Convenções comuns</h2>
+<table>
+  <tr><th style="width:24%">Item</th><th>Regra</th></tr>
+  <tr><td>Prefixo</td><td><code>/api/v1</code>, como o resto da API.</td></tr>
+  <tr><td>Autenticação</td><td>Cookie <code>access_token</code>; apenas papéis <code>STAFF</code> e <code>ADMIN</code>. Outros &rarr; <code>403</code>.</td></tr>
+  <tr><td>Período</td><td><code>?from=</code> e <code>?to=</code> em ISO 8601, ambos opcionais (sem eles = tudo). O painel já converte &laquo;Últimos 30 dias&raquo;, &laquo;Este trimestre&raquo;, etc. em datas; o servidor não precisa de conhecer esses nomes. <code>from &gt; to</code> &rarr; <code>400</code>.</td></tr>
+  <tr><td>Fuso horário</td><td>Agrupamentos por dia/semana/mês em <code>Africa/Luanda</code>.</td></tr>
+  <tr><td>Percentagens</td><td>Inteiros arredondados (<code>Math.round</code>). Podem passar de 100 (ex.: sobrelotação).</td></tr>
+  <tr><td>Avaliações</td><td>Escala 1&ndash;5, uma casa decimal.</td></tr>
+  <tr><td>Sem dados</td><td>Devolver <code>0</code> e listas vazias, nunca <code>null</code> em campos numéricos.</td></tr>
+  <tr><td>Envelope</td><td>Os resumos devolvem o objecto directamente. Listas paginadas mantêm <code>{ data, pagination }</code>.</td></tr>
+  <tr><td>Cálculo</td><td>Agregar na base de dados (<code>groupBy</code> / <code>_count</code> / <code>_avg</code> do Prisma ou SQL). Nunca um pedido por evento ou refeição.</td></tr>
+</table>
+
+<!-- ===================================================== EVENTOS -->
+<h2 class="newpage">3. Eventos</h2>
+
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/events?from=&amp;to=</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver, num pedido, todos os números do relatório de participação em eventos:
+      totais de presença, ocupação por evento, classificação da ocupação, avaliações e destaques.</div>
+    <p class="repl">Substitui: <b>fetchEventsReport</b> em <code>src/lib/reports/events-report.ts</code> (hoje 2N+1 pedidos).</p>
+
+    <h4>Regras</h4>
+    <ul>
+      <li>Entram só eventos <b>já terminados</b> (<code>endAt</code> no passado) com <code>beginAt</code> dentro do período.</li>
+      <li>Por evento, dividir os inscritos em três grupos, sem sobreposição:
+        <b>present</b> = check-in <u>e</u> check-out; <b>checkinOnly</b> = check-in sem check-out;
+        <b>absent</b> = <code>registered &minus; present &minus; checkinOnly</code>.</li>
+      <li><code>attendanceRate = round(present / registered &times; 100)</code>.</li>
+      <li><code>occupancyRate = round(subscribers / maxPeople &times; 100)</code>; se o evento não tem capacidade, <code>0</code>.</li>
+      <li>Classificação da ocupação: <code>&ge;100</code> FULL &middot; <code>75&ndash;99</code> GOOD &middot; <code>50&ndash;74</code> MODERATE &middot; <code>&lt;50</code> LOW.</li>
+      <li><code>totals.attendanceRate</code> = soma dos presentes / soma dos registados (ponderada).</li>
+      <li><code>totals.averageOccupancyRate</code> = média simples das <code>occupancyRate</code> de cada evento.</li>
+      <li><code>totals.averageRating</code> = média das avaliações médias dos eventos <b>com</b> avaliações (eventos sem avaliações não contam).</li>
+      <li><code>topEvents</code>: 3 eventos com mais participantes. <code>attentionEvents</code>: até 3 com <code>occupancyRate &lt; 50</code>, do menor para o maior.</li>
+      <li><code>events</code> ordenados do mais recente para o mais antigo.</li>
+    </ul>
+
+    <h4>Resposta 200</h4>
+<pre>{
+  "period": { "from": "2026-09-01T00:00:00.000Z", "to": "2026-09-30T23:59:59.999Z" },
+  "totals": {
+    "events": 12,
+    "registered": 480,
+    "present": 341,
+    "checkinOnly": 52,
+    "absent": 87,
+    "attendanceRate": 71,
+    "participants": 480,            // soma de subscribers
+    "averageOccupancyRate": 68,
+    "averageRating": 4.3
+  },
+  "occupancyBuckets": { "full": 1, "good": 5, "moderate": 4, "low": 2 },
+  "topEvents": [
+    { "id": 981, "name": "Workshop de Algoritmos", "participants": 60, "occupancyRate": 100 }
+  ],
+  "attentionEvents": [
+    { "id": 977, "name": "Talk de Carreira", "participants": 9, "occupancyRate": 18 }
+  ],
+  "events": [
+    {
+      "id": 981,
+      "name": "Workshop de Algoritmos",
+      "beginAt": "2026-09-10T09:00:00.000Z",
+      "endAt":   "2026-09-10T12:00:00.000Z",
+      "location": "Cluster 1",
+      "capacity": 60,
+      "subscribers": 60,
+      "occupancyRate": 100,
+      "occupancyStatus": "FULL",
+      "registered": 60,
+      "present": 44,
+      "checkinOnly": 6,
+      "absent": 10,
+      "attendanceRate": 73,
+      "rating": { "average": 4.6, "total": 31 }
+    }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:38%">Ecrã / gráfico</th><th>Campos</th></tr>
+      <tr><td>Dashboard Executivo &mdash; 4 cartões</td><td><code>totals.events</code>, <code>totals.participants</code>, <code>totals.averageOccupancyRate</code>, <code>totals.averageRating</code></td></tr>
+      <tr><td>Dashboard Executivo &mdash; destaques e atenção</td><td><code>topEvents</code>, <code>attentionEvents</code></td></tr>
+      <tr><td>Dashboard Executivo &mdash; alertas</td><td>Regras ficam no frontend, a partir de <code>averageOccupancyRate</code>, <code>occupancyBuckets.full</code> e <code>averageRating</code></td></tr>
+      <tr><td>Gráfico de barras &laquo;Taxa de participação por evento&raquo;</td><td><code>events[].name</code> &times; <code>events[].subscribers</code></td></tr>
+      <tr><td>Gráfico de barras &laquo;Taxa de ocupação&raquo;</td><td><code>events[].name</code> &times; <code>events[].occupancyRate</code></td></tr>
+      <tr><td>Cartões de classificação de ocupação</td><td><code>occupancyBuckets</code></td></tr>
+      <tr><td>Relatório de Presença &mdash; resumo e tabela</td><td><code>totals.registered/present/checkinOnly/absent/attendanceRate</code>, <code>events[]</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="endpoint newpage">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/events/:eventId/attendees?status=present|checkin-only|absent&amp;page=&amp;perPage=</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver os nomes dos inscritos de um evento com o seu estado de presença e as horas de
+      check-in/check-out. Só é usado quando se expande um evento no Relatório de Presença e na
+      exportação PDF &mdash; por isso não vai dentro do E1.</div>
+    <ul>
+      <li>Sem <code>status</code>, devolve todos, cada um com o seu <code>status</code>.</li>
+      <li>Mesma classificação do E1 (present / checkin-only / absent).</li>
+      <li>Ordenado por <code>displayName</code>. <code>perPage</code> por omissão 100.</li>
+      <li>Evento inexistente &rarr; <code>404</code>.</li>
+    </ul>
+<pre class="keep">{
+  "data": [
+    { "userId": "cmu1", "intraId": 12345, "login": "ateca", "displayName": "António Teca",
+      "status": "present",
+      "checkedInAt":  "2026-09-10T09:04:00.000Z",
+      "checkedOutAt": "2026-09-10T11:58:00.000Z" }
+  ],
+  "pagination": { "page": 1, "perPage": 100, "total": 44, "totalPages": 1 }
+}</pre>
+  </div>
+</div>
+
+<!-- ===================================================== REFEIÇÕES -->
+<h2 class="newpage">4. Refeições</h2>
+
+<div class="callout"><span class="t">Definições usadas em todos os endpoints de refeições</span>
+  <b>quantity</b> = porções preparadas (<code>Meal.quantity</code>) &middot;
+  <b>received</b> = nº de <code>MealReception</code> da refeição &middot;
+  <b>remaining</b> = <code>max(0, quantity &minus; received)</code> &middot;
+  <b>adherenceRate</b> = <code>round(received / quantity &times; 100)</code> &middot;
+  <b>averageRating</b> = média de <code>MealReview.rating</code>.
+  O período filtra por <code>Meal.createdAt</code>.</div>
+
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/meals?from=&amp;to=&amp;cursusId=&amp;type=</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver o relatório de consumo de refeições: totais, distribuição por tipo, top 5,
+      destaques e a lista de refeições com as suas estatísticas.</div>
+    <p class="repl">Substitui: <b>fetchMealsReport</b> (<code>src/lib/reports/meals-report.ts</code>) e
+      <b>fetchRecentMealsWithStats</b> do painel (hoje 2M+1 pedidos).</p>
+    <h4>Regras</h4>
+    <ul>
+      <li><code>cursusId</code> e <code>type</code> (<code>BREAKFAST</code>, <code>MORNING_SNACK</code>, <code>LUNCH</code>, <code>AFTERNOON_SNACK</code>, <code>DINNER</code>) são filtros opcionais.</li>
+      <li><code>totals.adherenceRate</code> = soma de received / soma de quantity (ponderada, não média das taxas).</li>
+      <li><code>totals.averageRating</code> e <code>byType[].averageRating</code> = soma de todas as notas / nº de notas (ponderada).</li>
+      <li><code>byType</code> traz <b>sempre os 5 tipos</b>, a zero quando não houve nada &mdash; o gráfico circular não muda de fatias com o período.</li>
+      <li><code>byType[].percentage</code> = <code>round(received do tipo / totals.received &times; 100)</code>.</li>
+      <li><code>top</code>: 5 refeições com maior <code>adherenceRate</code>.</li>
+      <li><code>highlights.mostConsumedType</code>: tipo com mais <code>received</code>. <code>highlights.topByReceived</code>: refeição com mais levantamentos. <code>highlights.bestRated</code>: refeição com maior média (só com avaliações).</li>
+      <li><code>meals</code> ordenadas da mais recente para a mais antiga.</li>
+    </ul>
+    <h4>Resposta 200</h4>
+<pre>{
+  "period": { "from": "...", "to": "..." },
+  "totals": {
+    "meals": 60,
+    "quantity": 5400,
+    "received": 4120,
+    "remaining": 1280,
+    "adherenceRate": 76,
+    "averageReceivedPerMeal": 69,
+    "averageRating": 4.2,
+    "ratingCount": 1180,
+    "unratedMeals": 9
+  },
+  "byType": [
+    { "type": "LUNCH", "meals": 20, "quantity": 2400, "received": 2010,
+      "adherenceRate": 84, "percentage": 49, "averageRating": 4.4, "ratingCount": 512 },
+    { "type": "MORNING_SNACK", "meals": 0, "quantity": 0, "received": 0,
+      "adherenceRate": 0, "percentage": 0, "averageRating": 0, "ratingCount": 0 }
+  ],
+  "top": [ { "id": "cm1", "name": "Feijoada", "type": "LUNCH", "adherenceRate": 98, "received": 118 } ],
+  "highlights": {
+    "mostConsumedType": "LUNCH",
+    "topByReceived": { "id": "cm1", "name": "Feijoada", "received": 118 },
+    "bestRated":     { "id": "cm7", "name": "Muamba",   "averageRating": 4.8 }
+  },
+  "meals": [
+    { "id": "cm1", "name": "Feijoada", "type": "LUNCH", "cursusId": 21,
+      "createdAt": "2026-09-12T10:00:00.000Z",
+      "quantity": 120, "received": 118, "remaining": 2, "adherenceRate": 98,
+      "averageRating": 4.6, "ratingCount": 44, "consumptionStatus": "GOOD" }
+  ]
+}</pre>
+    <p><code>consumptionStatus</code>: <code>&ge;100</code> EXCELLENT &middot; <code>70&ndash;99</code> GOOD &middot; <code>40&ndash;69</code> MODERATE &middot; <code>&lt;40</code> LOW.</p>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:38%">Ecrã / gráfico</th><th>Campos</th></tr>
+      <tr><td>Relatórios &rarr; Visão Geral (cartões e top 5)</td><td><code>totals</code>, <code>top</code>, <code>highlights</code></td></tr>
+      <tr><td>Gráfico circular &laquo;Distribuição por tipo&raquo;</td><td><code>byType[].type</code> &times; <code>byType[].percentage</code></td></tr>
+      <tr><td>Relatórios &rarr; Por Tipo (tabela)</td><td><code>byType[]</code></td></tr>
+      <tr><td>Relatórios &rarr; Detalhado</td><td><code>meals[]</code></td></tr>
+      <tr><td>Painel &rarr; Insights de Refeições</td><td><code>totals.meals</code>, <code>totals.averageReceivedPerMeal</code>, <code>highlights.topByReceived</code>, <code>highlights.bestRated</code></td></tr>
+      <tr><td>Painel &rarr; Por Tipo (barras) e &laquo;Adesão&raquo; (circular)</td><td><code>byType[].received</code>, <code>byType[].percentage</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/meals/timeline?from=&amp;to=&amp;cursusId=&amp;type=&amp;groupBy=meal|day|week|month</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver a série temporal de consumo para os gráficos de linhas e de barras. Cada ponto
+      soma as refeições que caem nesse intervalo.</div>
+    <ul>
+      <li><code>groupBy</code> por omissão <code>day</code>. Com <code>meal</code>, um ponto por refeição (é o que os gráficos mostram hoje, e inclui <code>mealId</code>, <code>name</code> e <code>type</code> para o tooltip).</li>
+      <li>Com <code>day</code>/<code>week</code>/<code>month</code>, devolver também os intervalos <b>sem refeições, a zero</b>, para a linha não saltar dias.</li>
+      <li>Pontos ordenados do mais antigo para o mais recente.</li>
+      <li><code>groupBy</code> inválido &rarr; <code>400</code>.</li>
+    </ul>
+<pre>{
+  "groupBy": "day",
+  "points": [
+    { "date": "2026-09-12", "meals": 3, "quantity": 300, "received": 262,
+      "remaining": 38, "adherenceRate": 87, "averageRating": 4.3 },
+    { "date": "2026-09-13", "meals": 0, "quantity": 0, "received": 0,
+      "remaining": 0, "adherenceRate": 0, "averageRating": 0 }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:38%">Gráfico</th><th>Eixo X &times; eixo Y</th></tr>
+      <tr><td>Relatórios &rarr; Tendência de Consumo (linhas)</td><td><code>date</code> &times; <code>received</code></td></tr>
+      <tr><td>Painel &rarr; Porções Consumidas (linhas)</td><td><code>date</code> &times; <code>received</code></td></tr>
+      <tr><td>Painel &rarr; Porções Sobrando (linhas)</td><td><code>date</code> &times; <code>remaining</code></td></tr>
+      <tr><td>Painel &rarr; Análise de Actividade (barras)</td><td><code>date</code> &times; <code>received</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/meals/ratings?from=&amp;to=&amp;cursusId=&amp;type=&amp;limit=</div>
+  <div class="body">
+    <div class="serve"><strong>O que deve fazer</strong>
+      Devolver o ranking de refeições por avaliação e a distribuição das notas de 1 a 5.</div>
+    <ul>
+      <li><code>ranking</code>: refeições com pelo menos uma avaliação, por <code>averageRating</code> desc. e, em empate, por <code>ratingCount</code> desc. <code>limit</code> por omissão 10.</li>
+      <li><code>distribution</code>: sempre as cinco notas, a zero se não houver.</li>
+      <li>Avaliações anónimas contam nas médias e na distribuição.</li>
+    </ul>
+<pre>{
+  "averageRating": 4.2,
+  "ratingCount": 1180,
+  "unratedMeals": 9,
+  "distribution": [
+    { "rating": 1, "count": 20 }, { "rating": 2, "count": 41 }, { "rating": 3, "count": 160 },
+    { "rating": 4, "count": 420 }, { "rating": 5, "count": 539 }
+  ],
+  "ranking": [
+    { "id": "cm7", "name": "Muamba", "type": "DINNER", "quantity": 110,
+      "averageRating": 4.8, "ratingCount": 52 }
+  ]
+}</pre>
+    <h4>Alimenta</h4>
+    <table>
+      <tr><th style="width:38%">Ecrã / gráfico</th><th>Campos</th></tr>
+      <tr><td>Painel &rarr; Avaliações (lista com estrelas)</td><td><code>ranking[]</code></td></tr>
+      <tr><td>Gráfico de barras de distribuição de notas</td><td><code>distribution[]</code></td></tr>
+    </table>
+  </div>
+</div>
+
+<h2 class="newpage">5. Pontos a ter em atenção</h2>
+<div class="callout warn"><span class="t">Média de avaliações: uma só fórmula</span>
+  Hoje o frontend calcula a média geral de refeições como média simples das médias de cada
+  refeição, mas a média por tipo como média ponderada pelo nº de notas &mdash; os dois números
+  não batem. No servidor, usar sempre a <b>ponderada</b> (todas as notas / nº de notas).</div>
+<div class="callout warn"><span class="t">Erros parciais deixam de esconder dados</span>
+  O cliente actual apanha pedidos falhados com <code>.catch(() =&gt; [])</code> e conta-os como
+  zero. Com um endpoint por relatório, ou devolve tudo ou devolve erro &mdash; não há totais
+  silenciosamente incompletos.</div>
+<div class="callout"><span class="t">Índices recomendados</span>
+  <code>Meal(createdAt)</code>, <code>MealReception(mealId)</code>, <code>MealReview(mealId)</code>,
+  e na presença de eventos <code>(eventId, checkedInAt, checkedOutAt)</code>.</div>
+
+</body>
+</html>

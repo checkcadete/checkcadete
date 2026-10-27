@@ -1,0 +1,706 @@
+/* ============================================
+   Color System - Check Cadete Admin (42 Luanda Brand)
+   ============================================
+   Complete color palette with 42 Luanda identity tokens:
+   - Deep Midnight Violet (#1B0B3F)
+   - Royal Purple (#3B1590)
+   - Electric Violet (#5B21C4)
+   - Signature Cyan / Turquoise (#14E8C4)
+   ============================================ */
+
+:root {
+  /* ---- 42 Luanda Turquoise / Cyan Scale (#14E8C4) ---- */
+  --primary-50: 170 84% 97%;
+  --primary-100: 170 84% 92%;
+  --primary-200: 170 84% 83%;
+  --primary-300: 170 84% 71%;
+  --primary-400: 170 84% 60%;
+  --primary-500: 170 84% 49%; /* #14E8C4 */
+  --primary-600: 170 85% 38%;
+  --primary-700: 170 85% 28%;
+  --primary-800: 170 85% 20%;
+  --primary-900: 170 85% 12%;
+
+  /* ---- 42 Luanda Deep Purple Scale (#1B0B3F / #5B21C4) ---- */
+  --brand-purple-900: 259 70% 15%; /* #1B0B3F */
+  --brand-purple-800: 260 73% 20%; /* #260E58 */
+  --brand-purple-700: 259 75% 32%; /* #3B1590 */
+  --brand-purple-600: 261 71% 45%; /* #5B21C4 */
+  --brand-purple-500: 262 100% 59%; /* #7C2DFF */
+  --brand-purple-200: 262 100% 89%; /* #DBC8FF */
+  --brand-purple-100: 262 100% 96%; /* #F3EDFF */
+
+  /* ---- Neutral Scale (Slate / Midnight Dark) ---- */
+  --neutral-50: 255 20% 98%;
+  --neutral-100: 255 15% 95%;
+  --neutral-200: 255 12% 90%;
+  --neutral-300: 255 10% 80%;
+  --neutral-400: 257 20% 60%;
+  --neutral-500: 257 25% 45%;
+  --neutral-600: 257 30% 32%;
+  --neutral-700: 259 45% 22%;
+  --neutral-800: 259 60% 17%;
+  --neutral-900: 259 70% 15%; /* #1B0B3F */
+
+  /* ---- Success Scale (Emerald Green) ---- */
+  --success-50: 145 80% 96%;
+  --success-500: 145 80% 42%;
+  --success-600: 145 85% 34%;
+
+  /* ---- Warning Scale (Amber) ---- */
+  --warning-50: 45 100% 96%;
+  --warning-500: 45 95% 48%;
+  --warning-600: 40 95% 42%;
+
+  /* ---- Error Scale (Crimson Red) ---- */
+  --error-50: 350 85% 96%;
+  --error-500: 350 85% 54%;
+  --error-600: 350 85% 45%;
+
+  /* ---- Info Scale (Sky / Cyan) ---- */
+  --info-50: 190 90% 96%;
+  --info-500: 170 84% 49%;
+  --info-600: 170 85% 38%;
+}
+
+/* ============================================
+   Semantic Color Tokens (Light Theme)
+   ============================================ */
+:root {
+  /* Background & Surface */
+  --color-background: #f4f2f9;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+
+  /* Foreground / Text */
+  --color-text-primary: #1b0b3f;
+  --color-text-secondary: #4b3a78;
+  /* Escurecido de #8e7fb2: aquele dava 3.25:1 sobre o fundo claro,
+     abaixo do mínimo AA de 4.5:1. Este dá 5.32:1. */
+  --color-text-muted: #6b5b95;
+  --color-text-disabled: #bcb3d6;
+  --color-text-inverse: #ffffff;
+
+  /* Turquesa da marca legível como TEXTO sobre superfícies claras.
+     O #14E8C4 sobre branco dá 1.57:1 — invisível. Este dá 5.27:1.
+     Usar só para texto/ícones; para fundos continua a valer o #14E8C4. */
+  --color-brand-on-surface: #067a66;
+
+  /* ---- Acento do módulo ativo ----------------------------------------
+     Todo o backoffice corre em turquesa. Um módulo que trate de um domínio
+     diferente redefine estas quatro variáveis num wrapper (ver
+     .module-eventos, mais abaixo) e o cromo inteiro — botões, badges, abas,
+     faixa 42 — acompanha, sem precisar de variantes novas nos componentes.
+       accent      -> tom vivo: fundos e acentos sobre o roxo escuro
+       accent-fg   -> texto que assenta POR CIMA do tom vivo
+       accent-from -> início do gradiente dos blocos sólidos
+       accent-deep -> versão escura legível: fim de gradiente, texto em claro
+       on-surface  -> texto/ícones do módulo sobre superfícies do tema
+       deep        -> massa escura: hero, cabeçalho de modal, botão primário
+       deep-fg     -> texto secundário POR CIMA da massa escura
+       deep-border -> contorno sobre a massa escura
+       mid         -> tom vibrante intermédio: diagonais, badges, hovers */
+  --color-module-accent: #14e8c4;
+  --color-module-accent-fg: #1b0b3f;
+  --color-module-accent-from: #5b21c4;
+  --color-module-accent-deep: #067a66;
+  --color-module-on-surface: #067a66;
+  --color-module-deep: #1b0b3f;
+  --color-module-deep-fg: #e2d9f3;
+  --color-module-deep-accent: #14e8c4;
+  --color-module-deep-border: #3e1c7e;
+  --color-module-mid: #5b21c4;
+  --color-module-stripe-b: #ffffff;
+
+  /* Primary Accent (42 Turquoise #14E8C4) */
+  --color-primary: #14e8c4;
+  --color-primary-hover: #10caaa;
+  --color-primary-active: #0dae92;
+  --color-primary-foreground: #1b0b3f;
+
+  /* Secondary (Deep Purple #5B21C4 / Light Tint) */
+  --color-secondary: #f0ebfa;
+  --color-secondary-hover: #e3d8f7;
+  --color-secondary-active: #d4c3f4;
+  --color-secondary-foreground: #1b0b3f;
+
+  /* Accent (Vibrant Violet #5B21C4) */
+  --color-accent: #5b21c4;
+  --color-accent-hover: #4b1aa5;
+  --color-accent-active: #3b1590;
+  --color-accent-foreground: #ffffff;
+
+  /* Borders & Inputs */
+  --color-border: #e2d9f3;
+  --color-border-strong: #14e8c4;
+  --color-input: #e2d9f3;
+  --color-input-focus: #14e8c4;
+  --color-ring: #14e8c4;
+
+  /* Cards & Popovers */
+  --color-card: #ffffff;
+  --color-card-foreground: #1b0b3f;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1b0b3f;
+
+  /* Sidebar */
+  --color-sidebar: #1b0b3f;
+  --color-sidebar-foreground: #e2d9f3;
+
+  /* State Colors */
+  --color-success: #10b981;
+  --color-success-foreground: #ffffff;
+  --color-warning: #f59e0b;
+  --color-warning-foreground: #ffffff;
+  --color-error: #ef4444;
+  --color-error-foreground: #ffffff;
+  --color-info: #14e8c4;
+  --color-info-foreground: #1b0b3f;
+
+  /* Border Radius */
+  --radius: 0.5rem;
+}
+
+/* ============================================
+   Semantic Color Tokens (Dark Theme - 42 Luanda Deep)
+   ============================================ */
+.dark {
+  /* Background & Surface */
+  --color-background: #1b0b3f;
+  --color-surface: #251052;
+  --color-surface-elevated: #311568;
+
+  /* Foreground / Text */
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #e2d9f3;
+  --color-text-muted: #9186b3;
+  --color-text-disabled: #5e527d;
+  --color-text-inverse: #1b0b3f;
+
+  /* Sobre fundos escuros o turquesa da marca já tem contraste de sobra. */
+  --color-brand-on-surface: #14e8c4;
+
+  /* Acento do módulo ativo (ver tema claro). Sobre o roxo escuro o tom vivo
+     já tem contraste de sobra, por isso é ele que serve de texto. */
+  --color-module-accent: #14e8c4;
+  --color-module-accent-fg: #1b0b3f;
+  --color-module-accent-from: #5b21c4;
+  --color-module-accent-deep: #067a66;
+  --color-module-on-surface: #14e8c4;
+  --color-module-deep: #1b0b3f;
+  --color-module-deep-fg: #e2d9f3;
+  --color-module-deep-accent: #14e8c4;
+  --color-module-deep-border: #3e1c7e;
+  --color-module-mid: #5b21c4;
+  --color-module-stripe-b: #ffffff;
+
+  /* Primary Accent (42 Turquoise) */
+  --color-primary: #14e8c4;
+  --color-primary-hover: #42eed1;
+  --color-primary-active: #7befdd;
+  --color-primary-foreground: #1b0b3f;
+
+  /* Secondary (Purple Tint) */
+  --color-secondary: #311568;
+  --color-secondary-hover: #3e1b83;
+  --color-secondary-active: #4c21a0;
+  --color-secondary-foreground: #ffffff;
+
+  /* Accent (Electric Purple) */
+  --color-accent: #7c2dff;
+  --color-accent-hover: #9251ff;
+  --color-accent-active: #a775ff;
+  --color-accent-foreground: #ffffff;
+
+  /* Borders */
+  --color-border: #3e1c7e;
+  --color-border-strong: #14e8c4;
+  --color-input: #3e1c7e;
+  --color-input-focus: #14e8c4;
+  --color-ring: #14e8c4;
+
+  /* Cards & Popovers */
+  --color-card: #251052;
+  --color-card-foreground: #ffffff;
+  --color-popover: #251052;
+  --color-popover-foreground: #ffffff;
+
+  /* Sidebar */
+  --color-sidebar: #13072e;
+  --color-sidebar-foreground: #e2d9f3;
+
+  /* State Colors */
+  --color-success: #10b981;
+  --color-success-foreground: #ffffff;
+  --color-warning: #f59e0b;
+  --color-warning-foreground: #ffffff;
+  --color-error: #ef4444;
+  --color-error-foreground: #ffffff;
+  --color-info: #14e8c4;
+  --color-info-foreground: #1b0b3f;
+}
+
+/* ============================================
+   Paletes de módulo — inspiração arcade 42
+   ============================================
+   O átrio da 42 Luanda é uma parede de pixéis: vermelho, azul, amarelo e
+   branco em blocos, com almofadas coral e menta no chão. Essas cores são a
+   fonte dos dois módulos abaixo, que dividem a paleta em vez de a repetir:
+
+     Gestão de Eventos -> lilás #A9A4FF (cores das parcerias do site da 42 Luanda)
+     42ping            -> lado frio    (azul arcade + menta + amarelo de acento)
+
+   Assim os dois lêem-se como membros da mesma família e nunca se confundem
+   um com o outro — nem com o roxo/turquesa da navegação global, que fica
+   fora dos módulos por ser cromo da aplicação inteira.
+
+   Cada bloco claro tem de ter o seu par em `.dark …`: as duas classes têm a
+   mesma especificidade que `.dark`, mas ficam depois no ficheiro e aplicam-se
+   a um descendente — sem o bloco escuro completo, o módulo cairia na palete
+   clara com o tema escuro ligado.
+
+   Regra de ouro dos tons vivos: o amarelo #FFC91C e a menta #2FD4B6 só
+   servem de FUNDO ou de acento sobre massa escura (sobre branco dão 1.4:1 e
+   1.9:1). Para TEXTO em superfícies claras valem os tons `…-deep`.
+   ============================================ */
+
+/* ============================================
+   Módulo Gestão de Eventos — lilás 42 Luanda
+   ============================================
+   As cores da secção de parcerias do site da 42 Luanda: lilás #A9A4FF como
+   massa dominante (hero, cabeçalhos de modal e de tabela, botões) com texto
+   branco por cima, e o turquesa #12BAB9 na faixa listrada.
+
+   No tema claro o lilás é também o fundo da página, para ser a cor em maior
+   porção do ecrã; os cartões ficam brancos por cima, como no site.
+
+   Nota de contraste: branco sobre #A9A4FF dá 2.22:1, abaixo do AA (4.5:1)
+   para texto pequeno — é a combinação do site, escolhida de propósito. O
+   texto que assenta no fundo lilás usa índigo:
+     #1E1A4D sobre #A9A4FF (primary) .... 7.21:1
+     #2B2670 sobre #A9A4FF (secondary) .. 5.85:1
+     #4B44C4 sobre cartão branco ........ 7.18:1
+     #5F5A99 sobre cartão branco (muted)  6.16:1
+     #1E1A4D sobre #A9A4FF (outline) .... 7.21:1
+     #A6A2D9 sobre #1B1842 (muted esc.) . 7.00:1
+   ============================================ */
+.module-eventos {
+  /* Acento */
+  --color-module-accent: #6b63ff;
+  --color-module-accent-fg: #ffffff;
+  --color-module-accent-from: #5046e5;
+  --color-module-accent-deep: #4338ca;
+  --color-module-on-surface: #5046e5;
+
+  /* Massa de cor (hero, cabeçalho de modal e de tabela, botão primário) */
+  --color-module-deep: #1e174a;
+  --color-module-deep-fg: #e5e2ff;
+  --color-module-deep-accent: #a9a4ff;
+  --color-module-deep-border: #332b6e;
+  --color-module-mid: #5046e5;
+  --color-module-stripe-b: #12bab9;
+
+  /* Superfícies e texto */
+  --color-background: #f4f3fa;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #1e1a4d;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1e1a4d;
+
+  --color-text-primary: #1e1a4d;
+  --color-text-secondary: #3b357a;
+  --color-text-muted: #6b6399;
+  --color-text-disabled: #b5b0db;
+  --color-text-inverse: #ffffff;
+  --color-brand-on-surface: #5046e5;
+
+  /* Tons de apoio */
+  --color-secondary: #eeedfb;
+  --color-secondary-hover: #e2e0f8;
+  --color-secondary-active: #d4d0f5;
+  --color-secondary-foreground: #1e1a4d;
+
+  --color-accent: #6b63ff;
+  --color-accent-hover: #5950ee;
+  --color-accent-active: #473ed8;
+  --color-accent-foreground: #ffffff;
+
+  --color-border: #dedbf5;
+  --color-border-strong: #6b63ff;
+  --color-input: #dedbf5;
+  --color-input-focus: #6b63ff;
+  --color-ring: #6b63ff;
+
+  --color-info: #6b63ff;
+  --color-info-foreground: #ffffff;
+}
+
+.dark .module-eventos {
+  /* Acento */
+  --color-module-accent: #a9a4ff;
+  --color-module-accent-fg: #0d0a24;
+  --color-module-accent-from: #3b328a;
+  --color-module-accent-deep: #847df5;
+  --color-module-on-surface: #a9a4ff;
+
+  /* Massa de cor (hero, cabeçalho de modal e de tabela, botão primário) */
+  --color-module-deep: #0d0a24;
+  --color-module-deep-fg: #d2cdfc;
+  --color-module-deep-accent: #a9a4ff;
+  --color-module-deep-border: #221c4e;
+  --color-module-mid: #382f7c;
+  --color-module-stripe-b: #12bab9;
+
+  /* Superfícies e texto */
+  --color-background: #090717;
+  --color-surface: #100d26;
+  --color-surface-elevated: #171336;
+  --color-card: #100d26;
+  --color-card-foreground: #ffffff;
+  --color-popover: #171336;
+  --color-popover-foreground: #ffffff;
+
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #c2bce8;
+  --color-text-muted: #7e73ad;
+  --color-text-disabled: #4b4370;
+  --color-text-inverse: #090717;
+  --color-brand-on-surface: #a9a4ff;
+
+  /* Tons de apoio */
+  --color-secondary: #161233;
+  --color-secondary-hover: #1f1a45;
+  --color-secondary-active: #292359;
+  --color-secondary-foreground: #ffffff;
+
+  --color-accent: #a9a4ff;
+  --color-accent-hover: #bebaff;
+  --color-accent-active: #d3d0ff;
+  --color-accent-foreground: #0d0a24;
+
+  --color-border: #1f1a45;
+  --color-border-strong: #a9a4ff;
+  --color-input: #1a153d;
+  --color-input-focus: #a9a4ff;
+  --color-ring: #a9a4ff;
+
+  --color-info: #a9a4ff;
+  --color-info-foreground: #0d0a24;
+}
+
+/* ============================================
+   Módulo 42ping — azul arcade + menta
+   ============================================
+   O lado frio da mesma parede. O azul dos blocos dá a massa escura, a menta
+   das almofadas dá o acento, e o amarelo aparece só pontualmente (badges de
+   aviso, realces) para amarrar os dois módulos à mesma origem.
+   ============================================ */
+.module-42ping {
+  /* Acento */
+  --color-module-accent: #0d9488;
+  --color-module-accent-fg: #ffffff;
+  --color-module-accent-from: #0f766e;
+  --color-module-accent-deep: #115e59;
+  --color-module-on-surface: #0d9488;
+
+  /* Massa escura (hero, cabeçalho de modal, botão primário) */
+  --color-module-deep: #072a42;
+  --color-module-deep-fg: #c7e9f7;
+  --color-module-deep-accent: #2fd4b6;
+  --color-module-deep-border: #104b73;
+  --color-module-mid: #0b689c;
+  --color-module-stripe-b: #ffc91c;
+
+  /* Superfícies e texto */
+  --color-background: #f0f7fa;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #06304a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #06304a;
+
+  --color-text-primary: #06304a;
+  --color-text-secondary: #14567f;
+  --color-text-muted: #3a7191;
+  --color-text-disabled: #a9c8d8;
+  --color-text-inverse: #ffffff;
+  --color-brand-on-surface: #0d9488;
+
+  /* Tons de apoio */
+  --color-secondary: #e2f2f7;
+  --color-secondary-hover: #cce7f2;
+  --color-secondary-active: #b5ddec;
+  --color-secondary-foreground: #06304a;
+
+  --color-accent: #0d9488;
+  --color-accent-hover: #0f766e;
+  --color-accent-active: #115e59;
+  --color-accent-foreground: #ffffff;
+
+  --color-border: #cfe2ec;
+  --color-border-strong: #0d9488;
+  --color-input: #cfe2ec;
+  --color-input-focus: #0d9488;
+  --color-ring: #0d9488;
+
+  --color-info: #0284c7;
+  --color-info-foreground: #ffffff;
+}
+
+.dark .module-42ping {
+  /* Acento */
+  --color-module-accent: #2fd4b6;
+  --color-module-accent-fg: #031826;
+  --color-module-accent-from: #093754;
+  --color-module-accent-deep: #20b89d;
+  --color-module-on-surface: #2fd4b6;
+
+  /* Massa escura */
+  --color-module-deep: #051421;
+  --color-module-deep-fg: #b2ddf0;
+  --color-module-deep-accent: #2fd4b6;
+  --color-module-deep-border: #0d2f47;
+  --color-module-mid: #0a4063;
+  --color-module-stripe-b: #ffc91c;
+
+  /* Superfícies e texto */
+  --color-background: #030d14;
+  --color-surface: #061521;
+  --color-surface-elevated: #0a1f30;
+  --color-card: #061521;
+  --color-card-foreground: #ffffff;
+  --color-popover: #0a1f30;
+  --color-popover-foreground: #ffffff;
+
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #a0c9dc;
+  --color-text-muted: #57849e;
+  --color-text-disabled: #315166;
+  --color-text-inverse: #030d14;
+  --color-brand-on-surface: #2fd4b6;
+
+  /* Tons de apoio */
+  --color-secondary: #081d2e;
+  --color-secondary-hover: #0e2a40;
+  --color-secondary-active: #143752;
+  --color-secondary-foreground: #ffffff;
+
+  --color-accent: #2fd4b6;
+  --color-accent-hover: #5ae3cb;
+  --color-accent-active: #85eedc;
+  --color-accent-foreground: #031826;
+
+  --color-border: #0d293d;
+  --color-border-strong: #2fd4b6;
+  --color-input: #0a2233;
+  --color-input-focus: #2fd4b6;
+  --color-ring: #2fd4b6;
+
+  --color-info: #38b6ea;
+  --color-info-foreground: #031826;
+}
+
+/* ============================================
+   PlayStation 42 Luanda Module Scope (#2E75FF)
+   ============================================ */
+.module-playstation {
+  /* Acento */
+  --color-module-accent: #2e75ff;
+  --color-module-accent-fg: #ffffff;
+  --color-module-accent-from: #1a56db;
+  --color-module-accent-deep: #1e429f;
+  --color-module-on-surface: #1a56db;
+
+  /* Massa escura (hero, cabeçalho de modal, botão primário) */
+  --color-module-deep: #0f274a;
+  --color-module-deep-fg: #dbeafe;
+  --color-module-deep-accent: #2e75ff;
+  --color-module-deep-border: #1e40af;
+  --color-module-mid: #1d4ed8;
+  --color-module-stripe-b: #38bdf8;
+
+  /* Superfícies e texto */
+  --color-background: #f0f5ff;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #0f172a;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #1e3a8a;
+  --color-text-muted: #3b82f6;
+  --color-text-disabled: #93c5fd;
+  --color-text-inverse: #ffffff;
+  --color-brand-on-surface: #1d4ed8;
+
+  /* Tons de apoio */
+  --color-secondary: #eff6ff;
+  --color-secondary-hover: #dbeafe;
+  --color-secondary-active: #bfdbfe;
+  --color-secondary-foreground: #1e3a8a;
+
+  --color-accent: #2e75ff;
+  --color-accent-hover: #1d4ed8;
+  --color-accent-active: #1e40af;
+  --color-accent-foreground: #ffffff;
+
+  --color-border: #bfdbfe;
+  --color-border-strong: #2e75ff;
+  --color-input: #bfdbfe;
+  --color-input-focus: #2e75ff;
+  --color-ring: #2e75ff;
+
+  --color-info: #3b82f6;
+  --color-info-foreground: #ffffff;
+}
+
+.dark .module-playstation {
+  /* Acento */
+  --color-module-accent: #3b82f6;
+  --color-module-accent-fg: #ffffff;
+  --color-module-accent-from: #1d4ed8;
+  --color-module-accent-deep: #1e40af;
+  --color-module-on-surface: #60a5fa;
+
+  /* Massa escura */
+  --color-module-deep: #0b192c;
+  --color-module-deep-fg: #dbeafe;
+  --color-module-deep-accent: #60a5fa;
+  --color-module-deep-border: #1e3a8a;
+  --color-module-mid: #1e40af;
+  --color-module-stripe-b: #38bdf8;
+
+  /* Superfícies e texto */
+  --color-background: #091322;
+  --color-surface: #0f213a;
+  --color-surface-elevated: #162c4d;
+  --color-card: #0f213a;
+  --color-card-foreground: #f8fafc;
+  --color-popover: #0f213a;
+  --color-popover-foreground: #f8fafc;
+
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #93c5fd;
+  --color-text-muted: #60a5fa;
+  --color-text-disabled: #334155;
+  --color-text-inverse: #ffffff;
+  --color-brand-on-surface: #60a5fa;
+
+  /* Tons de apoio */
+  --color-secondary: #162c4d;
+  --color-secondary-hover: #1e3a8a;
+  --color-secondary-active: #1d4ed8;
+  --color-secondary-foreground: #f8fafc;
+
+  --color-accent: #3b82f6;
+  --color-accent-hover: #60a5fa;
+  --color-accent-active: #93c5fd;
+  --color-accent-foreground: #0b192c;
+
+  --color-border: #1e3a8a;
+  --color-border-strong: #3b82f6;
+  --color-input: #1e3a8a;
+  --color-input-focus: #3b82f6;
+  --color-ring: #3b82f6;
+
+  --color-info: #60a5fa;
+  --color-info-foreground: #0b192c;
+}
+
+/* ============================================
+   Tailwind CSS Theme Integration
+   ============================================ */
+@theme inline {
+  /* 42 Luanda Brand Colors */
+  --color-brand-purple: #1b0b3f;
+  --color-brand-purple-medium: #3b1590;
+  --color-brand-purple-vibrant: #5b21c4;
+  --color-brand-turquoise: #14e8c4;
+  /* Turquesa que acompanha o tema — para TEXTO e ícones sobre superfícies
+     (cartões, abas). O --color-brand-turquoise fixo só deve servir de fundo. */
+  --color-brand-on-surface: var(--color-brand-on-surface);
+
+  /* Acento do módulo ativo — mantidos como var() para que o wrapper do
+     módulo os possa redefinir em runtime. */
+  --color-module-accent: var(--color-module-accent);
+  --color-module-accent-fg: var(--color-module-accent-fg);
+  --color-module-accent-from: var(--color-module-accent-from);
+  --color-module-accent-deep: var(--color-module-accent-deep);
+  --color-module-on-surface: var(--color-module-on-surface);
+  --color-module-deep: var(--color-module-deep);
+  --color-module-deep-fg: var(--color-module-deep-fg);
+  --color-module-deep-accent: var(--color-module-deep-accent);
+  --color-module-deep-border: var(--color-module-deep-border);
+  --color-module-mid: var(--color-module-mid);
+
+  /* Color Tokens */
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-surface-elevated: var(--color-surface-elevated);
+  --color-foreground: var(--color-text-primary);
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-muted: var(--color-text-muted);
+  --color-text-disabled: var(--color-text-disabled);
+  --color-text-inverse: var(--color-text-inverse);
+
+  /* Primary */
+  --color-primary: var(--color-primary);
+  --color-primary-hover: var(--color-primary-hover);
+  --color-primary-active: var(--color-primary-active);
+  --color-primary-foreground: var(--color-primary-foreground);
+
+  /* Secondary */
+  --color-secondary: var(--color-secondary);
+  --color-secondary-hover: var(--color-secondary-hover);
+  --color-secondary-active: var(--color-secondary-active);
+  --color-secondary-foreground: var(--color-secondary-foreground);
+
+  /* Accent */
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-active: var(--color-accent-active);
+  --color-accent-foreground: var(--color-accent-foreground);
+
+  /* Borders */
+  --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
+  --color-input: var(--color-input);
+  --color-input-focus: var(--color-input-focus);
+  --color-ring: var(--color-ring);
+
+  /* Cards & Popovers */
+  --color-card: var(--color-card);
+  --color-card-foreground: var(--color-card-foreground);
+  --color-popover: var(--color-popover);
+  --color-popover-foreground: var(--color-popover-foreground);
+
+  /* Sidebar */
+  --color-sidebar: var(--color-sidebar);
+  --color-sidebar-foreground: var(--color-sidebar-foreground);
+
+  /* State Colors */
+  --color-success: var(--color-success);
+  --color-success-foreground: var(--color-success-foreground);
+  --color-warning: var(--color-warning);
+  --color-warning-foreground: var(--color-warning-foreground);
+  --color-error: var(--color-error);
+  --color-error-foreground: var(--color-error-foreground);
+  --color-info: var(--color-info);
+  --color-info-foreground: var(--color-info-foreground);
+
+  /* Fonts */
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-geist-mono);
+
+  /* Border Radius */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}

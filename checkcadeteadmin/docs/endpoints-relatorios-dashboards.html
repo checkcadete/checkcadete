@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Endpoints para Relatórios e Dashboards</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm; }
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#d8d8d8; --accent:#0d9b83;
+          --accent-soft:#e8f7f4; --code-bg:#f6f7f8; --warn-bg:#fff8e6; --warn-line:#e0a900;
+          --danger-bg:#fdeaea; --danger-line:#c0392b; }
+  * { box-sizing:border-box; }
+  body { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:9.5pt;
+         line-height:1.5; color:var(--ink); margin:0; }
+  h1,h2,h3,h4 { line-height:1.25; margin:0; }
+  h1 { font-size:22pt; letter-spacing:-0.4pt; }
+  h2 { font-size:13pt; margin:20pt 0 8pt; padding-bottom:4pt;
+       border-bottom:1.5pt solid var(--accent); break-after:avoid; }
+  h3 { font-size:10.5pt; margin:14pt 0 5pt; break-after:avoid; }
+  h4 { font-size:9pt; margin:10pt 0 3pt; color:var(--muted);
+       text-transform:uppercase; letter-spacing:0.5pt; break-after:avoid; }
+  p { margin:0 0 7pt; }
+  ul,ol { margin:0 0 8pt; padding-left:16pt; }
+  li { margin-bottom:3pt; }
+  code,.mono { font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt; }
+  p code,li code,td code { background:var(--code-bg); padding:0.5pt 2.5pt; border-radius:2pt; }
+  pre { background:var(--code-bg); border-left:2.5pt solid var(--accent); padding:7pt 9pt;
+        margin:0 0 9pt; font-family:"DejaVu Sans Mono","Courier New",monospace;
+        font-size:7.8pt; line-height:1.45; white-space:pre-wrap; overflow-wrap:break-word;
+        orphans:4; widows:4; }
+  table { width:100%; border-collapse:collapse; margin:0 0 10pt; font-size:8.5pt; }
+  th { background:#ececec; text-align:left; padding:4pt 5pt; border:0.5pt solid var(--line);
+       font-size:7.5pt; text-transform:uppercase; letter-spacing:0.3pt; }
+  td { padding:3.5pt 5pt; border:0.5pt solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafafa; }
+
+  .capa { padding-top:55mm; break-after:page; }
+  .capa .eyebrow { font-size:8.5pt; letter-spacing:2pt; text-transform:uppercase;
+                   color:var(--accent); font-weight:bold; margin-bottom:10pt; }
+  .capa .sub { font-size:12pt; color:var(--muted); margin-top:8pt; }
+  .capa .meta { margin-top:40pt; font-size:9pt; color:var(--muted); }
+  .capa .meta div { margin-bottom:3pt; }
+  .capa .rule { width:60pt; height:3pt; background:var(--accent); margin:18pt 0; }
+
+  .callout { background:var(--accent-soft); border-left:2.5pt solid var(--accent);
+             padding:7pt 9pt; margin:0 0 9pt; break-inside:avoid; }
+  .callout.warn { background:var(--warn-bg); border-left-color:var(--warn-line); }
+  .callout.danger { background:var(--danger-bg); border-left-color:var(--danger-line); }
+  .callout .t { font-weight:bold; display:block; margin-bottom:2pt; }
+
+  .endpoint { border:0.5pt solid var(--line); margin:0 0 11pt; }
+  .endpoint > .head { background:#f2f2f2; padding:5pt 8pt; border-bottom:0.5pt solid var(--line);
+                      font-family:"DejaVu Sans Mono","Courier New",monospace; font-size:8.5pt;
+                      break-after:avoid; }
+  .endpoint > .body { padding:8pt; }
+  .verb { display:inline-block; padding:1pt 5pt; border-radius:2pt; color:#fff; font-weight:bold;
+          font-size:7.5pt; margin-right:5pt; font-family:Helvetica,Arial,sans-serif;
+          letter-spacing:0.5pt; background:#2563a8; }
+  .serve { background:var(--accent-soft); padding:5pt 7pt; margin:0 0 8pt;
+           border-left:2pt solid var(--accent); font-size:9pt; }
+  .serve strong { display:block; font-size:7pt; text-transform:uppercase;
+                  letter-spacing:0.4pt; color:var(--muted); margin-bottom:1pt; }
+  .repl { font-size:8pt; color:var(--muted); margin:0 0 7pt; }
+  .repl b { color:var(--ink); }
+
+  .newpage { break-before:page; }
+  .tag { display:inline-block; font-size:7pt; padding:0.5pt 4pt; border-radius:2pt;
+         text-transform:uppercase; letter-spacing:0.3pt; font-weight:bold; }
+  .tag.p1 { background:#fde8e8; color:#9b1c1c; }
+  .tag.p2 { background:#fff3cd; color:#85640a; }
+  .tag.p3 { background:#eef1f4; color:#55606b; }
+  .tag.dep { background:#e6effa; color:#1d4e89; }
+</style>
+</head>
+<body>
+
+<section class="capa">
+  <div class="eyebrow">CheckCadete &middot; Documento de integração</div>
+  <h1>Endpoints para Relatórios e Dashboards</h1>
+  <div class="rule"></div>
+  <div class="sub">
+    Todos os endpoints de que o painel administrativo precisa para os seus números,
+    gráficos e relatórios &mdash; as rotas e o que cada uma deve devolver.
+  </div>
+  <div class="meta">
+    <div><strong>Para:</strong> equipa de backend &mdash; <span class="mono">checkcadeteapi</span></div>
+    <div><strong>De:</strong> equipa de frontend &mdash; <span class="mono">checkcadeteadmin</span></div>
+    <div><strong>Versão:</strong> 1.0 &middot; <strong>Data:</strong> 26 de Setembro de 2026</div>
+  </div>
+  <div class="meta" style="margin-top:22pt; border-top:0.5pt solid var(--line); padding-top:10pt;">
+    <div>
+      Todos os ecrãs já existem e funcionam. O que se pede aqui não é
+      funcionalidade nova &mdash; é deixar de calcular no browser o que devia vir
+      calculado do servidor.
+    </div>
+  </div>
+</section>
+
+<!-- ===================== 1 ===================== -->
+<h2>1. O problema, em números</h2>
+
+<p>
+  O backend não expõe nenhum endpoint de agregação. O painel resolve isso a
+  puxar as listas todas e a somar no browser &mdash; o que funciona com dados de
+  demonstração e deixa de funcionar com um ano lectivo de dados.
+</p>
+
+<p>Quantos pedidos HTTP cada ecrã faz hoje, para mostrar um único número:</p>
+
+<table>
+  <tr>
+    <th style="width:26%">Ecrã</th>
+    <th style="width:36%">O que faz</th>
+    <th style="width:20%">Pedidos</th>
+    <th style="width:18%">Com 40 eventos<br>e 60 refeições</th>
+  </tr>
+  <tr>
+    <td><strong>Análises</strong><br><span class="mono" style="font-size:7.5pt">/backoffice/analises</span></td>
+    <td>Lista eventos; por cada um, participantes e avaliação. Lista refeições; por cada uma, recepções e avaliações.</td>
+    <td class="mono">2N + 2M + 3</td>
+    <td><strong>~203</strong></td>
+  </tr>
+  <tr>
+    <td><strong>Relatórios &mdash; eventos</strong></td>
+    <td>Lista eventos e, por cada um, participantes e avaliação.</td>
+    <td class="mono">2N + 1</td>
+    <td><strong>~81</strong></td>
+  </tr>
+  <tr>
+    <td><strong>Relatórios &mdash; refeições</strong></td>
+    <td>Lista refeições e, por cada uma, recepções e avaliações.</td>
+    <td class="mono">2M + 1</td>
+    <td><strong>~121</strong></td>
+  </tr>
+  <tr>
+    <td><strong>Painel principal</strong></td>
+    <td>20 refeições recentes e, por cada uma, recepções e avaliações.</td>
+    <td class="mono">2&times;20 + 1</td>
+    <td><strong>41</strong></td>
+  </tr>
+  <tr>
+    <td><strong>Cursos</strong></td>
+    <td>Lista cursos e, por cada um, dois pedidos só para contar estudantes.</td>
+    <td class="mono">2C + 1</td>
+    <td>~13</td>
+  </tr>
+  <tr>
+    <td><strong>Refeição (detalhe)</strong></td>
+    <td>Todos os estudantes do curso + todas as recepções, para cruzar quem levantou.</td>
+    <td class="mono">páginas de ambos</td>
+    <td>~10</td>
+  </tr>
+</table>
+
+<div class="callout danger">
+  <span class="t">Porque é que isto não é só lentidão</span>
+  <ul style="margin:4pt 0 0">
+    <li><strong>Não escala.</strong> O número de pedidos cresce com os dados. Um ano
+        lectivo com 200 eventos e 400 refeições são mais de mil pedidos para abrir um ecrã.</li>
+    <li><strong>Os totais podem estar errados.</strong> Um pedido que falhe a meio é
+        apanhado com <span class="mono">.catch(() =&gt; [])</span> e entra como zero. O
+        ecrã mostra um número mais baixo sem dizer que está incompleto.</li>
+    <li><strong>A mesma conta vive em dois sítios.</strong> Taxa de presença, adesão e
+        média de avaliações estão escritas no frontend. Qualquer outro cliente
+        (app, exportação, e-mail automático) teria de as reescrever &mdash; e divergir.</li>
+  </ul>
+</div>
+
+<!-- ===================== 2 ===================== -->
+<h2>2. Convenções</h2>
+
+<table>
+  <tr><th style="width:24%">Item</th><th>Convenção</th></tr>
+  <tr><td><strong>Prefixo</strong></td><td><span class="mono">/api/v1</span>, como o resto da API.</td></tr>
+  <tr><td><strong>Autenticação</strong></td><td>Cookie <span class="mono">access_token</span>, papéis <span class="mono">STAFF</span> e <span class="mono">ADMIN</span>.</td></tr>
+  <tr>
+    <td><strong>Período</strong></td>
+    <td>
+      <span class="mono">?from=</span> e <span class="mono">?to=</span> em ISO 8601. <strong>Não</strong> um
+      enum de períodos &mdash; ver a nota abaixo.
+    </td>
+  </tr>
+  <tr>
+    <td><strong>Envelope</strong></td>
+    <td>
+      Listas paginadas mantêm <span class="mono">{ data, pagination }</span>. Os endpoints
+      de resumo devolvem o objecto directamente, sem envelope: não são listas.
+    </td>
+  </tr>
+  <tr>
+    <td><strong>Percentagens</strong></td>
+    <td>Inteiros de 0 a 100. Médias de avaliação com uma casa decimal.</td>
+  </tr>
+  <tr>
+    <td><strong>Sem dados</strong></td>
+    <td>
+      Zero e listas vazias, nunca <span class="mono">null</span> em campos numéricos &mdash;
+      poupa verificações em cada sítio que os mostra.
+    </td>
+  </tr>
+</table>
+
+<div class="callout">
+  <span class="t">Porquê <span class="mono">from</span>/<span class="mono">to</span> e não <span class="mono">?period=thisQuarter</span></span>
+  O painel já sabe traduzir &laquo;este trimestre&raquo; em duas datas
+  (<span class="mono">resolveReportRange</span> em
+  <span class="mono">src/lib/reports/events-report.ts</span>, com 12 períodos).
+  Reimplementar essas 12 regras no servidor criava duas definições de
+  &laquo;semestre&raquo; que mais cedo ou mais tarde discordavam. O painel manda as datas
+  já resolvidas; o servidor não precisa de saber como se chamam.
+  <br><br>
+  Todos os endpoints deste documento aceitam <span class="mono">from</span> e
+  <span class="mono">to</span> opcionais. Sem eles, é tudo.
+</div>
+
+<!-- ===================== 3 ===================== -->
+<h2>3. Todos os endpoints pedidos</h2>
+
+<p>Catorze ao todo. A prioridade é a do impacto: quantos pedidos cada um elimina.</p>
+
+<table>
+  <tr>
+    <th style="width:6%">#</th>
+    <th style="width:44%">Rota</th>
+    <th style="width:11%">Prior.</th>
+    <th style="width:39%">Serve</th>
+  </tr>
+  <tr><td>1</td><td class="mono">GET /analytics/overview</td><td><span class="tag p1">alta</span></td><td>Ecrã de Análises. Elimina ~200 pedidos.</td></tr>
+  <tr><td>2</td><td class="mono">GET /reports/events</td><td><span class="tag p1">alta</span></td><td>Relatório de participação em eventos.</td></tr>
+  <tr><td>3</td><td class="mono">GET /reports/events/:id/attendees</td><td><span class="tag p2">média</span></td><td>Listas nominais do PDF de eventos.</td></tr>
+  <tr><td>4</td><td class="mono">GET /reports/meals</td><td><span class="tag p1">alta</span></td><td>Relatório de consumo de refeições.</td></tr>
+  <tr><td>5</td><td class="mono">GET /dashboard/overview</td><td><span class="tag p1">alta</span></td><td>Painel principal.</td></tr>
+  <tr><td>6</td><td class="mono">GET /meals?includeStats=true</td><td><span class="tag p1">alta</span></td><td>Listas de refeições com estatísticas.</td></tr>
+  <tr><td>7</td><td class="mono">GET /meals/:id/summary</td><td><span class="tag p2">média</span></td><td>Cabeçalho do detalhe da refeição.</td></tr>
+  <tr><td>8</td><td class="mono">GET /meals/:id/roster</td><td><span class="tag p2">média</span></td><td>Quem levantou e quem falta.</td></tr>
+  <tr><td>9</td><td class="mono">GET /events/:id/summary</td><td><span class="tag p2">média</span></td><td>Cabeçalho do detalhe do evento.</td></tr>
+  <tr><td>10</td><td class="mono">GET /courses?includeStats=true</td><td><span class="tag p2">média</span></td><td>Cartões de curso.</td></tr>
+  <tr><td>11</td><td class="mono">GET /users/blocked</td><td><span class="tag p2">média</span></td><td>Ecrã de bloqueados.</td></tr>
+  <tr><td>12</td><td class="mono">GET /managed-events/:id/summary</td><td><span class="tag dep">depende</span></td><td>Resumo do evento gerido.</td></tr>
+  <tr><td>13</td><td class="mono">GET /managed-events/reports</td><td><span class="tag dep">depende</span></td><td>Relatório geral da gestão de eventos.</td></tr>
+  <tr><td>14</td><td class="mono">GET /visit-feedback/summary</td><td><span class="tag p3">baixa</span></td><td>Feedback dos convidados.</td></tr>
+</table>
+
+<div class="callout warn">
+  <span class="t">Os dois marcados &laquo;depende&raquo;</span>
+  Os 12 e 13 precisam do módulo de presenças da gestão de eventos, que ainda não existe
+  (<span class="mono">attendance</span> e <span class="mono">qr</span> estão como ficheiros
+  vazios). Sem check-in gravado no servidor não há o que resumir.
+</div>
+
+<!-- ===================== 4 ===================== -->
+<h2>4. Análises e relatórios</h2>
+
+<h3>1 &middot; Resumo de análises</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/analytics/overview?from=&amp;to=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      É o ecrã inteiro de Análises num pedido. Hoje são cerca de duzentos.
+    </div>
+    <p class="repl"><b>Substitui:</b> <span class="mono">fetchAnalyticsOverview</span> em <span class="mono">src/lib/analytics/client.ts</span>.</p>
+<pre>{
+  "period": { "from": "2026-09-01T00:00:00.000Z", "to": "2026-09-30T23:59:59.999Z" },
+
+  "totals": {
+    "events": 42,
+    "participants": 980,          // inscritos nos eventos do período
+    "meals": 60,
+    "receptions": 4120,           // refeições levantadas
+    "activeUsers": 268,           // pessoas com ao menos uma acção no período
+    "engagementRate": 71,         // presentes / inscritos, em %
+    "averageRating": 4.2,         // média das avaliações de refeições
+    "unratedMeals": 9,
+    "usersWithRatings": 154
+  },
+
+  "topMeals": [
+    { "id": "cm1", "name": "Feijoada", "type": "LUNCH",
+      "receptions": 210, "averageRating": 4.6, "ratingCount": 88 }
+  ],
+
+  "topUsers": [
+    { "userId": "cmu1", "intraId": 12345, "login": "ateca",
+      "displayName": "António Teca",
+      "eventCheckins": 12, "mealReceptions": 40, "mealReviews": 18, "score": 70 }
+  ]
+}</pre>
+    <p style="margin-bottom:0">
+      <span class="mono">topMeals</span> e <span class="mono">topUsers</span> com os 5
+      primeiros. <span class="mono">score</span> é a soma das três contagens &mdash; é por
+      ela que a lista vem ordenada.
+    </p>
+  </div>
+</div>
+
+<div class="callout danger">
+  <span class="t">Isto corrige um defeito, não é só performance</span>
+  Hoje o painel junta a actividade de cada pessoa <strong>pelo nome</strong>, porque as três
+  origens não partilham um identificador (o comentário está no próprio código:
+  &laquo;não partilham um id comum — só o nome de apresentação&raquo;). Dois estudantes
+  com o mesmo nome aparecem como uma pessoa; quem mude de nome conta como duas.
+  <br><br>
+  <strong>No servidor, agrupar por <span class="mono">User.id</span></strong> e devolver o
+  <span class="mono">userId</span>. É a razão pela qual o
+  <span class="mono">topUsers</span> acima traz o id e o login.
+</div>
+
+<h3>2 &middot; Relatório de eventos</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/events?from=&amp;to=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O relatório de participação em eventos, no ecrã e no PDF.
+    </div>
+    <p class="repl"><b>Substitui:</b> <span class="mono">fetchEventsReport</span> em <span class="mono">src/lib/reports/events-report.ts</span>.</p>
+<pre>{
+  "period": { "from": "...", "to": "..." },
+
+  "totals": {
+    "events": 12,
+    "registered": 480,
+    "present": 341,               // fez check-in e check-out
+    "checkinOnly": 52,            // entrou e não saiu
+    "absent": 87,
+    "attendanceRate": 71
+  },
+
+  "events": [
+    {
+      "id": 981,
+      "name": "Workshop de Algoritmos",
+      "beginAt": "2026-09-10T09:00:00.000Z",
+      "endAt": "2026-09-10T12:00:00.000Z",
+      "location": "Cluster 1",
+      "registered": 40,
+      "present": 28,
+      "checkinOnly": 4,
+      "absent": 8,
+      "attendanceRate": 70,
+      "rating": { "average": 4.3, "total": 22 }
+    }
+  ]
+}</pre>
+    <p style="margin-bottom:0">
+      Só eventos já concluídos e que caiam no período &mdash; é a regra que o painel
+      aplica hoje. Ordenados do mais recente para o mais antigo.
+    </p>
+  </div>
+</div>
+
+<h3>3 &middot; Nomes dos participantes de um evento</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/events/:eventId/attendees?status=present|checkin-only|absent</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O PDF de eventos lista os nomes de quem esteve, de quem entrou e não saiu, e de
+      quem faltou. São dados só precisos na exportação, por isso ficam fora do resumo.
+    </div>
+<pre>{
+  "data": [
+    { "userId": "cmu1", "intraId": 12345, "displayName": "António Teca",
+      "checkedInAt": "2026-09-10T09:04:00.000Z",
+      "checkedOutAt": "2026-09-10T11:58:00.000Z" }
+  ],
+  "pagination": { "page": 1, "perPage": 100, "total": 28, "totalPages": 1 }
+}</pre>
+    <p style="margin-bottom:0">
+      Sem <span class="mono">status</span>, devolve todos com o seu estado.
+    </p>
+  </div>
+</div>
+
+<h3>4 &middot; Relatório de refeições</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/reports/meals?from=&amp;to=&amp;cursusId=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O relatório de consumo, no ecrã e no PDF. O <span class="mono">cursusId</span> é
+      opcional e filtra por turma.
+    </div>
+    <p class="repl"><b>Substitui:</b> <span class="mono">fetchMealsReport</span> em <span class="mono">src/lib/reports/meals-report.ts</span>.</p>
+<pre>{
+  "period": { "from": "...", "to": "..." },
+
+  "totals": {
+    "meals": 60,
+    "quantity": 5400,             // quanto foi preparado
+    "received": 4120,             // quanto foi levantado
+    "adherenceRate": 76,          // received / quantity, em %
+    "averageRating": 4.2,
+    "ratingCount": 1180
+  },
+
+  "byType": [
+    { "type": "LUNCH", "meals": 20, "quantity": 2400,
+      "received": 2010, "adherenceRate": 84, "averageRating": 4.4 }
+  ],
+
+  "meals": [
+    { "id": "cm1", "name": "Feijoada", "type": "LUNCH", "cursusId": 21,
+      "createdAt": "2026-09-12T10:00:00.000Z",
+      "quantity": 120, "receivedCount": 108, "adherenceRate": 90,
+      "averageRating": 4.6, "ratingCount": 44 }
+  ]
+}</pre>
+    <p style="margin-bottom:0">
+      <span class="mono">byType</span> cobre os cinco tipos de refeição, mesmo os que
+      não tiveram nada no período (entram a zero) &mdash; assim o gráfico não muda de
+      colunas conforme o período escolhido.
+    </p>
+  </div>
+</div>
+
+<!-- ===================== 5 ===================== -->
+<h2 class="newpage">5. Painel principal</h2>
+
+<h3>5 &middot; Resumo do painel</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/dashboard/overview?from=&amp;to=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O primeiro ecrã depois do login. Hoje faz 41 pedidos; passa a fazer um.
+    </div>
+<pre>{
+  "events": {
+    "total": 42, "upcoming": 6,
+    "registered": 980, "present": 690, "attendanceRate": 70
+  },
+
+  "meals": {
+    "total": 60, "quantity": 5400, "received": 4120,
+    "adherenceRate": 76, "averageRating": 4.2, "unrated": 9
+  },
+
+  "students": { "total": 310, "active": 303, "blocked": 7 },
+
+  "upcomingEvents": [
+    { "id": 981, "name": "Workshop de Algoritmos",
+      "beginAt": "2026-10-02T09:00:00.000Z",
+      "location": "Cluster 1", "registered": 40 }
+  ],
+
+  "recentMeals": [
+    { "id": "cm1", "name": "Feijoada", "type": "LUNCH",
+      "createdAt": "2026-09-12T10:00:00.000Z",
+      "quantity": 120, "receivedCount": 108,
+      "averageRating": 4.6, "ratingCount": 44 }
+  ]
+}</pre>
+    <p style="margin-bottom:0">
+      <span class="mono">upcomingEvents</span>: os 6 mais próximos que ainda não começaram.
+      <span class="mono">recentMeals</span>: as 20 mais recentes &mdash; é o que alimenta os
+      gráficos do painel.
+    </p>
+  </div>
+</div>
+
+<!-- ===================== 6 ===================== -->
+<h2>6. Refeições</h2>
+
+<h3>6 &middot; Lista com estatísticas</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/meals?includeStats=true</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Evita o padrão &laquo;listar e depois perguntar por cada uma&raquo;, que é a origem
+      de metade dos pedidos do painel. Um parâmetro no endpoint que já existe.
+    </div>
+    <p>Com <span class="mono">includeStats=true</span>, cada item ganha três campos:</p>
+<pre>{
+  "data": [
+    {
+      "id": "cm1", "name": "Feijoada", "type": "LUNCH", "quantity": 120,
+      "cursusId": 21, "imageKey": null, "createdAt": "...",
+
+      "receivedCount": 108,       // novo
+      "averageRating": 4.6,       // novo
+      "ratingCount": 44           // novo
+    }
+  ],
+  "pagination": { "page": 1, "perPage": 20, "total": 60, "totalPages": 3 }
+}</pre>
+    <p style="margin-bottom:0">
+      Sem o parâmetro, a resposta é a de hoje &mdash; nada do que já consome esta rota
+      se parte.
+    </p>
+  </div>
+</div>
+
+<h3>7 &middot; Resumo de uma refeição</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/meals/:mealId/summary</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Os cartões do topo do detalhe da refeição, sem ter de carregar as listas todas
+      para os contar.
+    </div>
+<pre>{
+  "quantity": 120,
+  "received": 108,
+  "pending": 12,
+  "adherenceRate": 90,
+  "eligible": { "total": 120, "blocked": 3 },   // cadetes da turma
+  "ratings": {
+    "average": 4.6, "total": 44,
+    "distribution": { "1": 1, "2": 0, "3": 4, "4": 12, "5": 27 }
+  }
+}</pre>
+    <p style="margin-bottom:0">
+      A <span class="mono">distribution</span> é o que permite mostrar o gráfico de
+      barras por estrelas sem descarregar as avaliações uma a uma.
+    </p>
+  </div>
+</div>
+
+<h3>8 &middot; Lista de levantamento</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/meals/:mealId/roster?status=all|received|pending|blocked</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Quem levantou e quem falta, numa lista só. Hoje o painel descarrega todos os
+      estudantes da turma <em>e</em> todas as recepções, e cruza-os no browser.
+    </div>
+    <p class="repl"><b>Substitui:</b> <span class="mono">fetchMealRoster</span> em <span class="mono">src/lib/meals/roster.ts</span>.</p>
+<pre>{
+  "summary": { "total": 120, "received": 108, "pending": 12, "blocked": 3 },
+  "data": [
+    { "userId": "cmu1", "intraId": 12345, "login": "ateca",
+      "displayName": "António Teca", "imageUrl": "https://cdn.intra.42.fr/...",
+      "isBlocked": false,
+      "receivedAt": "2026-09-12T12:31:00.000Z" }   // null se ainda não levantou
+  ],
+  "pagination": { "page": 1, "perPage": 50, "total": 120, "totalPages": 3 }
+}</pre>
+    <p style="margin-bottom:0">
+      O <span class="mono">summary</span> refere-se sempre à turma inteira, não à página
+      nem ao filtro &mdash; senão os cartões do topo mudavam ao paginar.
+    </p>
+  </div>
+</div>
+
+<!-- ===================== 7 ===================== -->
+<h2>7. Eventos, cursos e estudantes</h2>
+
+<h3>9 &middot; Resumo de um evento</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/events/:eventId/summary</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Os cartões do detalhe do evento. Hoje é preciso percorrer todas as páginas de
+      participantes só para saber quantos fizeram check-in.
+    </div>
+<pre>{
+  "registered": 40,
+  "checkedIn": 32,
+  "checkedOut": 28,
+  "absent": 8,
+  "attendanceRate": 70,
+  "rating": { "average": 4.3, "total": 22 },
+  "comments": { "total": 9 }
+}</pre>
+  </div>
+</div>
+
+<h3>10 &middot; Cursos com contagens</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/courses?includeStats=true</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Os cartões de curso mostram o total de estudantes e quantos estão bloqueados.
+      Hoje são dois pedidos por curso, cada um a pedir uma página de um item só para
+      ler o <span class="mono">total</span> da paginação.
+    </div>
+<pre>{
+  "data": [
+    { "id": 21, "name": "42cursus", "slug": "42cursus",
+      "students": { "total": 310, "active": 303, "blocked": 7 } }
+  ]
+}</pre>
+  </div>
+</div>
+
+<h3>11 &middot; Estudantes bloqueados</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/users/blocked?cursusId=&amp;search=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O ecrã de bloqueados atravessa todos os cursos. Hoje pede os cursos e depois,
+      por cada um, todos os estudantes bloqueados.
+    </div>
+<pre>{
+  "data": [
+    { "userId": "cmu9", "intraId": 54321, "login": "bkiala",
+      "displayName": "Bruno Kiala", "imageUrl": "...",
+      "cursusId": 21, "cursusName": "42cursus",
+      "blockedAt": "2026-09-01T10:00:00.000Z",
+      "blockedUntil": "2026-10-01T10:00:00.000Z",  // null = permanente
+      "blockedReason": "Faltas consecutivas" }
+  ],
+  "pagination": { "page": 1, "perPage": 50, "total": 7, "totalPages": 1 }
+}</pre>
+    <p style="margin-bottom:0">
+      <span class="mono">blockedAt</span> não existe hoje no modelo
+      (<span class="mono">User</span> tem <span class="mono">isBlocked</span>,
+      <span class="mono">blockedUntil</span> e <span class="mono">blockedReason</span>).
+      Sem ele não é possível ordenar por data de bloqueio nem saber há quanto tempo
+      alguém está bloqueado &mdash; vale a pena acrescentar.
+    </p>
+  </div>
+</div>
+
+<!-- ===================== 8 ===================== -->
+<h2>8. Gestão de eventos e feedback</h2>
+
+<h3>12 &middot; Resumo de um evento gerido <span class="tag dep">depende de presenças</span></h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/:eventId/summary</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      Os cartões do separador &laquo;Resumo&raquo; da gestão de eventos.
+    </div>
+<pre>{
+  "participants": { "total": 40, "checkedIn": 32, "checkedOut": 28, "absent": 8, "onSite": 4 },
+  "byCategory": [ { "category": "Mentor", "total": 6, "present": 5 } ],
+  "byType":     { "students": 12, "external": 28 },
+  "invites":    { "emailSent": 34, "whatsappSent": 12, "notSent": 6 },
+  "feedback":   { "invitesSent": 34, "submitted": 20, "pending": 14 }
+}</pre>
+    <p style="margin-bottom:0">
+      <span class="mono">onSite</span> é quem entrou e ainda não saiu &mdash; é o número que
+      interessa durante o evento.
+    </p>
+  </div>
+</div>
+
+<h3>13 &middot; Relatório geral da gestão de eventos <span class="tag dep">depende de presenças</span></h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/managed-events/reports?from=&amp;to=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O &laquo;Relatório Geral (interno)&raquo;, que hoje teria de ir buscar os
+      participantes de cada evento um por um.
+    </div>
+<pre>{
+  "period": { "from": "...", "to": "..." },
+  "totals": {
+    "events": 5, "participants": 180, "present": 131, "absent": 49, "attendanceRate": 73
+  },
+  "byType": [ { "type": "Hackathon", "events": 2, "participants": 96 } ],
+  "events": [
+    { "id": "cme1", "name": "Hackathon de IA", "type": "Hackathon",
+      "date": "2026-07-23T14:30:00.000Z", "status": "CONCLUDED",
+      "registered": 60, "present": 44, "attendanceRate": 73 }
+  ]
+}</pre>
+  </div>
+</div>
+
+<h3>14 &middot; Resumo do feedback de visitas</h3>
+<div class="endpoint">
+  <div class="head"><span class="verb">GET</span>/api/v1/visit-feedback/summary?managedEventId=&amp;from=&amp;to=</div>
+  <div class="body">
+    <div class="serve">
+      <strong>Para que serve</strong>
+      O resumo do feedback dos convidados. Está especificado em detalhe em
+      <span class="mono">api-feedback-visitas.pdf</span> §7.7 e repete-se aqui só para
+      a lista ficar completa.
+    </div>
+<pre>{
+  "total": 20,
+  "averageOverall": 4.02,
+  "nps": { "score": 30, "responses": 20, "promoters": 8, "passives": 10, "detractors": 2 },
+  "byCriterion": [ { "criterion": "ratingMethodology", "average": 4.25 } ],
+  "partnership": { "yes": 8, "maybe": 10, "no": 2, "openPositions": 109 }
+}</pre>
+    <p style="margin-bottom:0">
+      Prioridade baixa: são dezenas de submissões por ano e o painel agrega-as sem
+      custo. Vale a pena quando passarem de uns milhares.
+    </p>
+  </div>
+</div>
+
+<!-- ===================== 9 ===================== -->
+<h2>9. Duas coisas que valem para todos</h2>
+
+<div class="callout warn">
+  <span class="t">Dizer quando os números estão incompletos</span>
+  Se uma parte do cálculo falhar (um evento sem participantes acessíveis, por exemplo),
+  é preferível devolver o resumo com um aviso do que um total silenciosamente baixo:
+  <pre style="margin:5pt 0 0; background:#fff; border-left-color:var(--warn-line)">{ "totals": { ... }, "warnings": ["3 eventos sem dados de presença no período"] }</pre>
+  O painel mostra o aviso ao lado dos números. É o oposto do que acontece hoje, em que
+  um pedido falhado entra como zero e ninguém dá por isso.
+</div>
+
+<div class="callout">
+  <span class="t">Cache</span>
+  Estes resumos são caros de calcular e mudam devagar &mdash; um relatório de
+  &laquo;mês passado&raquo; nunca mais muda. O projecto já tem Redis e um
+  <span class="mono">HttpCacheInterceptor</span> aplicado aos <span class="mono">GET</span>
+  do módulo de eventos. Vale a pena aplicá-lo aqui, com TTL curto (minutos) para períodos
+  que incluam hoje e longo para períodos fechados.
+</div>
+
+<!-- ===================== 10 ===================== -->
+<h2>10. Ordem sugerida</h2>
+
+<table>
+  <tr><th style="width:12%">Fase</th><th style="width:40%">Endpoints</th><th style="width:48%">Porquê primeiro</th></tr>
+  <tr>
+    <td><strong>1</strong></td>
+    <td>6 (<span class="mono">meals?includeStats</span>), 2 e 4 (relatórios)</td>
+    <td>O <span class="mono">includeStats</span> é o mais barato de fazer e já corta o painel
+        principal e os relatórios de refeições. Os dois relatórios são os ecrãs que mais
+        pedidos fazem.</td>
+  </tr>
+  <tr>
+    <td><strong>2</strong></td>
+    <td>1 (<span class="mono">analytics/overview</span>), 5 (<span class="mono">dashboard/overview</span>)</td>
+    <td>Os dois ecrãs de entrada. O 1 traz também a correcção do agrupamento por
+        utilizador.</td>
+  </tr>
+  <tr>
+    <td><strong>3</strong></td>
+    <td>7, 8, 9, 10, 11</td>
+    <td>Resumos e listas dos ecrãs de detalhe. Cada um é pequeno e independente.</td>
+  </tr>
+  <tr>
+    <td><strong>4</strong></td>
+    <td>3 (nomes), 14 (feedback)</td>
+    <td>Só melhoram exportações que hoje já funcionam.</td>
+  </tr>
+  <tr>
+    <td><strong>5</strong></td>
+    <td>12 e 13</td>
+    <td>Depois de existir o módulo de presenças da gestão de eventos.</td>
+  </tr>
+</table>
+
+<div class="callout" style="margin-top:12pt">
+  <span class="t">Onde ver o que o painel mostra hoje</span>
+  Cada endpoint acima aponta o ficheiro que substitui. Os cálculos estão todos em
+  <span class="mono">src/lib/analytics/client.ts</span>,
+  <span class="mono">src/lib/reports/events-report.ts</span>,
+  <span class="mono">src/lib/reports/meals-report.ts</span> e
+  <span class="mono">src/lib/meals/roster.ts</span> &mdash; são a definição de referência de
+  taxa de presença, adesão e médias, e devem passar a viver no servidor tal como lá estão.
+</div>
+
+</body>
+</html>

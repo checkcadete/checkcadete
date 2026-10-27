@@ -1,0 +1,245 @@
+@import "tailwindcss";
+
+:root {
+  /* Base */
+  --background: #ffffff;
+  --foreground: #0a0a14;
+
+  /* 42 Luanda Brand Palette */
+  --color-purple: #5b0fe0;
+  --color-purple-dark: #4b0fbf;
+  --color-purple-deep: #1B0B3F;
+  --color-purple-mid: #3B1590;
+  --color-turquoise: #28e6d6;
+  --color-teal: #1fcfb0;
+  --color-lavender: #b9aef0;
+  --color-ink: #0a0a14;
+  --color-gray: #8a8a96;
+  --color-42-cyan: #14E8C4;
+  --color-42-violet: #5B21C4;
+  
+  /* Fresh accents for Cadet UI */
+  --color-coral: #ff7f50;
+  --color-sky: #38bdf8;
+  --color-mint: #4ade80;
+
+  /* Superfície dos cartões (branco no tema claro) */
+  --color-surface: #ffffff;
+}
+
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  /* Brand tokens as Tailwind utilities */
+  --color-purple: var(--color-purple);
+  --color-purple-dark: var(--color-purple-dark);
+  --color-purple-deep: var(--color-purple-deep);
+  --color-purple-mid: var(--color-purple-mid);
+  --color-turquoise: var(--color-turquoise);
+  --color-teal: var(--color-teal);
+  --color-lavender: var(--color-lavender);
+  --color-ink: var(--color-ink);
+  --color-gray: var(--color-gray);
+  --color-42-cyan: var(--color-42-cyan);
+  --color-42-violet: var(--color-42-violet);
+
+  --color-coral: var(--color-coral);
+  --color-sky: var(--color-sky);
+  --color-mint: var(--color-mint);
+  --color-surface: var(--color-surface);
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --font-heading: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 42 Luanda "_Título" Signature */
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.section-title::before {
+  content: "_";
+  color: var(--color-42-cyan);
+}
+
+/* ============================================
+   42 Luanda Signature Utilities
+   ============================================ */
+
+/* Diagonal stripe banner */
+.bg-42-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #14e8c4 0px,
+    #14e8c4 10px,
+    transparent 10px,
+    transparent 20px,
+    #ffffff 20px,
+    #ffffff 24px,
+    transparent 24px,
+    transparent 34px
+  );
+}
+
+/* Brand gradient backgrounds */
+.bg-42-gradient-main {
+  background: linear-gradient(160deg, #1B0B3F 0%, #3B1590 55%, #1B0B3F 100%);
+}
+
+.bg-42-gradient-vibrant {
+  background: linear-gradient(135deg, #5B21C4 0%, #14E8C4 100%);
+}
+
+/* Polygon cut-corner geometry */
+.clip-42-corner {
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+}
+
+.clip-42-corner-sm {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+}
+
+.clip-42-corner-lg {
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+}
+
+/* Accent bar left */
+.accent-42-bar-left {
+  position: relative;
+}
+.accent-42-bar-left::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  background-color: #14e8c4;
+}
+
+/* 42 label style */
+.text-42-label {
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* ============================================
+   Primary Button — solid purple, bold tracking
+   ============================================ */
+.btn-primary {
+  background-color: var(--color-purple-deep);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.75rem 1.75rem;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  background-color: var(--color-42-violet);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(91, 33, 196, 0.3);
+}
+
+/* Outline button */
+.btn-outline {
+  background-color: transparent;
+  border: 1px solid currentColor;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.65rem 1.5rem;
+}
+
+/* ============================================
+   Chevron Track Animation (Login Screen)
+   ============================================ */
+.chevron-track {
+  position: absolute;
+  top: 45%;
+  left: 0;
+  display: flex;
+  gap: 1.5rem;
+  font-size: 2.5rem;
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+  animation: slide 14s linear infinite;
+}
+
+@keyframes slide {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* ============================================
+   Enter Button (Login Screen)
+   ============================================ */
+.enter-btn:hover .enter-chevrons {
+  transform: translateX(4px);
+}
+
+.enter-chevrons {
+  display: inline-block;
+  transition: transform 0.2s ease;
+}
+
+.enter-btn:hover {
+  background-color: var(--color-purple-dark);
+}
+
+/* ============================================
+   Spinner
+   ============================================ */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(40, 230, 214, 0.35);
+  border-top-color: #28e6d6;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ============================================
+   Fade-in animation
+   ============================================ */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out both;
+}
+
+/* ============================================
+   Reduced Motion
+   ============================================ */
+@media (prefers-reduced-motion: reduce) {
+  .chevron-track { animation: none; }
+  .spinner { animation: none; }
+  .animate-fade-in { animation: none; }
+}
