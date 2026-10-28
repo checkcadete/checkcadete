@@ -5,4 +5,4 @@ echo "🐘 Verificando e aplicando migrações do Prisma..."
 npx prisma migrate deploy
 
 echo "🚀 Iniciando servidor NestJS em produção..."
-exec node dist/main.js
+exec node dist/src/main.js
