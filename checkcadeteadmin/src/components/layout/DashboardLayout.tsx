@@ -80,14 +80,14 @@ const NAV_ITEMS: NavItem[] = [
     color: "#EDE438",
     area: "REPORTS",
   },
-  {
-    id: "analises",
-    label: "Análises",
-    icon: "BarChart3",
-    href: "/backoffice/analises",
-    color: "#FF6FB5",
-    area: "REPORTS",
-  },
+  // {
+  //   id: "analises",
+  //   label: "Análises",
+  //   icon: "BarChart3",
+  //   href: "/backoffice/analises",
+  //   color: "#FF6FB5",
+  //   area: "REPORTS",
+  // },
   {
     id: "bloqueados",
     label: "Bloqueados",
@@ -231,9 +231,9 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
             <Icon name="ShieldAlert" size="xl" />
           </div>
           <h2 className="text-xl font-black uppercase tracking-wider text-text-primary">
-            <span className="text-[#14E8C4]">_</span>Sem Acesso Atribuído
+            <span className="text-brand-turquoise">_</span>Sem Acesso Atribuído
           </h2>
-          <p className="mt-2 max-w-md text-sm text-text-muted">
+          <p className="mt-2 text-sm text-text-muted">
             Ainda não tens acessos. Pede ao super admin.
           </p>
           <div className="mt-6 flex items-center gap-3">

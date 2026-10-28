@@ -132,7 +132,7 @@ export default function ComoUsarAdminPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
-            <Button
+            {/* <Button
               variant="outline"
               size="sm"
               iconLeft="Printer"
@@ -140,7 +140,7 @@ export default function ComoUsarAdminPage() {
               className="border-white/20 bg-white/10 text-white hover:bg-white/20"
             >
               Imprimir Manual
-            </Button>
+            </Button> */}
             <Link href={activeGuide.route}>
               <Button variant="brand" size="sm" iconRight="ArrowRight">
                 Abrir {activeGuide.title.split("&")[0]}

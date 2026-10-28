@@ -1236,104 +1236,104 @@ export const ADMIN_GUIDES: AdminModuleGuide[] = [
         icon: "Coffee",
         description: "Controlo de cantina",
       },
-      {
-        label: "Ver Análises Visuais",
-        href: "/backoffice/analises",
-        icon: "BarChart3",
-        description: "Gráficos de tendências",
-      },
+      // {
+      //   label: "Ver Análises Visuais",
+      //   href: "/backoffice/analises",
+      //   icon: "BarChart3",
+      //   description: "Gráficos de tendências",
+      // },
     ],
     bestPractices: [
       "Guarde uma cópia digital dos relatórios mensais de cantina para efeitos de arquivo e prestação de contas.",
       "Valide as discrepâncias entre cadetes inscritos e refeições consumidas antes do envio da fatura à contabilidade.",
     ],
   },
-  {
-    id: "analises",
-    moduleId: "analises",
-    title: "Análises Estatísticas & Inteligência",
-    subtitle:
-      "Tendências de afluência, mapas de calor dos clusters e projeções de consumo de refeições.",
-    badge: "Data & Decisão",
-    category: "Estratégia & Auditoria",
-    color: "#FF6FB5",
-    icon: "BarChart3",
-    route: "/backoffice/analises",
-    roleRequired: "Direção / Coordenação",
-    frequency: "Mensal / Trimestral",
-    objective:
-      "Transforma os dados operacionais em inteligência estratégica. Fornece gráficos de evolução temporal, mapas de calor dos horários de pico nos clusters e projeções que permitem planear a escala de staff, a encomenda de refeições e a prevenção de sobrecargas nas instalações.",
-    keyFeatures: [
-      "Mapa de calor semanal de horas mais movimentadas nos clusters",
-      "Curva de consumo diário de refeições ao longo do ano",
-      "Taxa de assiduidade comparada entre diferentes piscinas e turmas",
-      "Indicadores de utilização e tempo médio de permanência na PlayStation",
-    ],
-    uiElements: [
-      {
-        name: "Mapa de Calor de Frequência Horária",
-        description: "Mostra os dias e horas com maior afluência no edifício.",
-        tag: "Heatmap",
-      },
-      {
-        name: "Gráficos de Linha de Tendência de Refeições",
-        description:
-          "Compara almoços e jantares ao longo dos meses para prever oscilações em época de exames.",
-        tag: "Gráfico",
-      },
-      {
-        name: "Filtros de Segmentação por Turma",
-        description:
-          "Isola os dados de uma Piscina específica face aos cadetes seniores do Common Core.",
-        tag: "Segmentação",
-      },
-    ],
-    steps: [
-      {
-        stepNumber: 1,
-        title: "Examinar o mapa de calor de afluência",
-        detail:
-          "Consulte os picos semanais para ajustar o horário da equipa de bocal e limpeza do campus.",
-      },
-      {
-        stepNumber: 2,
-        title: "Ajustar encomendas de refeições",
-        detail:
-          "Utilize a taxa de ausência histórica para reduzir o número de refeições pedidas em dias com menor fluxo (ex: sextas-feiras à noite).",
-      },
-      {
-        stepNumber: 3,
-        title: "Apresentação em reuniões de direção",
-        detail:
-          "Utilize os cartões de dados para sustentar decisões de investimento em hardware, licenças de jogos ou alargamento de horário de campus.",
-      },
-    ],
-    troubleshooting: [
-      {
-        issue: "As tendências mostram uma quebra súbita de presença numa semana?",
-        solution:
-          "Verifique se coincidiu com feriados nacionais, períodos de recesso entre Piscinas ou falha pontual de recolha de logs.",
-      },
-    ],
-    quickActions: [
-      {
-        label: "Ver Gráficos do Mês",
-        href: "/backoffice/analises",
-        icon: "BarChart3",
-        description: "Painel analítico",
-      },
-      {
-        label: "Exportar Ficheiros",
-        href: "/backoffice/relatorios",
-        icon: "FileText",
-        description: "Tabelas completas",
-      },
-    ],
-    bestPractices: [
-      "Cruze os dados de afluência com os calendários das Piscinas para prever semanas de sobrelotação.",
-      "Partilhe as conclusões de ocupação com a equipa de facilities para otimizar o ar condicionado e iluminação.",
-    ],
-  },
+  // {
+  //   id: "analises",
+  //   moduleId: "analises",
+  //   title: "Análises Estatísticas & Inteligência",
+  //   subtitle:
+  //     "Tendências de afluência, mapas de calor dos clusters e projeções de consumo de refeições.",
+  //   badge: "Data & Decisão",
+  //   category: "Estratégia & Auditoria",
+  //   color: "#FF6FB5",
+  //   icon: "BarChart3",
+  //   route: "/backoffice/analises",
+  //   roleRequired: "Direção / Coordenação",
+  //   frequency: "Mensal / Trimestral",
+  //   objective:
+  //     "Transforma os dados operacionais em inteligência estratégica. Fornece gráficos de evolução temporal, mapas de calor dos horários de pico nos clusters e projeções que permitem planear a escala de staff, a encomenda de refeições e a prevenção de sobrecargas nas instalações.",
+  //   keyFeatures: [
+  //     "Mapa de calor semanal de horas mais movimentadas nos clusters",
+  //     "Curva de consumo diário de refeições ao longo do ano",
+  //     "Taxa de assiduidade comparada entre diferentes piscinas e turmas",
+  //     "Indicadores de utilização e tempo médio de permanência na PlayStation",
+  //   ],
+  //   uiElements: [
+  //     {
+  //       name: "Mapa de Calor de Frequência Horária",
+  //       description: "Mostra os dias e horas com maior afluência no edifício.",
+  //       tag: "Heatmap",
+  //     },
+  //     {
+  //       name: "Gráficos de Linha de Tendência de Refeições",
+  //       description:
+  //         "Compara almoços e jantares ao longo dos meses para prever oscilações em época de exames.",
+  //       tag: "Gráfico",
+  //     },
+  //     {
+  //       name: "Filtros de Segmentação por Turma",
+  //       description:
+  //         "Isola os dados de uma Piscina específica face aos cadetes seniores do Common Core.",
+  //       tag: "Segmentação",
+  //     },
+  //   ],
+  //   steps: [
+  //     {
+  //       stepNumber: 1,
+  //       title: "Examinar o mapa de calor de afluência",
+  //       detail:
+  //         "Consulte os picos semanais para ajustar o horário da equipa de bocal e limpeza do campus.",
+  //     },
+  //     {
+  //       stepNumber: 2,
+  //       title: "Ajustar encomendas de refeições",
+  //       detail:
+  //         "Utilize a taxa de ausência histórica para reduzir o número de refeições pedidas em dias com menor fluxo (ex: sextas-feiras à noite).",
+  //     },
+  //     {
+  //       stepNumber: 3,
+  //       title: "Apresentação em reuniões de direção",
+  //       detail:
+  //         "Utilize os cartões de dados para sustentar decisões de investimento em hardware, licenças de jogos ou alargamento de horário de campus.",
+  //     },
+  //   ],
+  //   troubleshooting: [
+  //     {
+  //       issue: "As tendências mostram uma quebra súbita de presença numa semana?",
+  //       solution:
+  //         "Verifique se coincidiu com feriados nacionais, períodos de recesso entre Piscinas ou falha pontual de recolha de logs.",
+  //     },
+  //   ],
+  //   quickActions: [
+  //     {
+  //       label: "Ver Gráficos do Mês",
+  //       href: "/backoffice/analises",
+  //       icon: "BarChart3",
+  //       description: "Painel analítico",
+  //     },
+  //     {
+  //       label: "Exportar Ficheiros",
+  //       href: "/backoffice/relatorios",
+  //       icon: "FileText",
+  //       description: "Tabelas completas",
+  //     },
+  //   ],
+  //   bestPractices: [
+  //     "Cruze os dados de afluência com os calendários das Piscinas para prever semanas de sobrelotação.",
+  //     "Partilhe as conclusões de ocupação com a equipa de facilities para otimizar o ar condicionado e iluminação.",
+  //   ],
+  // },
   {
     id: "notificacoes",
     moduleId: "notificacoes",

@@ -1014,49 +1014,49 @@ export const DETAILED_MODULE_SCRIPTS = [
       },
     ],
   },
-  {
-    // ~52 seconds duration to match analises.mp3
-    route: "/backoffice/analises",
-    file: "analises.webm",
-    steps: [
-      {
-        caption: "Análises & Métricas: Padrões de Frequência e Inteligência",
-        action: "move",
-        x: 400,
-        y: 120,
-        steps: 22,
-        pause: 3500,
-      },
-      {
-        caption: "Gráficos de assiduidade por dia da semana e picos de horário",
-        action: "move",
-        x: 520,
-        y: 260,
-        steps: 22,
-        pause: 4500,
-      },
-      {
-        caption: "Projeções preditivas para dimensionamento de refeições na cantina",
-        action: "scroll",
-        deltaY: 300,
-        pause: 5000,
-      },
-      {
-        caption: "Resumo executivo automático com taxa de engajamento de 84%",
-        action: "move",
-        x: 500,
-        y: 380,
-        steps: 22,
-        pause: 5000,
-      },
-      {
-        caption: "Otimização de recursos escolares concluída",
-        action: "scroll",
-        deltaY: -300,
-        pause: 4000,
-      },
-    ],
-  },
+  // {
+  //   // ~52 seconds duration to match analises.mp3
+  //   route: "/backoffice/analises",
+  //   file: "analises.webm",
+  //   steps: [
+  //     {
+  //       caption: "Análises & Métricas: Padrões de Frequência e Inteligência",
+  //       action: "move",
+  //       x: 400,
+  //       y: 120,
+  //       steps: 22,
+  //       pause: 3500,
+  //     },
+  //     {
+  //       caption: "Gráficos de assiduidade por dia da semana e picos de horário",
+  //       action: "move",
+  //       x: 520,
+  //       y: 260,
+  //       steps: 22,
+  //       pause: 4500,
+  //     },
+  //     {
+  //       caption: "Projeções preditivas para dimensionamento de refeições na cantina",
+  //       action: "scroll",
+  //       deltaY: 300,
+  //       pause: 5000,
+  //     },
+  //     {
+  //       caption: "Resumo executivo automático com taxa de engajamento de 84%",
+  //       action: "move",
+  //       x: 500,
+  //       y: 380,
+  //       steps: 22,
+  //       pause: 5000,
+  //     },
+  //     {
+  //       caption: "Otimização de recursos escolares concluída",
+  //       action: "scroll",
+  //       deltaY: -300,
+  //       pause: 4000,
+  //     },
+  //   ],
+  // },
   {
     // ~38 seconds duration to match eventos-intra.mp3
     route: "/backoffice/eventos",
@@ -1141,7 +1141,7 @@ async function warmUpRoutes() {
     "/backoffice/relatorios",
     "/backoffice",
     "/backoffice/bloqueados",
-    "/backoffice/analises",
+    // "/backoffice/analises",
     "/backoffice/eventos",
     "/backoffice/cursos",
   ];

@@ -765,74 +765,74 @@ export const TUTORIALS: ModuleTutorial[] = [
       "Os PDFs gerados incluem código hash e data/hora de emissão para garantia contra adulteração.",
     ],
   },
-  {
-    id: "analises",
-    moduleId: "analises",
-    title: "Análises Preditivas com Inteligência Artificial",
-    subtitle:
-      "Deteção de padrões de consumo, previsão de afluência na cantina e insights automáticos.",
-    badge: "Inteligência Artificial",
-    category: "Parcerias & Estratégia",
-    color: "#FF6FB5",
-    icon: "BarChart3",
-    route: "/backoffice/analises",
-    duration: "2:40",
-    durationSeconds: 160,
-    difficulty: "Avançado",
-    description:
-      "Utiliza modelos de machine learning para projetar a afluência de cadetes nos próximos dias, prever o consumo de refeições e sugerir otimizações de recursos para a gestão escolar da 42 Luanda.",
-    chapters: [
-      {
-        time: 0,
-        label: "Visão Geral das Análises com IA",
-        description: "Como os dados históricos geram projeções futuras.",
-      },
-      {
-        time: 40,
-        label: "Previsão de Afluência na Cantina",
-        description: "Evitar desperdício de comida com encomendas calibradas.",
-      },
-      {
-        time: 90,
-        label: "Padrões de Presença dos Cadetes",
-        description: "Horários de maior intensidade de trabalho e lazer.",
-      },
-      {
-        time: 130,
-        label: "Geração de Insights Automáticos",
-        description: "Resumos em linguagem natural prontos para partilhar.",
-      },
-    ],
-    steps: [
-      {
-        stepNumber: 1,
-        title: "Consultar as previsões para os próximos dias",
-        detail:
-          "Veja a curva de tendência para dimensionar o número de refeições com o fornecedor de alimentação.",
-      },
-      {
-        stepNumber: 2,
-        title: "Pedir resumo em linguagem natural",
-        detail:
-          "Clique em 'Gerar Insight IA' para obter um diagnóstico executivo automático dos principais acontecimentos da semana.",
-      },
-    ],
-    scenes: [
-      {
-        title: "Modelos Preditivos de Afluência",
-        subtitle: "Inteligência operacional ao serviço da 42",
-        actionText: "A calcular modelos de previsão estocástica...",
-        mockUiType: "analises",
-        metrics: [
-          { label: "Previsão Cantina", value: "135 refeições amanhã", color: "#FF6FB5" },
-          { label: "Precisão Histórica", value: "96.4%", color: "#10B981" },
-        ],
-        narration:
-          "A IA ajuda a equipa a encomendar apenas a quantidade certa de comida para cada turno.",
-      },
-    ],
-    keyTakeaways: ["Os dados são anonimizados para proteger a privacidade de cada estudante."],
-  },
+  // {
+  //   id: "analises",
+  //   moduleId: "analises",
+  //   title: "Análises Preditivas com Inteligência Artificial",
+  //   subtitle:
+  //     "Deteção de padrões de consumo, previsão de afluência na cantina e insights automáticos.",
+  //   badge: "Inteligência Artificial",
+  //   category: "Parcerias & Estratégia",
+  //   color: "#FF6FB5",
+  //   icon: "BarChart3",
+  //   route: "/backoffice/analises",
+  //   duration: "2:40",
+  //   durationSeconds: 160,
+  //   difficulty: "Avançado",
+  //   description:
+  //     "Utiliza modelos de machine learning para projetar a afluência de cadetes nos próximos dias, prever o consumo de refeições e sugerir otimizações de recursos para a gestão escolar da 42 Luanda.",
+  //   chapters: [
+  //     {
+  //       time: 0,
+  //       label: "Visão Geral das Análises com IA",
+  //       description: "Como os dados históricos geram projeções futuras.",
+  //     },
+  //     {
+  //       time: 40,
+  //       label: "Previsão de Afluência na Cantina",
+  //       description: "Evitar desperdício de comida com encomendas calibradas.",
+  //     },
+  //     {
+  //       time: 90,
+  //       label: "Padrões de Presença dos Cadetes",
+  //       description: "Horários de maior intensidade de trabalho e lazer.",
+  //     },
+  //     {
+  //       time: 130,
+  //       label: "Geração de Insights Automáticos",
+  //       description: "Resumos em linguagem natural prontos para partilhar.",
+  //     },
+  //   ],
+  //   steps: [
+  //     {
+  //       stepNumber: 1,
+  //       title: "Consultar as previsões para os próximos dias",
+  //       detail:
+  //         "Veja a curva de tendência para dimensionar o número de refeições com o fornecedor de alimentação.",
+  //     },
+  //     {
+  //       stepNumber: 2,
+  //       title: "Pedir resumo em linguagem natural",
+  //       detail:
+  //         "Clique em 'Gerar Insight IA' para obter um diagnóstico executivo automático dos principais acontecimentos da semana.",
+  //     },
+  //   ],
+  //   scenes: [
+  //     {
+  //       title: "Modelos Preditivos de Afluência",
+  //       subtitle: "Inteligência operacional ao serviço da 42",
+  //       actionText: "A calcular modelos de previsão estocástica...",
+  //       mockUiType: "analises",
+  //       metrics: [
+  //         { label: "Previsão Cantina", value: "135 refeições amanhã", color: "#FF6FB5" },
+  //         { label: "Precisão Histórica", value: "96.4%", color: "#10B981" },
+  //       ],
+  //       narration:
+  //         "A IA ajuda a equipa a encomendar apenas a quantidade certa de comida para cada turno.",
+  //     },
+  //   ],
+  //   keyTakeaways: ["Os dados são anonimizados para proteger a privacidade de cada estudante."],
+  // },
   {
     id: "bloqueados",
     moduleId: "bloqueados",

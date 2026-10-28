@@ -114,7 +114,7 @@ services:
       - .env
     environment:
       NODE_ENV: production
-      PORT: 3000
+      PORT: 3002
       API_URL: http://api:3000
       JWT_SECRET: ${JWT_SECRET}
       NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CheckCadeteAdmin}
@@ -143,7 +143,7 @@ services:
       - .env
     environment:
       NODE_ENV: production
-      PORT: 3000
+      PORT: 3001
       API_URL: http://api:3000
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_APP_API_URL:-http://localhost:3000/api/v1}
       NEXT_PUBLIC_SITE_URL: ${APP_FRONTEND_URL:-http://localhost:3001}

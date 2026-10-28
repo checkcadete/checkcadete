@@ -89,12 +89,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.7,
     },
-    {
-      url: `${baseUrl}/backoffice/analises`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
+    // {
+    //   url: `${baseUrl}/backoffice/analises`,
+    //   lastModified,
+    //   changeFrequency: "weekly",
+    //   priority: 0.7,
+    // },
     {
       url: `${baseUrl}/backoffice/relatorios`,
       lastModified,

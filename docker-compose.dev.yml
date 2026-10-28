@@ -1,0 +1,168 @@
+services:
+  # ============================================
+  # BANCO DE DADOS POSTGRESQL
+  # ============================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: checkcadete-postgres-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - '${DB_PORT}:${DB_PORT}'
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USER} -d ${DB_NAME}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - checkcadete-dev-network
+
+  # ============================================
+  # CACHE REDIS
+  # ============================================
+  redis:
+    image: redis:7-alpine
+    container_name: checkcadete-redis-dev
+    restart: unless-stopped
+    ports:
+      - '6380:6379'
+    volumes:
+      - redis_dev_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - checkcadete-dev-network
+
+  # ============================================
+  # STORAGE S3 MINIO
+  # ============================================
+  minio:
+    image: pgsty/silo:latest 
+    container_name: checkcadete-minio-dev
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: checkcadete
+      MINIO_ROOT_PASSWORD: minio_password
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_dev_data:/data
+    networks:
+      - checkcadete-dev-network
+
+  # ============================================
+  # BACKEND API (NestJS em modo dev com Live Reload)
+  # ============================================
+  api:
+    build:
+      context: ./checkcadeteapi
+      dockerfile: Dockerfile.dev # Vamos criar este ficheiro logo abaixo
+    container_name: checkcadete-api-dev
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+      - '51212:51212'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      DATABASE_URL: "postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public"
+    volumes:
+      - ./checkcadeteapi:/app
+      - /app/node_modules # Impede que o node_modules local sobrescreva o do container
+    command: npm run start:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - checkcadete-dev-network
+
+  # ============================================
+  # FRONTEND ADMIN (Next.js em modo dev)
+  # ============================================
+  admin:
+    build:
+      context: ./checkcadeteadmin
+      dockerfile: Dockerfile.dev
+    container_name: checkcadete-admin-dev
+    restart: unless-stopped
+    ports:
+      - '3002:3002'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      API_URL: http://api:3000
+    volumes:
+      - ./checkcadeteadmin:/app
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+    depends_on:
+      - api
+    networks:
+      - checkcadete-dev-network
+
+  # ============================================
+  # FRONTEND APP (Next.js em modo dev)
+  # ============================================
+  app:
+    build:
+      context: ./checkcadeteapp
+      dockerfile: Dockerfile.dev
+    container_name: checkcadete-app-dev
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G  # Dá até 2GB de RAM para este container
+    ports:
+      - '3001:3001'
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      API_URL: http://api:3000
+    volumes:
+      - ./checkcadeteapp:/app
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev
+    depends_on:
+      - api
+    networks:
+      - checkcadete-dev-network
+
+networks:
+  checkcadete-dev-network:
+    name: checkcadete-dev-network
+    driver: bridge
+
+volumes:
+  postgres_dev_data:
+    name: checkcadete-postgres-dev-data
+  redis_dev_data:
+    name: checkcadete-redis-dev-data
+  minio_dev_data:
+    name: checkcadete-minio-dev-data

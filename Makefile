@@ -9,93 +9,95 @@ API_CONTAINER = checkcadete-api
 DB_USER ?= checkcadete_user
 DB_NAME ?= checkcadete
 
-# Cores para terminal
-CYAN    := \033[0;36m
-GREEN   := \033[0;32m
-YELLOW  := \033[0;33m
-RED     := \033[0;31m
-BLUE    := \033[0;34m
-BOLD    := \033[1m
-NC      := \033[0m # Sem cor
-
 .PHONY: help
 help: ## Exibe este painel de ajuda com todos os comandos
 	@echo ""
-	@echo "$(BOLD)$(CYAN)╔══════════════════════════════════════════════════════════════╗$(NC)"
-	@echo "$(BOLD)$(CYAN)║               CHECKCADETE - GESTÃO UNIFICADA                 ║$(NC)"
-	@echo "$(BOLD)$(CYAN)╚══════════════════════════════════════════════════════════════╝$(NC)"
+	@echo "=============================================================="
+	@echo "                   CHECKCADETE - GESTÃO UNIFICADA             "
+	@echo "=============================================================="
 	@echo ""
-	@echo "$(BOLD)Uso:$(NC) make $(YELLOW)<comando>$(NC)"
+	@echo "Uso: make <comando>"
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(NC) %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  %-22s %s\n", $$1, $$2}'
 	@echo ""
 
 # ==============================================================================
-# COMANDOS PRINCIPAIS (RODAR TUDO EM UM ÚNICO COMANDO)
+# COMANDOS PRINCIPAIS (RODAR TUDO EM UM ÚNICO COMANDO - PRODUÇÃO)
 # ==============================================================================
 
 .PHONY: up
-up: ## Sobe todos os serviços em background (Postgres, Redis, MinIO, API, Admin, App)
-	@echo "$(GREEN)🚀 Subindo todos os serviços do CheckCadete...$(NC)"
+up: ## Sobe todos os serviços de produção em background
+	@echo "Subindo todos os serviços do CheckCadete..."
 	$(DOCKER_COMPOSE) up -d
-	@echo "$(GREEN)✅ Todos os serviços estão ativos!$(NC)"
+	@echo "Todos os serviços estão activos!"
 	@$(MAKE) status
 
 .PHONY: up-build
-up-build: ## Compila imagens e sobe todos os serviços (recomendado após alterações de código)
-	@echo "$(GREEN)📦 Compilando e iniciando todos os serviços...$(NC)"
+up-build: ## Compila imagens e sobe todos os serviços de produção
+	@echo "Compilando e iniciando todos os serviços..."
 	$(DOCKER_COMPOSE) up -d --build --remove-orphans
-	@echo "$(GREEN)✅ Build e deploy concluídos com sucesso!$(NC)"
+	@echo "Build e deploy concluídos com sucesso!"
 	@$(MAKE) status
 
 .PHONY: down
-down: ## Para e remove todos os containers em execução
-	@echo "$(YELLOW)🛑 Parando todos os serviços...$(NC)"
+down: ## Para e remove todos os containers em execução (produção)
+	@echo "Parando todos os serviços..."
 	$(DOCKER_COMPOSE) down
-	@echo "$(GREEN)✅ Todos os serviços foram parados.$(NC)"
+	@echo "Todos os serviços foram parados."
 
-.PHONY: restart
-restart: ## Reinicia todos os containers
-	@echo "$(YELLOW)🔄 Reiniciando serviços...$(NC)"
-	$(DOCKER_COMPOSE) restart
-	@echo "$(GREEN)✅ Serviços reiniciados.$(NC)"
+# ==============================================================================
+# AMBIENTE DE DESENVOLVIMENTO (docker-compose.dev.yml)
+# ==============================================================================
 
-.PHONY: build
-build: ## Faz o build de todas as imagens Docker sem subir
-	@echo "$(BLUE)🔨 Compilando imagens Docker (api, admin, app)...$(NC)"
-	$(DOCKER_COMPOSE) build
+.PHONY: dev-up
+dev-up: ## Sobe o ambiente de desenvolvimento em background
+	@echo "Subindo o ambiente de desenvolvimento..."
+	$(DOCKER_COMPOSE) -f docker-compose.dev.yml up -d
+	@echo "Ambiente de desenvolvimento activo!"
+	@$(MAKE) dev-status
 
-.PHONY: status ps
-status: ## Exibe o status de todos os containers
-	@echo "$(CYAN)📊 Status dos containers:$(NC)"
-	@$(DOCKER_COMPOSE) ps
+.PHONY: dev-up-build
+dev-up-build: ## Compila e sobe o ambiente de desenvolvimento com build
+	@echo "Compilando e iniciando o ambiente de desenvolvimento..."
+	$(DOCKER_COMPOSE) -f docker-compose.dev.yml up -d --build --remove-orphans
+	@echo "Desenvolvimento pronto!"
+	@$(MAKE) dev-status
 
-ps: status
+.PHONY: dev-down
+dev-down: ## Para e remove os containers de desenvolvimento
+	@echo "Parando o ambiente de desenvolvimento..."
+	$(DOCKER_COMPOSE) -f docker-compose.dev.yml down
+	@echo "Ambiente de desenvolvimento parado."
 
-.PHONY: logs
-logs: ## Exibe logs em tempo real (opcional: make logs s=api ou s=admin ou s=app)
+.PHONY: dev-logs
+dev-logs: ## Exibe logs do ambiente de desenvolvimento (opcional: make dev-logs s=api)
 	@if [ -z "$(s)" ]; then \
-		$(DOCKER_COMPOSE) logs -f --tail=100; \
+		$(DOCKER_COMPOSE) -f docker-compose.dev.yml logs -f --tail=100; \
 	else \
-		$(DOCKER_COMPOSE) logs -f --tail=100 $(s); \
+		$(DOCKER_COMPOSE) -f docker-compose.dev.yml logs -f --tail=100 $(s); \
 	fi
+
+.PHONY: dev-status
+dev-status: ## Exibe o status dos containers de desenvolvimento
+	@echo "Status dos containers de desenvolvimento:"
+	@$(DOCKER_COMPOSE) -f docker-compose.dev.yml ps
 
 # ==============================================================================
 # PRODUÇÃO / VPS
 # ==============================================================================
 
 .PHONY: prod
-prod: ## Sobe todo o ambiente para produção (build otimizado + migrações)
-	@echo "$(GREEN)🚀 Iniciando deploy de produção na VPS...$(NC)"
+prod: ## Sobe todo o ambiente para produção (build optimizado + migrações)
+	@echo "Iniciando deploy de produção na VPS..."
 	$(DOCKER_COMPOSE) up -d --build --remove-orphans
-	@echo "$(GREEN)⏳ Aguardando banco de dados e aplicando migrações...$(NC)"
+	@echo "Aguardando banco de dados e aplicando migrações..."
 	@$(MAKE) prisma-deploy
-	@echo "$(GREEN)✨ CheckCadete rodando com sucesso em produção!$(NC)"
+	@echo "CheckCadete rodando com sucesso em produção!"
 	@$(MAKE) status
 
 .PHONY: prod-down
-prod-down: down ## Desativa o ambiente de produção
+prod-down: down ## Desactiva o ambiente de produção
 
 # ==============================================================================
 # BANCO DE DADOS & PRISMA
@@ -103,39 +105,39 @@ prod-down: down ## Desativa o ambiente de produção
 
 .PHONY: db-shell
 db-shell: ## Acessa o terminal psql dentro do container PostgreSQL
-	@echo "$(CYAN)🐘 Conectando ao PostgreSQL...$(NC)"
+	@echo "Conectando ao PostgreSQL..."
 	docker exec -it $(POSTGRES_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)
 
 .PHONY: db-backup
 db-backup: ## Cria um backup (.sql) do banco de dados na pasta ./backups
-	@echo "$(GREEN)💾 Gerando backup do banco de dados...$(NC)"
+	@echo "Gerando backup do banco de dados..."
 	@mkdir -p backups
 	docker exec -t $(POSTGRES_CONTAINER) pg_dump -U $(DB_USER) $(DB_NAME) > backups/backup_$$(date +%Y%m%d_%H%M%S).sql
-	@echo "$(GREEN)✅ Backup salvo na pasta ./backups$(NC)"
+	@echo "Backup salvo na pasta ./backups"
 
 .PHONY: db-restore
 db-restore: ## Restaura um backup (ex: make db-restore FILE=backups/arquivo.sql)
 	@if [ -z "$(FILE)" ]; then \
-		echo "$(RED)❌ Informe o arquivo: make db-restore FILE=backups/arquivo.sql$(NC)"; \
+		echo "Informe o arquivo: make db-restore FILE=backups/arquivo.sql"; \
 		exit 1; \
 	fi
-	@echo "$(YELLOW)🔄 Restaurando banco a partir de $(FILE)...$(NC)"
+	@echo "Restaurando banco a partir de $(FILE)..."
 	docker exec -i $(POSTGRES_CONTAINER) psql -U $(DB_USER) $(DB_NAME) < $(FILE)
-	@echo "$(GREEN)✅ Backup restaurado!$(NC)"
+	@echo "Backup restaurado!"
 
 .PHONY: prisma-deploy
 prisma-deploy: ## Aplica migrações pendentes do Prisma em produção
-	@echo "$(GREEN)🚀 Aplicando migrações do Prisma...$(NC)"
+	@echo "Aplicando migrações do Prisma..."
 	$(DOCKER_COMPOSE) exec -T api npx prisma migrate deploy
 
 .PHONY: prisma-studio
 prisma-studio: ## Executa o Prisma Studio na API
-	@echo "$(CYAN)🔍 Iniciando Prisma Studio...$(NC)"
-	$(DOCKER_COMPOSE) exec api npx prisma studio
+	@echo "Iniciando Prisma Studio..."
+	$(DOCKER_COMPOSE) exec api npx prisma studio --browser none
 
 .PHONY: prisma-gen
 prisma-gen: ## Regenera o client do Prisma dentro do container da API
-	@echo "$(GREEN)🔧 Gerando Prisma Client...$(NC)"
+	@echo "Gerando Prisma Client..."
 	$(DOCKER_COMPOSE) exec api npx prisma generate
 
 # ==============================================================================
@@ -164,25 +166,25 @@ shell-redis: ## Entra no console do Redis (redis-cli)
 
 .PHONY: clean
 clean: ## Para os containers e limpa redes órfãs
-	@echo "$(YELLOW)🧹 Limpando containers e redes...$(NC)"
+	@echo "Limpando containers e redes..."
 	$(DOCKER_COMPOSE) down --remove-orphans
-	@echo "$(GREEN)✅ Concluído.$(NC)"
+	@echo "Concluído."
 
 .PHONY: prune
 prune: ## Remove imagens antigas e recursos Docker não utilizados
-	@echo "$(RED)⚠️  Removendo imagens e caches Docker suspensos...$(NC)"
+	@echo "Removendo imagens e caches Docker suspensos..."
 	docker image prune -f
-	@echo "$(GREEN)✅ Limpeza concluída.$(NC)"
+	@echo "Limpeza concluída."
 
 .PHONY: reset-volumes
 reset-volumes: ## APAGA OS VOLUMES E DADOS DO BANCO (CUIDADO!)
-	@echo "$(RED)⚠️  ATENÇÃO: Isso vai remover os volumes do Postgres, Redis e MinIO!$(NC)"
+	@echo "ATENÇÃO: Isso vai remover os volumes do Postgres, Redis e MinIO!"
 	@read -p "Digite 'sim' para continuar: " confirm; \
 	if [ "$$confirm" = "sim" ]; then \
 		$(DOCKER_COMPOSE) down -v; \
-		echo "$(GREEN)✅ Volumes removidos.$(NC)"; \
+		echo "Volumes removidos."; \
 	else \
-		echo "$(YELLOW)Operação cancelada.$(NC)"; \
+		echo "Operação cancelada."; \
 	fi
 
 .DEFAULT_GOAL := help
