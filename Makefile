@@ -83,6 +83,24 @@ dev-status: ## Exibe o status dos containers de desenvolvimento
 	@echo "Status dos containers de desenvolvimento:"
 	@$(DOCKER_COMPOSE) -f docker-compose.dev.yml ps
 
+.PHONY: dev-prisma-generate
+dev-prisma-generate: ## Gera o Prisma Client dentro do contentor (Ex: make prisma-generate s=api)
+	@echo "Gerando o Prisma Client..."
+	@if [ -z "$(s)" ]; then \
+		$(DOCKER_COMPOSE) -f docker-compose.dev.yml exec api npx prisma generate; \
+	else \
+		$(DOCKER_COMPOSE) -f docker-compose.dev.yml exec $(s) npx prisma generate; \
+	fi
+
+.PHONY: dev-prisma-migrate
+dev-prisma-migrate: ## Aplica as migrações da base de dados (Ex: make prisma-migrate s=api)
+	@echo "Aplicando migrações do Prisma..."
+	@if [ -z "$(s)" ]; then \
+		$(DOCKER_COMPOSE) -f docker-compose.dev.yml exec api npx prisma migrate dev; \
+	else \
+		$(DOCKER_COMPOSE) -f docker-compose.dev.yml exec $(s) npx prisma migrate dev; \
+	fi
+
 # ==============================================================================
 # PRODUÇÃO / VPS
 # ==============================================================================
