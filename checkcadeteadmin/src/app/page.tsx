@@ -79,7 +79,7 @@ function LoginPageContent() {
 
       {/* Marca-d'água chevron gigante (referência ao "42") */}
       <svg
-        className="pointer-events-none absolute -right-24 -bottom-32 z-0 h-[34rem] w-[34rem] opacity-20 sm:-right-16"
+        className="pointer-events-none absolute -right-24 -bottom-32 z-0 h-136 w-[34rem] opacity-20 sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >

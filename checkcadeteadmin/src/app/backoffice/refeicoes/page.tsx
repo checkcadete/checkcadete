@@ -20,7 +20,7 @@ import { MEAL_TYPE_LABELS, type Meal, type MealType } from "@/lib/meals/types";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-const TABLE_MEAL_TYPES: MealType[] = ["BREAKFAST", "LUNCH", "DINNER"];
+const TABLE_MEAL_TYPES: MealType[] = ["BREAKFAST", "MORNING_SNACK", "LUNCH", "AFTERNOON_SNACK", "DINNER"];
 
 const MEAL_TAB_OPTIONS: { value: "all" | MealType; label: string }[] = [
   { value: "all", label: "Todas" },
@@ -263,7 +263,7 @@ export default function RefeicoesPage() {
       <div className="animate-fade-in relative z-10 space-y-8">
         {/* 42 Luanda Watermark */}
         <svg
-          className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-[32rem] w-[32rem] opacity-[0.08] sm:-right-16"
+          className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-128 w-128 opacity-[0.08] sm:-right-16"
           viewBox="0 0 400 400"
           fill="none"
         >
@@ -273,11 +273,11 @@ export default function RefeicoesPage() {
 
         {/* Hero Banner 42 Luanda */}
         <div
-          className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+          className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
           style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
         >
           <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-          <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+          <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
           <div
             className="pointer-events-none absolute inset-0 opacity-40"
             style={{
@@ -290,7 +290,7 @@ export default function RefeicoesPage() {
               Cantina 42
             </Badge>
             <h1 className="mt-2 text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
-              <span className="text-[#14E8C4]">_</span>REFEIÇÕES
+              <span className="text-brand-turquoise">_</span>REFEIÇÕES
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
               Selecione um curso para gerir as refeições dos seus cadetes.
@@ -336,13 +336,13 @@ export default function RefeicoesPage() {
                 elevation="md"
                 radius="lg"
                 cutCorner
-                className="h-full cursor-pointer transition-colors hover:border-[#14E8C4]"
+                className="h-full cursor-pointer transition-colors hover:border-brand-turquoise"
                 onClick={() => setSelectedCourse(course)}
               >
                 <CardHeader className="border-border/50 border-b pb-3">
                   <div className="flex items-center gap-3">
                     <div className="bg-secondary/20 rounded p-2">
-                      <Icon name="BookOpen" size="md" className="text-[#14E8C4]" />
+                      <Icon name="BookOpen" size="md" className="text-brand-turquoise" />
                     </div>
                     <CardTitle className="text-text-primary text-lg font-black uppercase">
                       {course.name}
@@ -395,7 +395,7 @@ export default function RefeicoesPage() {
     <div className="animate-fade-in relative z-10 space-y-8">
       {/* 42 Luanda Watermark */}
       <svg
-        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-[32rem] w-[32rem] opacity-[0.08] sm:-right-16"
+        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-128 w-128 opacity-[0.08] sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -405,11 +405,11 @@ export default function RefeicoesPage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -423,12 +423,12 @@ export default function RefeicoesPage() {
               <Badge variant="brand" icon="Coffee">
                 {selectedCourse.name}
               </Badge>
-              <span className="text-xs font-extrabold tracking-widest text-[#14E8C4] uppercase">
+              <span className="text-xs font-extrabold tracking-widest text-brand-turquoise uppercase">
                 42 Network Luanda
               </span>
             </div>
             <h1 className="text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
-              <span className="text-[#14E8C4]">_</span>REFEIÇÕES
+              <span className="text-brand-turquoise">_</span>REFEIÇÕES
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
               Gestão e visualização de refeições, avaliações dos cadetes e controle de consumo.
@@ -439,7 +439,7 @@ export default function RefeicoesPage() {
               variant="outline"
               iconLeft="Plus"
               size="sm"
-              className="min-w-[9rem] flex-1 lg:flex-none"
+              className="min-w-36 flex-1 lg:flex-none"
               onClick={openCreateMeal}
             >
               Nova Refeição
@@ -448,7 +448,7 @@ export default function RefeicoesPage() {
               variant="outline"
               iconLeft="ArrowLeft"
               size="sm"
-              className="min-w-[9rem] flex-1 lg:flex-none"
+              className="min-w-36 flex-1 lg:flex-none"
               onClick={() => setSelectedCourse(null)}
             >
               Trocar Curso
@@ -464,10 +464,10 @@ export default function RefeicoesPage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Total de Refeições
               </CardTitle>
-              <Icon name="Coffee" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="Coffee" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {mealStats.totalMeals}
               </div>
               <p className="text-text-secondary mt-1 text-xs">Refeições registadas no sistema</p>
@@ -481,10 +481,10 @@ export default function RefeicoesPage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Refeições Hoje
               </CardTitle>
-              <Icon name="CalendarClock" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="CalendarClock" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {mealStats.mealsToday}
               </div>
               <p className="text-text-secondary mt-1 text-xs">Registadas no dia de hoje</p>
@@ -498,10 +498,10 @@ export default function RefeicoesPage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Porções Produzidas
               </CardTitle>
-              <Icon name="Database" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="Database" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {mealStats.totalQuantity}
               </div>
               <p className="text-text-secondary mt-1 text-xs">Total de pratos servidos</p>
@@ -519,7 +519,7 @@ export default function RefeicoesPage() {
               onClick={() => handleTabChange(tab.value)}
               className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                 activeTab === tab.value
-                  ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -573,7 +573,7 @@ export default function RefeicoesPage() {
                     return (
                       <div
                         key={meal.id}
-                        className="border-border/60 bg-secondary/10 flex flex-col overflow-hidden border transition-colors hover:border-[#14E8C4]"
+                        className="border-border/60 bg-secondary/10 flex flex-col overflow-hidden border transition-colors hover:border-brand-turquoise"
                       >
                         {/* Foto da refeição (ver lib/meals/image.ts). */}
                         <div className="bg-secondary/30 relative flex h-36 items-center justify-center overflow-hidden">
@@ -632,7 +632,7 @@ export default function RefeicoesPage() {
                           </div>
 
                           <div className="border-border/50 flex items-center gap-2 border-t pt-3">
-                            <Icon name="Database" size="xs" className="text-[#14E8C4]" />
+                            <Icon name="Database" size="xs" className="text-brand-turquoise" />
                             <span className="text-text-primary text-sm font-black">
                               {meal.quantity}
                             </span>
@@ -708,13 +708,13 @@ export default function RefeicoesPage() {
                                 e.stopPropagation();
                                 setViewingMeal(meal);
                               }}
-                              className="flex items-center gap-1 text-[#14E8C4] hover:underline"
+                              className="flex items-center gap-1 text-brand-turquoise hover:underline"
                             >
                               <Icon name="Camera" size="xs" />
                               <span className="text-xs font-bold">Ver foto</span>
                             </button>
                           ) : meal.imageKey ? (
-                            <span className="flex items-center gap-1 text-[#14E8C4]">
+                            <span className="flex items-center gap-1 text-brand-turquoise">
                               <Icon name="Camera" size="xs" />
                               <span className="text-xs font-bold">Registada</span>
                             </span>

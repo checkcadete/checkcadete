@@ -169,7 +169,7 @@ function AttendeeListSection({
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Icon name={icon} size="sm" className="text-[#14E8C4]" />
+        <Icon name={icon} size="sm" className="text-brand-turquoise" />
         <span className="text-text-primary text-sm font-black uppercase">{title}</span>
         <Badge variant="secondary" size="sm" showPrefix={false}>
           {attendees.length}
@@ -186,7 +186,7 @@ function AttendeeListSection({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Pesquisar por nome..."
-              className="bg-secondary/20 border-border/50 text-text-primary w-full rounded-md border py-1.5 pr-2 pl-7 text-xs focus:border-[#14E8C4] focus:outline-none"
+              className="bg-secondary/20 border-border/50 text-text-primary w-full rounded-md border py-1.5 pr-2 pl-7 text-xs focus:border-brand-turquoise focus:outline-none"
             />
           </div>
         )}
@@ -224,7 +224,7 @@ function AttendeeListSection({
       {remaining > 0 && (
         <button
           onClick={onToggle}
-          className="text-text-secondary mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors hover:text-[#14E8C4]"
+          className="text-text-secondary mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors hover:text-brand-turquoise"
         >
           <Icon name="ChevronDown" size="xs" /> Mostrar mais {remaining} usuários
         </button>
@@ -232,7 +232,7 @@ function AttendeeListSection({
       {isExpanded && attendees.length > 5 && (
         <button
           onClick={onToggle}
-          className="text-text-secondary mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors hover:text-[#14E8C4]"
+          className="text-text-secondary mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors hover:text-brand-turquoise"
         >
           <Icon name="ChevronUp" size="xs" /> Mostrar menos
         </button>
@@ -1221,7 +1221,7 @@ export default function RelatoriosPage() {
     <div className="animate-fade-in relative z-10 space-y-8">
       {/* 42 Luanda Watermark */}
       <svg
-        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-[32rem] w-[32rem] opacity-[0.08] sm:-right-16"
+        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-128 w-128 opacity-[0.08] sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -1231,11 +1231,11 @@ export default function RelatoriosPage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -1250,12 +1250,12 @@ export default function RelatoriosPage() {
               <Badge variant="brand" icon="FileText">
                 Análises
               </Badge>
-              <span className="text-xs font-extrabold tracking-widest text-[#14E8C4] uppercase">
+              <span className="text-xs font-extrabold tracking-widest text-brand-turquoise uppercase">
                 42 Network Luanda
               </span>
             </div>
             <h1 className="text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
-              <span className="text-[#14E8C4]">_</span>RELATÓRIOS
+              <span className="text-brand-turquoise">_</span>RELATÓRIOS
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
               Geração de relatórios analíticos sobre eventos, participação de cadetes e consumo de
@@ -1381,7 +1381,7 @@ export default function RelatoriosPage() {
           className="border-border/50 border-2 border-dashed bg-transparent"
         >
           <CardContent className="flex items-center justify-center py-16">
-            <div className="w-full max-w-[28rem] space-y-2 text-center">
+            <div className="w-full max-w-112 space-y-2 text-center">
               <Icon name="BarChart2" size="xl" className="text-text-muted mx-auto" />
               <p className="text-text-primary text-lg font-black uppercase">
                 Nenhum tipo de relatório seleccionado
@@ -1404,7 +1404,7 @@ export default function RelatoriosPage() {
                 onClick={() => setActiveTab("dashboard")}
                 className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                   activeTab === "dashboard"
-                    ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                    ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -1414,7 +1414,7 @@ export default function RelatoriosPage() {
                 onClick={() => setActiveTab("participation")}
                 className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                   activeTab === "participation"
-                    ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                    ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -1424,7 +1424,7 @@ export default function RelatoriosPage() {
                 onClick={() => setActiveTab("attendance")}
                 className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                   activeTab === "attendance"
-                    ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                    ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -1440,7 +1440,7 @@ export default function RelatoriosPage() {
               className="border-border/50 border-2 border-dashed bg-transparent"
             >
               <CardContent className="flex items-center justify-center py-16">
-                <div className="w-full max-w-[28rem] space-y-4 text-center">
+                <div className="w-full max-w-112 space-y-4 text-center">
                   <Icon
                     name={isGenerating ? "Loader" : "BarChart2"}
                     size="xl"
@@ -1528,7 +1528,7 @@ export default function RelatoriosPage() {
                             </div>
                             <p className="text-text-muted mt-1 text-xs">Média geral</p>
                           </div>
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#5B21C4]/10 text-[#5B21C4]">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-purple-vibrant/10 text-brand-purple-vibrant">
                             <Icon name="BarChart2" size="sm" />
                           </div>
                         </CardContent>
@@ -1806,7 +1806,7 @@ export default function RelatoriosPage() {
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="border-border/50 overflow-x-auto border-t p-0">
-                      <table className="w-full min-w-[640px] text-left text-sm">
+                      <table className="w-full min-w-160 text-left text-sm">
                         <thead className="bg-secondary/20 text-text-secondary text-xs font-black tracking-wider uppercase">
                           <tr>
                             <th className="px-4 py-3">#</th>
@@ -1843,7 +1843,7 @@ export default function RelatoriosPage() {
                                       {event.name}
                                     </td>
                                     <td className="px-4 py-3 whitespace-nowrap">{event.date}</td>
-                                    <td className="px-4 py-3 font-bold text-[#14E8C4]">
+                                    <td className="px-4 py-3 font-bold text-brand-turquoise">
                                       {event.participants}
                                     </td>
                                     <td className="px-4 py-3">{event.capacity}</td>
@@ -1890,7 +1890,7 @@ export default function RelatoriosPage() {
                     <Col span={6} mdSpan={3}>
                       <Card elevation="sm" radius="lg" className="h-full">
                         <CardContent className="p-4 text-center">
-                          <div className="text-3xl font-black text-[#14E8C4]">
+                          <div className="text-3xl font-black text-brand-turquoise">
                             {occupancyBuckets.moderate}
                           </div>
                           <p className="text-text-secondary mt-1 text-xs">
@@ -1920,7 +1920,7 @@ export default function RelatoriosPage() {
                   <Card elevation="md" radius="lg" cutCorner>
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
-                        <Icon name="Users" size="md" className="text-[#14E8C4]" />
+                        <Icon name="Users" size="md" className="text-brand-turquoise" />
                         RESUMO DE PRESENÇA
                       </CardTitle>
                       <CardDescription>
@@ -1989,7 +1989,7 @@ export default function RelatoriosPage() {
                         value={eventSearch}
                         onChange={(e) => setEventSearch(e.target.value)}
                         placeholder="Pesquisar por nome do evento ou data..."
-                        className="bg-secondary/20 border-border/50 text-text-primary w-full rounded-md border py-2 pr-2 pl-7 text-sm focus:border-[#14E8C4] focus:outline-none"
+                        className="bg-secondary/20 border-border/50 text-text-primary w-full rounded-md border py-2 pr-2 pl-7 text-sm focus:border-brand-turquoise focus:outline-none"
                       />
                     </div>
                   )}
@@ -2231,7 +2231,7 @@ export default function RelatoriosPage() {
               className="border-border/50 border-2 border-dashed bg-transparent"
             >
               <CardContent className="flex items-center justify-center py-16">
-                <div className="w-full max-w-[28rem] space-y-4 text-center">
+                <div className="w-full max-w-112 space-y-4 text-center">
                   <Icon
                     name={isGenerating ? "Loader" : "Coffee"}
                     size="xl"
@@ -2283,7 +2283,7 @@ export default function RelatoriosPage() {
                         </div>
                         <p className="text-text-muted mt-1 text-xs">No período selecionado</p>
                       </div>
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#5B21C4]/10 text-[#5B21C4]">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-purple-vibrant/10 text-brand-purple-vibrant">
                         <Icon name="Coffee" size="sm" />
                       </div>
                     </CardContent>
@@ -2358,7 +2358,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("overview")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "overview"
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2368,7 +2368,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("byType")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "byType"
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2378,7 +2378,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("detailed")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "detailed"
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2388,7 +2388,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("trends")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "trends"
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2398,7 +2398,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("ratings")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "ratings"
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2408,7 +2408,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("recipients")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "recipients"
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2803,7 +2803,7 @@ export default function RelatoriosPage() {
                         </ResponsiveContainer>
                         <div className="text-text-secondary mt-2 flex flex-wrap justify-center gap-4 text-xs font-bold uppercase">
                           <span className="flex items-center gap-1.5">
-                            <span className="h-0.5 w-4 bg-[#14E8C4]" /> Levantadas
+                            <span className="h-0.5 w-4 bg-brand-turquoise" /> Levantadas
                           </span>
                           <span className="flex items-center gap-1.5">
                             <span className="h-0.5 w-4 border-t-2 border-dashed border-[#F59E0B]" />{" "}

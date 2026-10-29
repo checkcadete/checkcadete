@@ -232,7 +232,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2">
-                <span className="text-[#14E8C4]">_</span>
+                <span className="text-brand-turquoise">_</span>
                 <span>Relatório de Refeições Recebidas</span>
               </CardTitle>
               <CardDescription>
@@ -470,7 +470,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                     >
                       <div className="font-bold text-text-primary truncate">{label}</div>
                       <div className="mt-1 flex items-baseline justify-between">
-                        <span className="text-base font-black text-[#14E8C4]">{count}</span>
+                        <span className="text-base font-black text-brand-turquoise">{count}</span>
                         <span className="text-[10px] text-text-muted">sobras: {remaining}</span>
                       </div>
                     </div>
@@ -577,7 +577,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                 <tr>
                   <td colSpan={15} className="py-16 text-center text-text-muted">
                     <div className="inline-flex items-center gap-2">
-                      <Icon name="Loader2" size="sm" className="animate-spin text-[#14E8C4]" />
+                      <Icon name="Loader2" size="sm" className="animate-spin text-brand-turquoise" />
                       <span>A carregar lista nominal de cadetes...</span>
                     </div>
                   </td>
@@ -610,7 +610,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                         />
                         <div>
                           <div className="font-bold text-text-primary">{student.displayName}</div>
-                          <div className="font-mono text-[10px] text-[#14E8C4]">@{student.login}</div>
+                          <div className="font-mono text-[10px] text-brand-turquoise">@{student.login}</div>
                         </div>
                       </div>
                     </td>

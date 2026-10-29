@@ -148,7 +148,7 @@ export default function BackofficePage() {
     <div className="animate-fade-in relative z-10 space-y-8">
       {/* 42 Luanda Watermark */}
       <svg
-        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-[32rem] w-[32rem] opacity-[0.08] sm:-right-16"
+        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-128 w-128 opacity-[0.08] sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -158,11 +158,11 @@ export default function BackofficePage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -177,12 +177,12 @@ export default function BackofficePage() {
               <Badge variant="brand" icon="Sparkles">
                 CheckCadete Admin v2.0
               </Badge>
-              <span className="text-xs font-extrabold tracking-widest text-[#14E8C4] uppercase">
+              <span className="text-xs font-extrabold tracking-widest text-brand-turquoise uppercase">
                 42 Network Luanda
               </span>
             </div>
             <h1 className="text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
-              <span className="text-[#14E8C4]">_</span>PAINEL GERAL DE CONTROLE
+              <span className="text-brand-turquoise">_</span>PAINEL GERAL DE CONTROLE
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
               Resumo geral de assiduidade, refeições e eventos no campus em tempo real.
@@ -202,7 +202,7 @@ export default function BackofficePage() {
           onClick={() => setActiveTab("overview")}
           className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
             activeTab === "overview"
-              ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+              ? "text-brand-on-surface border-b-2 border-brand-turquoise"
               : "text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -212,7 +212,7 @@ export default function BackofficePage() {
           onClick={() => setActiveTab("events")}
           className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
             activeTab === "events"
-              ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+              ? "text-brand-on-surface border-b-2 border-brand-turquoise"
               : "text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -245,7 +245,7 @@ export default function BackofficePage() {
                 {!isLoadingEvents &&
                   !eventsError &&
                   upcomingEvents.map((event) => (
-                    <div key={event.id} className="border-l-2 border-[#14E8C4]/50 pl-3">
+                    <div key={event.id} className="border-l-2 border-brand-turquoise/50 pl-3">
                       <p className="text-text-primary text-sm font-black uppercase">{event.name}</p>
                       <p className="text-text-secondary mt-1 text-xs">
                         {new Date(event.beginAt).toLocaleDateString("pt-BR", {
@@ -279,12 +279,12 @@ export default function BackofficePage() {
                 ) : (
                   <>
                     <div className="flex items-start gap-3">
-                      <div className="mt-1 text-[#14E8C4]">
+                      <div className="mt-1 text-brand-turquoise">
                         <Icon name="BarChart2" size="xl" />
                       </div>
                       <div>
                         <p className="text-text-primary text-sm font-bold">Média de Adesão</p>
-                        <p className="text-2xl font-black text-[#14E8C4]">
+                        <p className="text-2xl font-black text-brand-turquoise">
                           {mealsReport?.totals.averageReceivedPerMeal ?? 0}
                         </p>
                         <p className="text-text-secondary mt-1 text-xs">
@@ -305,7 +305,7 @@ export default function BackofficePage() {
                       </div>
                       <div>
                         <p className="text-text-muted flex items-center justify-between text-xs font-black uppercase">
-                          MELHOR AVALIADA <Icon name="Star" size="sm" className="text-[#14E8C4]" />
+                          MELHOR AVALIADA <Icon name="Star" size="sm" className="text-brand-turquoise" />
                         </p>
                         <p className="text-text-primary mt-1 text-sm font-medium">
                           {mealsReport?.highlights.bestRated
@@ -347,7 +347,7 @@ export default function BackofficePage() {
                         </div>
                         <div className="bg-secondary/30 h-2.5 w-full overflow-hidden rounded">
                           <div
-                            className="h-full bg-[#14E8C4] transition-all duration-500"
+                            className="h-full bg-brand-turquoise transition-all duration-500"
                             style={{ width: `${percentOfSubs}%` }}
                           />
                         </div>
@@ -362,12 +362,12 @@ export default function BackofficePage() {
           {/* Charts Row */}
           <Col span={12} lgSpan={12} className="mt-4">
             <h2 className="text-text-primary mb-4 flex items-center text-lg font-black tracking-tight uppercase">
-              <span className="mr-2 text-[#14E8C4]">_</span>MÉTRICAS DETALHADAS
+              <span className="mr-2 text-brand-turquoise">_</span>MÉTRICAS DETALHADAS
             </h2>
           </Col>
 
           <Col span={12} lgSpan={4}>
-            <Card elevation="sm" radius="lg" className="flex h-full min-h-[320px] flex-col">
+            <Card elevation="sm" radius="lg" className="flex h-full min-h-80 flex-col">
               <CardHeader>
                 <CardTitle>AVALIAÇÕES</CardTitle>
                 <CardDescription>Mais bem avaliadas (30 dias)</CardDescription>
@@ -378,7 +378,7 @@ export default function BackofficePage() {
             </Card>
           </Col>
           <Col span={12} lgSpan={4}>
-            <Card elevation="sm" radius="lg" className="flex h-full min-h-[320px] flex-col">
+            <Card elevation="sm" radius="lg" className="flex h-full min-h-80 flex-col">
               <CardHeader>
                 <CardTitle>PORÇÕES CONSUMIDAS</CardTitle>
                 <CardDescription>Evolução no tempo</CardDescription>
@@ -389,7 +389,7 @@ export default function BackofficePage() {
             </Card>
           </Col>
           <Col span={12} lgSpan={4}>
-            <Card elevation="sm" radius="lg" className="flex h-full min-h-[320px] flex-col">
+            <Card elevation="sm" radius="lg" className="flex h-full min-h-80 flex-col">
               <CardHeader>
                 <CardTitle>PORÇÕES SOBRANDO</CardTitle>
                 <CardDescription>Evolução no tempo</CardDescription>
@@ -401,7 +401,7 @@ export default function BackofficePage() {
           </Col>
 
           <Col span={12} lgSpan={6}>
-            <Card elevation="sm" radius="lg" className="flex min-h-[320px] flex-col">
+            <Card elevation="sm" radius="lg" className="flex min-h-80 flex-col">
               <CardHeader>
                 <CardTitle>ANÁLISE DE ATIVIDADE</CardTitle>
                 <CardDescription>Distribuição de inscrições</CardDescription>
@@ -413,7 +413,7 @@ export default function BackofficePage() {
           </Col>
 
           <Col span={12} lgSpan={6}>
-            <Card elevation="sm" radius="lg" className="flex min-h-[320px] flex-col">
+            <Card elevation="sm" radius="lg" className="flex min-h-80 flex-col">
               <CardHeader>
                 <CardTitle>ADESÃO</CardTitle>
                 <CardDescription>Levantamentos por tipo de refeição</CardDescription>
@@ -451,7 +451,7 @@ export default function BackofficePage() {
                     <Badge variant="brand" icon="Calendar">
                       Evento
                     </Badge>
-                    <span className="text-xs font-extrabold text-[#14E8C4] uppercase">
+                    <span className="text-xs font-extrabold text-brand-turquoise uppercase">
                       {event.subscribers ?? 0} inscritos
                     </span>
                   </div>
