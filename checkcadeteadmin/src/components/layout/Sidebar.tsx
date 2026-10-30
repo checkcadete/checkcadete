@@ -73,7 +73,7 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
             </div>
             <div className="min-w-0">
               <div className="truncate text-[12px] leading-tight font-black tracking-tight text-white uppercase">
-                <span className="text-[#14E8C4]">_</span>CHECK CADETE
+                <span className="text-brand-turquoise">_</span>CHECKCADETE
               </div>
               <div className="truncate text-[9px] leading-tight font-bold tracking-wide text-[#14E8C4] uppercase">
                 42 Luanda Admin

@@ -1,4 +1,4 @@
-# Especificação Técnica de Design Tokens - Check Cadete Admin
+# Especificação Técnica de Design Tokens - CheckCadete Admin
 
 Esta documentação fornece a referência completa de todos os **Design Tokens** definidos nas Issues **ISSUE-004, ISSUE-005, ISSUE-006, ISSUE-007 e ISSUE-010**.
 

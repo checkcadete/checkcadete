@@ -1,6 +1,6 @@
-# Design System & Guidelines - Check Cadete Admin
+# Design System & Guidelines - CheckCadete Admin
 
-Este documento detalha todas as diretrizes visuais, sistemas de tokens, componentes e padrões de layout implementados no **Check Cadete Admin** em cumprimento das Issues **ISSUE-004 a ISSUE-013**.
+Este documento detalha todas as diretrizes visuais, sistemas de tokens, componentes e padrões de layout implementados no **CheckCadete Admin** em cumprimento das Issues **ISSUE-004 a ISSUE-013**.
 
 ---
 

@@ -71,7 +71,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className={`${moduleScope} animate-fade-in fixed inset-0 z-[var(--z-modal-backdrop)] flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-6`}
+      className={`${moduleScope} animate-fade-in fixed inset-0 z-(--z-modal-backdrop) flex items-end justify-center bg-black/75 p-0 backdrop-blur-xs sm:items-center sm:p-6`}
       onClick={onClose}
       aria-modal="true"
       role="dialog"
@@ -103,9 +103,9 @@ export function Modal({
             size="sm"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="text-module-deep-accent hover:bg-module-mid/40 !p-1"
+            className="text-module-deep-accent hover:bg-module-mid/40 p-1!"
           >
-            <Icon name="X" size="sm" />
+            <Icon name="X" size="sm" className="text-white" />
           </Button>
         </div>
 

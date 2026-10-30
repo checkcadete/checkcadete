@@ -7,7 +7,7 @@ import { getAdminLoginUrl } from "@/lib/auth/client";
 import { authErrorDetails } from "@/lib/auth/errors";
 
 /**
- * Login Screen - Check Cadete Admin
+ * Login Screen - CheckCadete Admin
  * Redesenhado com a identidade visual da 42 Luanda:
  * - Paleta roxo profundo + turquesa vibrante
  * - Cortes diagonais e blocos de cor sólidos (sem glassmorphism)

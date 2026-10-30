@@ -16,6 +16,7 @@ import { WorkstationDetailModal } from "@/components/workstations/WorkstationDet
 import { TicketDetailModal } from "@/components/workstations/TicketDetailModal";
 import { DiscoveredHostsModal } from "@/components/workstations/DiscoveredHostsModal";
 import { ExportQrCodesModal } from "@/components/workstations/ExportQrCodesModal";
+import { ClustersConfigModal } from "@/components/workstations/ClustersConfigModal";
 import { PushActivationBanner } from "@/components/notifications/PushActivationBanner";
 
 type ActiveTab = "painel" | "mapa" | "helpdesk" | "inventario" | "relatorios";
@@ -33,6 +34,7 @@ export default function PostosBackofficePage() {
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [showDiscoveredModal, setShowDiscoveredModal] = useState(false);
   const [showExportQrModal, setShowExportQrModal] = useState(false);
+  const [showClustersModal, setShowClustersModal] = useState(false);
 
   const [toastMessage, setToastMessage] = useState<{
     title: string;
@@ -184,6 +186,15 @@ export default function PostosBackofficePage() {
           <Button
             size="sm"
             variant="outline"
+            iconLeft="Settings"
+            onClick={() => setShowClustersModal(true)}
+          >
+            Configurar Clusters
+          </Button>
+
+          <Button
+            size="sm"
+            variant="outline"
             iconLeft="QrCode"
             onClick={() => setShowExportQrModal(true)}
           >
@@ -317,6 +328,13 @@ export default function PostosBackofficePage() {
         onClose={() => setShowDiscoveredModal(false)}
         clusters={clusters}
         onImportSuccess={() => loadData(false)}
+      />
+
+      <ClustersConfigModal
+        isOpen={showClustersModal}
+        onClose={() => setShowClustersModal(false)}
+        clusters={clusters}
+        onSaved={() => loadData(false)}
       />
 
       <ExportQrCodesModal

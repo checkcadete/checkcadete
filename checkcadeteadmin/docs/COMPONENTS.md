@@ -1,4 +1,4 @@
-# Catálogo de Componentes UI - Check Cadete Admin
+# Catálogo de Componentes UI - CheckCadete Admin
 
 Esta documentação descreve todos os **componentes base** criados sob as diretrizes do **Design System v2.0**, incluindo suporte a tokens, variantes e acessibilidade.
 

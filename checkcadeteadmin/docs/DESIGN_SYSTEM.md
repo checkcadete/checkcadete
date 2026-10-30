@@ -1,6 +1,6 @@
-# Design System Specification - Check Cadete Admin
+# Design System Specification - CheckCadete Admin
 
-Este documento é a especificação máster da arquitetura do **Design System (v2.0)** do Check Cadete Admin, detalhando o alinhamento com as Issues **ISSUE-004 a ISSUE-013**.
+Este documento é a especificação máster da arquitetura do **Design System (v2.0)** do CheckCadete Admin, detalhando o alinhamento com as Issues **ISSUE-004 a ISSUE-013**.
 
 ---
 

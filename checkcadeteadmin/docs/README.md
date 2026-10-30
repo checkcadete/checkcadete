@@ -1,6 +1,6 @@
-# Documentação do Check Cadete Admin
+# Documentação do CheckCadete Admin
 
-Bem-vindo à documentação oficial do **Check Cadete Admin**. Esta pasta reúne todas as especificações técnicas, guias de componentes, sistemas de design tokens e diretrizes de arquitetura aplicadas ao painel administrativo.
+Bem-vindo à documentação oficial do **CheckCadete Admin**. Esta pasta reúne todas as especificações técnicas, guias de componentes, sistemas de design tokens e diretrizes de arquitetura aplicadas ao painel administrativo.
 
 ---
 
@@ -11,7 +11,7 @@ Bem-vindo à documentação oficial do **Check Cadete Admin**. Esta pasta reúne
 - [**Componentes UI (COMPONENTS.md)**](./COMPONENTS.md): Catálogo de componentes base reutilizáveis, suas propriedades e regras de estilo.
 - [**Responsividade & Motion (RESPONSIVENESS_AND_MOTION.md)**](./RESPONSIVENESS_AND_MOTION.md): Diretrizes para Grid 12 colunas, Breakpoints responsivos, Mobile-First e animações.
 - [**Sistema de Cores (COLORS.md)**](./COLORS.md): Tabela detalhada de escalas HSL e tokens semânticos Light/Dark.
-- [**Visão do Design (DESIGN.md)**](./DESIGN.md): Identidade visual e princípios da marca Check Cadete.
+- [**Visão do Design (DESIGN.md)**](./DESIGN.md): Identidade visual e princípios da marca CheckCadete.
 
 ---
 

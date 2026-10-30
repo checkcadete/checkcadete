@@ -1,4 +1,4 @@
-# Guidelines de Responsividade & Motion - Check Cadete Admin
+# Guidelines de Responsividade & Motion - CheckCadete Admin
 
 Esta documentação detalha as regras de **Sistema de Grid (ISSUE-008)**, **Breakpoints Responsivos (ISSUE-009)**, **Motion Guidelines (ISSUE-012)** e **Adaptive Design (ISSUE-013)**.
 

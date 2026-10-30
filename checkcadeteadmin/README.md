@@ -1,4 +1,4 @@
-# Check Cadete Admin
+# CheckCadete Admin
 
 Painel administrativo para gestão de cadetes, desenvolvido com Next.js 16, React 19 e TypeScript.
 

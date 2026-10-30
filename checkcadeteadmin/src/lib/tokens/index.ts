@@ -1,6 +1,6 @@
 /**
  * ISSUE-007: Centralized Design Tokens
- * Master export for all visual design tokens in Check Cadete Admin.
+ * Master export for all visual design tokens in CheckCadete Admin.
  */
 import { SPACING_TOKENS, SEMANTIC_SPACING } from "./spacing";
 import { RADIUS_TOKENS, COMPONENT_RADIUS_MAP } from "./radius";

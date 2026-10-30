@@ -1,4 +1,4 @@
-# Color System - Check Cadete Admin
+# Color System - CheckCadete Admin
 
 ## Overview
 
