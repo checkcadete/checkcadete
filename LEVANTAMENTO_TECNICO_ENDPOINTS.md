@@ -1,9 +1,10 @@
 # Levantamento Técnico de Endpoints e Integrações — Projecto CheckCadete (42 Luanda)
 
 > **Documento de Referência Técnica consolidado para a equipa pedagógica e de projectos da 42 Luanda.**  
-> **Solicitado por:** Wilson Garrido (Responsável de Projectos — 42 Luanda)  
+> **Solicitado por:** Wilson Garrido (Gestor de Projectos — 42 Luanda)  
 > **Data de Emissão:** 29 de Outubro de 2026  
-> **Estado do Documento:** Versão 1.0 — Consolidado e Pronto para Homologação
+> **Estado do Documento:** Versão 1.0 — Consolidado e Pronto para Homologação   
+> **Autor:** António Teca | antonioteca@hotmail.com | +244 932 359 808
 
 ---
 
