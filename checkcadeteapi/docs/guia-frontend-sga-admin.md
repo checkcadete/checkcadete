@@ -66,7 +66,7 @@ O módulo substitui o canal `#helpdesk-tech` do Slack e os papéis colados nos m
 
 Sem estes passos o mapa da app fica vazio.
 
-1. **Clusters.** Já existem 4: *Angola Norte*, *Angola Sul*, *Luanda* e *Baía de Luanda*. Para cada um, indicar o **prefixo dos hosts na Intra** (`hostPrefix`: `c1`, `c2`, `c3` ou `c4`) e a **zona do edifício** (`location`, ex.: "Zona 9"). → `PATCH /clusters/:clusterId`
+1. **Clusters.** Já existem 4, com o **prefixo dos hosts na Intra** (`hostPrefix`) predefinido pelas migrações: *Angola Norte* (`c1`), *Angola Sul* (`c2`), *Luanda* (`c3`) e *Baía de Luanda* (`c4`). Falta só indicar a **zona do edifício** (`location`, ex.: "Zona 9"); o prefixo pode ser alterado se mudar. → `PATCH /clusters/:clusterId`
 2. **Ver os postos descobertos.** A API lê a Intra a cada 2 minutos; ao fim de algumas horas de uso dos clusters, a lista fica completa. → `GET /discovered-hosts` (cada host traz o cluster sugerido pelo prefixo)
 3. **Importar.** Um botão por cluster: regista todos os hosts descobertos com esse prefixo, com fila e lugar. → `POST /clusters/:clusterId/import-discovered`. Pode repetir-se mais tarde: só importa os que faltam.
 4. **Postos que nunca foram usados** (não aparecem na Intra): registar à mão. → `POST /workstations`
