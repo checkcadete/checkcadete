@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/common/Icon";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { useI18n } from "@/shared/i18n/I18nProvider";
@@ -9,6 +9,46 @@ import { ENV } from "@/shared/utils/env.utils";
 import { WorkstationModal } from "@/components/cadet/workstations/WorkstationModal";
 import { ReportTicketModal } from "@/components/cadet/workstations/ReportTicketModal";
 import { WorkstationQrScannerModal } from "@/components/cadet/workstations/WorkstationQrScannerModal";
+import { ClusterFloorPlan } from "@/components/cadet/workstations/ClusterFloorPlan";
+import {
+  StationFilterBar,
+  healthStyle,
+  matchesStationFilter,
+  type StationFilterId,
+} from "@/components/cadet/workstations/stationStatus";
+
+type MapView = "grid" | "plan";
+const VIEW_STORAGE_KEY = "postos.mapa.vista";
+
+// Vista escolhida da última vez. No servidor é sempre a grelha (sem erro de hidratação).
+const viewListeners = new Set<() => void>();
+let memoryView: MapView | null = null;
+
+function readStoredView(): MapView {
+  if (memoryView) return memoryView;
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === "plan" ? "plan" : "grid";
+  } catch {
+    return "grid";
+  }
+}
+
+function storeView(next: MapView) {
+  memoryView = next;
+  try {
+    localStorage.setItem(VIEW_STORAGE_KEY, next);
+  } catch {
+    // Sem armazenamento local: a vista só fica memorizada até sair da página
+  }
+  viewListeners.forEach((listener) => listener());
+}
+
+function subscribeView(listener: () => void) {
+  viewListeners.add(listener);
+  return () => {
+    viewListeners.delete(listener);
+  };
+}
 
 interface ClusterSummary {
   id: string;
@@ -33,6 +73,8 @@ interface WorkstationItem {
   label?: string | null;
   row?: number | null;
   seat?: number | null;
+  posX?: number | null;
+  posY?: number | null;
   health: "OK" | "DEGRADED" | "DOWN" | "MAINTENANCE";
   maintenanceNote?: string | null;
   occupancy?: { occupied: boolean; login?: string; since?: string };
@@ -63,13 +105,21 @@ export default function CadetLocationPage() {
   } | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StationFilterId>("ALL");
   const [search, setSearch] = useState("");
 
   // Modals
   const [inspectWorkstationId, setInspectWorkstationId] = useState<string | null>(null);
   const [reportForWorkstation, setReportForWorkstation] = useState<any>(null);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+
+  // Vista: grelha por filas (por defeito) ou planta da escola
+  const view = useSyncExternalStore(subscribeView, readStoredView, () => "grid" as MapView);
+  const changeView = storeView;
+  const [planMaps, setPlanMaps] = useState<
+    Record<string, { totalWorkstations: number; available: number; workstations: WorkstationItem[] }>
+  >({});
+  const [planLoaded, setPlanLoaded] = useState(false);
 
   // 1. Load clusters list
   const loadClusters = useCallback(async () => {
@@ -109,26 +159,79 @@ export default function CadetLocationPage() {
     }
   }, [selectedClusterId, loadClusterMap]);
 
-  // 3. Connect to SSE Live Stream
+  // 2b. Planta: os mapas de todos os clusters
+  const loadPlanMaps = useCallback(async () => {
+    if (clusters.length === 0) return;
+    try {
+      const results = await Promise.all(
+        clusters.map((c) =>
+          api
+            .get(`/api/v1/workstations/clusters/${c.id}/map`)
+            .then((res) => [c.id, res.data?.data] as const)
+            .catch(() => [c.id, null] as const),
+        ),
+      );
+      const next: typeof planMaps = {};
+      for (const [id, data] of results) {
+        if (data) {
+          next[id] = {
+            totalWorkstations: data.totalWorkstations ?? 0,
+            available: data.available ?? 0,
+            workstations: data.workstations ?? [],
+          };
+        }
+      }
+      setPlanMaps(next);
+    } finally {
+      setPlanLoaded(true);
+    }
+  }, [clusters]);
+
+  useEffect(() => {
+    if (view === "plan") loadPlanMaps();
+  }, [view, loadPlanMaps]);
+
+  // Os eventos chegam em rajada (sincronização com a Intra): uma recarga por rajada
+  const planReloadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const schedulePlanReload = useCallback(() => {
+    if (planReloadTimer.current) clearTimeout(planReloadTimer.current);
+    planReloadTimer.current = setTimeout(() => loadPlanMaps(), 600);
+  }, [loadPlanMaps]);
+
+  useEffect(
+    () => () => {
+      if (planReloadTimer.current) clearTimeout(planReloadTimer.current);
+    },
+    [],
+  );
+
+  // 3. Connect to SSE Live Stream (na planta: todos os clusters)
   useEffect(() => {
     if (!selectedClusterId) return;
 
     let eventSource: EventSource | null = null;
     try {
-      const streamUrl = `${ENV.API_URL}/workstations/stream?clusterId=${selectedClusterId}`;
+      const streamUrl =
+        view === "plan"
+          ? `${ENV.API_URL}/workstations/stream`
+          : `${ENV.API_URL}/workstations/stream?clusterId=${selectedClusterId}`;
       eventSource = new EventSource(streamUrl, { withCredentials: true });
 
-      eventSource.addEventListener("health", () => {
+      const onChange = (e: MessageEvent) => {
+        if (view === "plan") {
+          schedulePlanReload();
+          try {
+            if (JSON.parse(e.data)?.clusterId !== selectedClusterId) return;
+          } catch {
+            // Sem clusterId: recarrega também o cluster seleccionado
+          }
+        }
         loadClusterMap(selectedClusterId, false);
-      });
+      };
 
-      eventSource.addEventListener("occupancy", () => {
-        loadClusterMap(selectedClusterId, false);
-      });
-
-      eventSource.addEventListener("ticket", () => {
-        loadClusterMap(selectedClusterId, false);
-      });
+      eventSource.addEventListener("health", onChange);
+      eventSource.addEventListener("occupancy", onChange);
+      eventSource.addEventListener("ticket", onChange);
 
       eventSource.onerror = () => {
         // SSE reconnects automatically by browser spec
@@ -140,18 +243,13 @@ export default function CadetLocationPage() {
     return () => {
       eventSource?.close();
     };
-  }, [selectedClusterId, loadClusterMap]);
+  }, [selectedClusterId, loadClusterMap, view, schedulePlanReload]);
 
   const workstations = clusterData?.workstations || [];
 
   // Filter workstations
-  const filteredWorkstations = workstations.filter((ws) => {
-    if (statusFilter === "FREE" && ws.occupancy?.occupied) return false;
-    if (statusFilter === "OCCUPIED" && !ws.occupancy?.occupied) return false;
-    if (statusFilter === "ISSUES" && (!ws.issues || ws.issues.length === 0)) return false;
-    if (statusFilter !== "ALL" && statusFilter !== "FREE" && statusFilter !== "OCCUPIED" && statusFilter !== "ISSUES" && ws.health !== statusFilter) {
-      return false;
-    }
+  const matchesFilters = (ws: WorkstationItem) => {
+    if (!matchesStationFilter(ws, statusFilter)) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       const matchHost = ws.host.toLowerCase().includes(q);
@@ -159,7 +257,24 @@ export default function CadetLocationPage() {
       return matchHost || matchLogin;
     }
     return true;
-  });
+  };
+
+  const matchesSearch = (ws: WorkstationItem) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return false;
+    return ws.host.toLowerCase().includes(q) || !!ws.occupancy?.login?.toLowerCase().includes(q);
+  };
+
+  const filteredWorkstations = workstations.filter(matchesFilters);
+
+  const planClusters = clusters.map((c) => ({
+    ...c,
+    totalWorkstations: planMaps[c.id]?.totalWorkstations ?? c.totalWorkstations,
+    available: planMaps[c.id]?.available ?? c.available,
+  }));
+  const planWorkstations = clusters.flatMap((c) =>
+    (planMaps[c.id]?.workstations ?? []).map((ws) => ({ ...ws, clusterId: c.id })),
+  );
 
   // Group by rows
   const rowsMap = new Map<number, WorkstationItem[]>();
@@ -192,6 +307,32 @@ export default function CadetLocationPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t("Vista do mapa")}
+            className="flex border border-lavender/40 p-0.5 bg-lavender/20 rounded-sm"
+          >
+            {[
+              { id: "grid" as const, label: t("Grelha"), icon: "LayoutGrid" },
+              { id: "plan" as const, label: t("Planta"), icon: "Map" },
+            ].map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={view === option.id}
+                onClick={() => changeView(option.id)}
+                className={`px-3 py-1 text-xs font-black uppercase rounded-sm flex items-center gap-1.5 transition-all cursor-pointer ${
+                  view === option.id
+                    ? "bg-purple text-white shadow-xs"
+                    : "text-purple/70 hover:text-purple"
+                }`}
+              >
+                <Icon name={option.icon} size="xs" />
+                {option.label}
+              </button>
+            ))}
+          </div>
+
           <button
             onClick={() => setIsScannerOpen(true)}
             className="px-3.5 py-1.5 bg-purple hover:bg-purple-deep text-white font-black text-xs uppercase tracking-wider rounded-sm transition-all flex items-center gap-2 shadow-xs cursor-pointer"
@@ -248,60 +389,39 @@ export default function CadetLocationPage() {
         </div>
       </div>
 
-      {/* Summary KPI Strip & Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-4 bg-surface p-4 rounded-sm border border-lavender/30 text-xs">
-        {/* Stats */}
-        <div className="flex flex-wrap items-center gap-4 font-mono">
-          <div className="flex items-center gap-1.5">
-            <span className="text-gray uppercase text-[10px] font-black">{t("Total:")}</span>
-            <span className="font-black text-purple-deep">{clusterData?.totalWorkstations || 0}</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            <span className="text-emerald-700 font-bold">
-              {clusterData?.available || 0} {t("Livres")}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-purple" />
-            <span className="text-purple-deep font-bold">
-              {clusterData?.occupied || 0} {t("Ocupados")}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-            <span className="text-red-600 font-bold">
-              {(clusterData?.health?.DOWN || 0) + (clusterData?.health?.DEGRADED || 0)}{" "}
-              {t("Com Problema")}
-            </span>
-          </div>
-        </div>
+      {/* Filtros: cada um com o marcador e a cor que tem no mapa, e quantos postos há.
+          Na planta contam todos os clusters (é o que está desenhado); na grelha, o cluster escolhido. */}
+      <StationFilterBar
+        workstations={view === "plan" ? planWorkstations : workstations}
+        value={statusFilter}
+        onChange={setStatusFilter}
+        scope={
+          view === "plan"
+            ? t("Todos os clusters")
+            : (clusterData?.cluster?.name ?? clusters.find((c) => c.id === selectedClusterId)?.name ?? "")
+        }
+      />
 
-        {/* Filter pills */}
-        <div className="flex items-center gap-1 overflow-x-auto text-[11px] font-black uppercase">
-          {[
-            { id: "ALL", label: t("Todos") },
-            { id: "FREE", label: t("Livres") },
-            { id: "OCCUPIED", label: t("Ocupados") },
-            { id: "ISSUES", label: t("Com Problema") },
-          ].map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setStatusFilter(f.id)}
-              className={`px-2.5 py-1 rounded-sm transition-all ${
-                statusFilter === f.id
-                  ? "bg-purple text-white shadow-xs"
-                  : "bg-lavender/20 text-gray hover:bg-lavender/50 hover:text-purple"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Main Workstations Grid */}
-      {isLoading ? (
+      {/* Planta da escola (todos os clusters) */}
+      {view === "plan" ? (
+        !planLoaded ? (
+          <div className="flex justify-center p-20">
+            <Icon name="Loader2" size="xl" className="animate-spin text-purple" />
+          </div>
+        ) : (
+          <ClusterFloorPlan
+            clusters={planClusters}
+            workstations={planWorkstations}
+            selectedClusterId={selectedClusterId}
+            currentUserLogin={user?.login}
+            onSelectCluster={setSelectedClusterId}
+            onSelectWorkstation={setInspectWorkstationId}
+            isDimmed={(ws) => !matchesFilters(ws as WorkstationItem)}
+            isHighlighted={(ws) => matchesSearch(ws as WorkstationItem)}
+          />
+        )
+      ) : /* Main Workstations Grid */
+      isLoading ? (
         <div className="flex justify-center p-20">
           <Icon name="Loader2" size="xl" className="animate-spin text-purple" />
         </div>
@@ -362,7 +482,10 @@ export default function CadetLocationPage() {
           setInspectWorkstationId(null);
           setReportForWorkstation(ws);
         }}
-        onSuccess={() => loadClusterMap(selectedClusterId, false)}
+        onSuccess={() => {
+          loadClusterMap(selectedClusterId, false);
+          if (view === "plan") loadPlanMaps();
+        }}
       />
 
       <ReportTicketModal
@@ -372,6 +495,7 @@ export default function CadetLocationPage() {
         onSuccess={() => {
           loadClusterMap(selectedClusterId, false);
           loadClusters();
+          if (view === "plan") loadPlanMaps();
         }}
       />
 
@@ -399,19 +523,7 @@ function CadetStationCard({
     if (isCurrentUser) {
       return "bg-turquoise/15 border-2 border-turquoise shadow-md ring-2 ring-turquoise/30";
     }
-    if (workstation.health === "DOWN") {
-      return "bg-red-500/10 border-red-500/40 hover:border-red-500";
-    }
-    if (workstation.health === "DEGRADED") {
-      return "bg-amber-500/10 border-amber-500/40 hover:border-amber-500";
-    }
-    if (workstation.health === "MAINTENANCE") {
-      return "bg-purple/10 border-purple/40 hover:border-purple";
-    }
-    if (isOccupied) {
-      return "bg-surface border-purple/30 hover:border-purple shadow-xs";
-    }
-    return "bg-surface border-lavender/40 hover:border-turquoise hover:shadow-xs";
+    return healthStyle(workstation.health).card;
   };
 
   return (
@@ -455,21 +567,13 @@ function CadetStationCard({
       {/* Bottom indicator */}
       <div className="flex items-center justify-between text-[10px] font-mono text-gray">
         <span>{workstation.seat ? `L${workstation.seat}` : ""}</span>
-        <span
-          className={`w-2 h-2 rounded-full ${
-            isCurrentUser
-              ? "bg-turquoise animate-ping"
-              : workstation.health === "DOWN"
-              ? "bg-red-500 animate-pulse"
-              : workstation.health === "DEGRADED"
-              ? "bg-amber-400"
-              : workstation.health === "MAINTENANCE"
-              ? "bg-purple"
-              : isOccupied
-              ? "bg-purple-deep"
-              : "bg-emerald-500"
-          }`}
-        />
+        {/* Ocupado: o mesmo ponto que na planta */}
+        {isOccupied && (
+          <span
+            title={isCurrentUser ? "O teu lugar" : "Ocupado"}
+            className={`w-2 h-2 rounded-full ${isCurrentUser ? "bg-turquoise animate-ping" : "bg-purple"}`}
+          />
+        )}
       </div>
     </div>
   );

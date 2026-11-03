@@ -238,7 +238,7 @@ export default function CadetWorkstationByQrPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-lavender/20 pb-4 mb-4">
           <div>
             <div className="flex items-center gap-3">
-              <h1 className="font-heading font-black text-3xl uppercase tracking-tight text-purple-deep font-mono">
+              <h1 className="font-heading font-black text-3xl uppercase tracking-tight text-purple-deep">
                 {workstation.host}
               </h1>
               {getHealthBadge(workstation.health)}

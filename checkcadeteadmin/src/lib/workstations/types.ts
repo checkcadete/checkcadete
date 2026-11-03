@@ -87,6 +87,8 @@ export interface WsWorkstation {
   cluster?: { id: string; name: string };
   occupancy?: { occupied: boolean; login?: string; since?: string };
   _count?: { tickets: number };
+  /** Tickets activos (lista de postos do admin) */
+  activeTickets?: number;
   issues?: Array<{
     id: string;
     category: WsTicketCategory;

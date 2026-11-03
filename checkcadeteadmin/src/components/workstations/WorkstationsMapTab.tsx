@@ -7,7 +7,27 @@ import { Icon } from "@/components/ui/Icon";
 import { Badge } from "@/components/ui/Badge";
 import { fetchWorkstations } from "@/lib/workstations/client";
 import type { WsCluster, WsHealth, WsWorkstation } from "@/lib/workstations/types";
-import { HealthBadge } from "./WorkstationsShared";
+import { ClusterFloorPlan } from "./ClusterFloorPlan";
+import {
+  StationFilterBar,
+  activeTicketCount,
+  healthStyle,
+  isOnMap,
+  matchesStationFilter,
+  type StationFilterId,
+} from "./stationStatus";
+
+type MapView = "grid" | "plan";
+const VIEW_STORAGE_KEY = "postos.mapa.vista";
+
+// Vista escolhida da última vez (sem armazenamento local: Grelha)
+function readStoredView(): MapView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === "plan" ? "plan" : "grid";
+  } catch {
+    return "grid";
+  }
+}
 
 interface WorkstationsMapTabProps {
   clusters: WsCluster[];
@@ -26,10 +46,22 @@ export function WorkstationsMapTab({
 }: WorkstationsMapTabProps) {
   const [workstations, setWorkstations] = useState<WsWorkstation[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [healthFilter, setHealthFilter] = useState<string>("ALL");
+  const [healthFilter, setHealthFilter] = useState<StationFilterId>("ALL");
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<MapView>(readStoredView);
+  const [allWorkstations, setAllWorkstations] = useState<WsWorkstation[]>([]);
+  const [isLoadingAll, setIsLoadingAll] = useState(false);
 
   const activeCluster = clusters.find((c) => c.id === selectedClusterId) || clusters[0];
+
+  const changeView = (next: MapView) => {
+    setView(next);
+    try {
+      localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // Sem armazenamento local: a vista não fica memorizada
+    }
+  };
 
   useEffect(() => {
     if (!activeCluster) return;
@@ -38,22 +70,39 @@ export function WorkstationsMapTab({
       clusterId: activeCluster.id,
       perPage: 100,
     })
-      .then((res) => setWorkstations(res.data))
+      .then((res) => setWorkstations(res.data.filter(isOnMap)))
       .catch(console.error)
       .finally(() => setIsLoading(false));
   }, [activeCluster, refreshKey]);
 
-  const filteredWorkstations = workstations.filter((ws) => {
-    if (healthFilter === "OCCUPIED" && !ws.occupancy?.occupied) return false;
-    if (healthFilter === "SUSPECT" && !ws.suspect) return false;
-    if (
-      healthFilter !== "ALL" &&
-      healthFilter !== "OCCUPIED" &&
-      healthFilter !== "SUSPECT" &&
-      ws.health !== healthFilter
-    ) {
-      return false;
-    }
+  // A planta mostra todos os clusters ao mesmo tempo
+  useEffect(() => {
+    if (view !== "plan") return;
+    let cancelled = false;
+    const loadAll = async () => {
+      setIsLoadingAll(true);
+      try {
+        const all: WsWorkstation[] = [];
+        for (let page = 1; ; page++) {
+          const res = await fetchWorkstations({ page, perPage: 100 });
+          all.push(...res.data);
+          if (!res.pagination?.hasNextPage) break;
+        }
+        if (!cancelled) setAllWorkstations(all.filter(isOnMap));
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setIsLoadingAll(false);
+      }
+    };
+    loadAll();
+    return () => {
+      cancelled = true;
+    };
+  }, [view, refreshKey]);
+
+  const matchesFilters = (ws: WsWorkstation) => {
+    if (!matchesStationFilter(ws, healthFilter)) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
       return (
@@ -63,7 +112,18 @@ export function WorkstationsMapTab({
       );
     }
     return true;
-  });
+  };
+
+  const matchesSearch = (ws: WsWorkstation) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return false;
+    return (
+      ws.host.toLowerCase().includes(q) ||
+      (ws.occupancy?.login?.toLowerCase().includes(q) ?? false)
+    );
+  };
+
+  const filteredWorkstations = workstations.filter(matchesFilters);
 
   // Group workstations by row for structured row-by-row rendering
   const rowsMap = new Map<number, WsWorkstation[]>();
@@ -84,7 +144,7 @@ export function WorkstationsMapTab({
   return (
     <div className="space-y-6">
       {/* Cluster Selector Toolbar */}
-      <div className="bg-module-card border-border flex flex-wrap items-center justify-between gap-4 rounded-sm border p-4">
+      <div className="bg-surface border-border flex flex-wrap items-center justify-between gap-4 rounded-sm border p-4">
         <div className="flex flex-wrap items-center gap-2">
           {clusters.map((c) => {
             const isSelected = activeCluster?.id === c.id;
@@ -101,7 +161,7 @@ export function WorkstationsMapTab({
                 <Icon name="Monitor" size="xs" />
                 <span>_{c.name}</span>
                 <span
-                  className={`py-0.2 rounded px-1.5 font-mono text-[10px] ${isSelected ? "bg-black/20" : "bg-module-card"}`}
+                  className={`py-0.2 rounded px-1.5 font-mono text-[10px] ${isSelected ? "bg-black/20" : "bg-background"}`}
                 >
                   {c.totalWorkstations || 0}
                 </span>
@@ -110,8 +170,33 @@ export function WorkstationsMapTab({
           })}
         </div>
 
-        {/* Search */}
+        {/* View toggle & Search */}
         <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div
+            role="group"
+            aria-label="Vista do mapa"
+            className="border-border bg-background flex shrink-0 rounded-sm border p-0.5"
+          >
+            {[
+              { id: "grid" as const, label: "Grelha", icon: "LayoutGrid" },
+              { id: "plan" as const, label: "Planta", icon: "Map" },
+            ].map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={view === option.id}
+                onClick={() => changeView(option.id)}
+                className={`flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-black uppercase transition-all ${
+                  view === option.id
+                    ? "bg-module-accent text-module-accent-fg"
+                    : "text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                <Icon name={option.icon} size="xs" />
+                {option.label}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             placeholder="Procurar posto ou cadete..."
@@ -122,59 +207,38 @@ export function WorkstationsMapTab({
         </div>
       </div>
 
-      {/* Filter and Legend Strip */}
-      <div className="bg-module-card/40 border-border flex flex-wrap items-center justify-between gap-3 rounded-sm border px-4 py-2.5 text-xs">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
-          {[
-            { id: "ALL", label: "Todos" },
-            { id: "OK", label: "Operacionais", color: "text-emerald-400" },
-            { id: "DEGRADED", label: "Degradados", color: "text-amber-400" },
-            { id: "DOWN", label: "Em Baixo", color: "text-red-400" },
-            { id: "MAINTENANCE", label: "Manutenção", color: "text-purple" },
-            { id: "OCCUPIED", label: "Ocupados", color: "text-module-accent" },
-            { id: "SUSPECT", label: "Suspeitos", color: "text-amber-500" },
-          ].map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setHealthFilter(f.id)}
-              className={`rounded-sm px-3 py-1 text-xs font-bold uppercase transition-all ${
-                healthFilter === f.id
-                  ? "bg-module-accent/20 text-module-accent border-module-accent/40 border"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+      {/* Filtros: cada um com o marcador e a cor que tem no mapa, e quantos postos há */}
+      <StationFilterBar
+        workstations={view === "plan" ? allWorkstations : workstations}
+        value={healthFilter}
+        onChange={setHealthFilter}
+        scope={view === "plan" ? "Todos os clusters" : (activeCluster?.name ?? "")}
+      />
 
-        {/* Legend */}
-        <div className="text-text-secondary flex items-center gap-3 font-mono text-[11px]">
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-xs bg-emerald-500/80" /> OK
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-xs bg-amber-400/80" /> Degradado
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-xs bg-red-500/80" /> Em Baixo
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="bg-purple/80 h-2.5 w-2.5 rounded-xs" /> Manutenção
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="border-turquoise h-2.5 w-2.5 rounded-full border-2" /> Ocupado
-          </span>
-        </div>
-      </div>
-
-      {/* Grid of Workstations */}
-      {isLoading ? (
+      {/* Floor plan of the school */}
+      {view === "plan" ? (
+        isLoadingAll && allWorkstations.length === 0 ? (
+          <div className="flex justify-center p-16">
+            <Icon name="Loader2" size="xl" className="text-module-accent animate-spin" />
+          </div>
+        ) : (
+          <ClusterFloorPlan
+            clusters={clusters}
+            workstations={allWorkstations}
+            selectedClusterId={activeCluster?.id}
+            onSelectCluster={onSelectCluster}
+            onSelectWorkstation={onSelectWorkstation}
+            isDimmed={(ws) => !matchesFilters(ws)}
+            isHighlighted={matchesSearch}
+          />
+        )
+      ) : /* Grid of Workstations */
+      isLoading ? (
         <div className="flex justify-center p-16">
           <Icon name="Loader2" size="xl" className="text-module-accent animate-spin" />
         </div>
       ) : filteredWorkstations.length === 0 ? (
-        <div className="text-text-secondary bg-module-card border-border rounded-sm border p-16 text-center text-xs">
+        <div className="text-text-secondary bg-surface border-border rounded-sm border p-16 text-center text-xs">
           Nenhum posto encontrado para o filtro seleccionado.
         </div>
       ) : (
@@ -232,26 +296,10 @@ function WorkstationCard({
 }) {
   const isOccupied = !!workstation.occupancy?.occupied;
 
-  const getBorderAndBg = () => {
-    if (workstation.health === "DOWN") {
-      return "border-red-500/60 bg-red-500/10 hover:border-red-400";
-    }
-    if (workstation.health === "DEGRADED") {
-      return "border-amber-500/60 bg-amber-500/10 hover:border-amber-400";
-    }
-    if (workstation.health === "MAINTENANCE") {
-      return "border-purple/60 bg-purple/10 hover:border-purple";
-    }
-    if (isOccupied) {
-      return "border-turquoise/60 bg-turquoise/10 hover:border-turquoise";
-    }
-    return "border-border bg-module-card hover:border-module-accent/60";
-  };
-
   return (
     <div
       onClick={onClick}
-      className={`group relative flex min-h-[78px] cursor-pointer flex-col justify-between rounded-sm border p-2.5 transition-all duration-200 select-none ${getBorderAndBg()}`}
+      className={`group relative flex min-h-19.5 cursor-pointer flex-col justify-between rounded-sm border p-2.5 transition-all duration-200 select-none ${healthStyle(workstation.health).card}`}
     >
       {/* Top line: host & icons */}
       <div className="flex items-start justify-between gap-1">
@@ -260,16 +308,16 @@ function WorkstationCard({
         </span>
         <div className="flex shrink-0 items-center gap-1">
           {workstation.suspect && (
-            <span title="Posto suspeito" className="text-amber-500">
+            <span title="Posto suspeito" className="text-orange-500">
               <Icon name="AlertTriangle" size="xs" />
             </span>
           )}
-          {workstation.issues && workstation.issues.length > 0 && (
+          {activeTicketCount(workstation) > 0 && (
             <span
-              title={`${workstation.issues.length} tickets activos`}
-              className="py-0.2 rounded-xs bg-red-500/20 px-1 font-mono text-[9px] font-bold text-red-400"
+              title={`${activeTicketCount(workstation)} tickets activos`}
+              className="rounded-full bg-red-500 px-1 font-mono text-[9px] font-bold text-white"
             >
-              !{workstation.issues.length}
+              !{activeTicketCount(workstation)}
             </span>
           )}
         </div>
@@ -278,27 +326,15 @@ function WorkstationCard({
       {/* Middle/Bottom: Occupant or seat label */}
       <div className="mt-2 flex items-center justify-between font-mono text-[10px]">
         {isOccupied ? (
-          <span className="text-turquoise truncate font-bold">@{workstation.occupancy?.login}</span>
+          <span className="text-module-on-surface truncate font-bold">@{workstation.occupancy?.login}</span>
         ) : (
           <span className="text-text-secondary/70 truncate">
             {workstation.label || (workstation.seat ? `Lugar ${workstation.seat}` : "Livre")}
           </span>
         )}
 
-        {/* Small health dot */}
-        <span
-          className={`h-2 w-2 rounded-full ${
-            workstation.health === "OK"
-              ? isOccupied
-                ? "bg-turquoise animate-pulse"
-                : "bg-emerald-400"
-              : workstation.health === "DEGRADED"
-                ? "bg-amber-400"
-                : workstation.health === "DOWN"
-                  ? "animate-ping bg-red-500"
-                  : "bg-purple"
-          }`}
-        />
+        {/* Ocupado: o mesmo ponto que na planta */}
+        {isOccupied && <span title="Ocupado" className="bg-module-accent h-2 w-2 shrink-0 rounded-full" />}
       </div>
     </div>
   );
