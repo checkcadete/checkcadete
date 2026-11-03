@@ -408,9 +408,9 @@ export default function AccessControlPage() {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase text-text-muted">Staff c/ Permissões</span>
-                  <Icon name="Key" size="sm" className="text-[#14E8C4]" />
+                  <Icon name="Key" size="sm" className="text-brand-turquoise" />
                 </div>
-                <div className="mt-2 text-2xl font-black text-[#14E8C4]">{stats.staffWithPerms}</div>
+                <div className="mt-2 text-2xl font-black text-brand-turquoise">{stats.staffWithPerms}</div>
                 <p className="text-[10px] text-text-muted">Acessos configurados por módulo</p>
               </CardContent>
             </Card>
@@ -429,7 +429,7 @@ export default function AccessControlPage() {
 
           {/* Search Bar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative max-w-md flex-1">
+            <div className="relative flex-1">
               <Input
                 placeholder="Pesquisar por nome ou login..."
                 value={searchQuery}
@@ -572,7 +572,7 @@ export default function AccessControlPage() {
                                       key={areaKey}
                                       className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold ${
                                         isManage
-                                          ? "bg-[#14E8C4]/10 text-[#14E8C4] border border-[#14E8C4]/30"
+                                          ? "bg-brand-turquoise/10 text-brand-turquoise border border-brand-turquoise/30"
                                           : "bg-surface-secondary text-text-muted border border-border"
                                       }`}
                                       title={isManage ? "Gestão total" : "Apenas visualização"}
@@ -826,10 +826,10 @@ export default function AccessControlPage() {
         >
           <div className="space-y-4 py-2">
             <div className="rounded-lg border border-border bg-surface-secondary/50 p-3 text-xs text-text-muted flex items-start gap-2">
-              <Icon name="Info" size="sm" className="shrink-0 text-[#14E8C4] mt-0.5" />
+              <Icon name="Info" size="sm" className="shrink-0 text-brand-turquoise mt-0.5" />
               <div>
                 <span className="font-bold text-text-primary">Nota sobre os níveis:</span> O nível{" "}
-                <span className="font-bold text-[#14E8C4]">Gerir</span> permite criar, editar e apagar recursos da área
+                <span className="font-bold text-brand-turquoise">Gerir</span> permite criar, editar e apagar recursos da área
                 (inclui visualização). O nível <span className="font-bold text-text-primary">Ver</span> permite apenas
                 consulta. Áreas como <span className="italic">Relatórios</span> são exclusivas para visualização.
               </div>
@@ -886,7 +886,7 @@ export default function AccessControlPage() {
                         }
                         className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
                           currentLevel === "VIEW"
-                            ? "bg-[#14E8C4]/20 text-[#14E8C4] shadow-xs"
+                            ? "bg-brand-turquoise/20 text-brand-turquoise shadow-xs"
                             : "text-text-muted hover:text-text-primary"
                         }`}
                       >

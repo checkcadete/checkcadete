@@ -55,7 +55,7 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-[#3E1C7E] bg-[#1B0B3F] text-white shadow-2xl transition-transform duration-300 ease-in-out lg:static lg:z-auto lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-[#3E1C7E] bg-brand-purple text-white shadow-2xl transition-transform duration-300 ease-in-out lg:static lg:z-auto lg:translate-x-0 ${
           isOpenMobile ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
@@ -75,7 +75,7 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
               <div className="truncate text-[12px] leading-tight font-black tracking-tight text-white uppercase">
                 <span className="text-brand-turquoise">_</span>CHECKCADETE
               </div>
-              <div className="truncate text-[9px] leading-tight font-bold tracking-wide text-[#14E8C4] uppercase">
+              <div className="truncate text-[9px] leading-tight font-bold tracking-wide text-brand-turquoise uppercase">
                 42 Luanda Admin
               </div>
             </div>
@@ -91,7 +91,7 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
         {/* Navigation Items */}
         <nav className="flex-1 space-y-1.5 overflow-y-auto p-4">
           <div className="flex items-center px-3 py-2 text-[11px] font-extrabold tracking-[0.2em] text-[#9186B3] uppercase">
-            <span className="mr-1 text-[#14E8C4]">_</span>MENU PRINCIPAL
+            <span className="mr-1 text-brand-turquoise">_</span>MENU PRINCIPAL
           </div>
           {navItems.map((item) => {
             const isActive =
@@ -168,7 +168,7 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1 text-[12px] leading-tight font-black text-white uppercase">
-                <span className="shrink-0 text-[#14E8C4]">_</span>
+                <span className="shrink-0 text-brand-turquoise">_</span>
                 <span className="truncate">Administrador</span>
               </div>
               <div className="truncate text-[9px] leading-tight tracking-wide text-[#9186B3] uppercase">

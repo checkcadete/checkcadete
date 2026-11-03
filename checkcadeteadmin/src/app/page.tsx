@@ -79,7 +79,7 @@ function LoginPageContent() {
 
       {/* Marca-d'água chevron gigante (referência ao "42") */}
       <svg
-        className="pointer-events-none absolute -right-24 -bottom-32 z-0 h-136 w-[34rem] opacity-20 sm:-right-16"
+        className="pointer-events-none absolute -right-24 -bottom-32 z-0 h-136 w-136 opacity-20 sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -88,15 +88,15 @@ function LoginPageContent() {
       </svg>
 
       {/* Halo de luz turquesa atrás do cartão */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 h-[36rem] w-[36rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#14E8C4] opacity-[0.12] blur-[120px]" />
+      <div className="pointer-events-none absolute top-1/2 left-1/2 h-144 w-144 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-turquoise opacity-[0.12] blur-[120px]" />
 
       {/* Cartão principal — corte diagonal no canto, sem blur/glass */}
       <div
-        className="relative z-10 w-[92%] max-w-[460px] bg-white p-8 text-center shadow-2xl sm:p-12"
+        className="relative z-10 w-[92%] max-w-115 bg-white p-8 text-center shadow-2xl sm:p-12"
         style={{ clipPath: "polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%)" }}
       >
         {/* Barra lateral turquesa (accent) */}
-        <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-[#14E8C4]" />
+        <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-brand-turquoise" />
 
         {/* Ícone escudo em bloco sólido roxo→turquesa */}
         <div className="mb-8 flex justify-center">
@@ -110,14 +110,14 @@ function LoginPageContent() {
 
         {/* Eyebrow no padrão "_label" do site */}
         <div className="mb-3 flex justify-center">
-          <span className="text-xs font-extrabold tracking-[0.2em] text-[#5B21C4] uppercase">
-            <span className="text-[#14E8C4]">_</span>Painel Admin v2.0
+          <span className="text-xs font-extrabold tracking-[0.2em] text-brand-purple-vibrant uppercase">
+            <span className="text-brand-turquoise">_</span>Painel Admin v2.0
           </span>
         </div>
 
         {/* Título & subtítulo */}
         <div className="mb-9 space-y-2">
-          <h1 className="text-2xl leading-[1.05] font-black tracking-tight text-[#1B0B3F] uppercase sm:text-3xl md:text-4xl">
+          <h1 className="text-2xl leading-[1.05] font-black tracking-tight text-brand-purple uppercase sm:text-3xl md:text-4xl">
             Check
             <br />
             Cadete
@@ -142,14 +142,14 @@ function LoginPageContent() {
         )}
 
         {/* Divisor diagonal fino */}
-        <div className="mx-auto mb-8 h-[3px] w-16 bg-[#14E8C4]" />
+        <div className="mx-auto mb-8 h-0.75 w-16 bg-brand-turquoise" />
 
         {/* Botão de login — bloco sólido, cantos vivos, estilo "FAZ ENTER" */}
         <button
           type="button"
           onClick={handleLogin}
           disabled={isLoading}
-          className="flex w-full transform cursor-pointer items-center justify-center gap-2 bg-[#1B0B3F] px-6 py-4 text-sm font-extrabold tracking-[0.08em] text-white uppercase shadow-md transition-all duration-300 hover:-translate-y-1 hover:bg-[#5B21C4] hover:shadow-xl active:scale-95 disabled:pointer-events-none disabled:opacity-70"
+          className="flex w-full transform cursor-pointer items-center justify-center gap-2 bg-brand-purple px-6 py-4 text-sm font-extrabold tracking-[0.08em] text-white uppercase shadow-md transition-all duration-300 hover:-translate-y-1 hover:bg-brand-purple-vibrant hover:shadow-xl active:scale-95 disabled:pointer-events-none disabled:opacity-70"
         >
           {isLoading ? (
             <Icon name="Loader2" size="md" className="animate-spin" ariaLabel="Entrando" />
@@ -162,7 +162,7 @@ function LoginPageContent() {
         </button>
 
         <p className="mt-6 text-[11px] tracking-wide text-[#9186B3] uppercase">
-          42 Network <span className="text-[#14E8C4]">•</span> Luanda, Angola
+          42 Network <span className="text-brand-turquoise">•</span> Luanda, Angola
         </p>
       </div>
     </div>
