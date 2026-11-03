@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const API_URL = process.env.API_URL || "http://localhost:3000";
+// MinIO na rede interna do Docker. A API devolve links "/storage/<bucket>/..."
+// (STORAGE_PUBLIC_URL) e este proxy entrega-os ao MinIO, que não é público.
+const STORAGE_INTERNAL_URL = process.env.STORAGE_INTERNAL_URL || "http://minio:9000";
 
 const nextConfig: NextConfig = {
   output: "standalone", // Required for Docker deployment
@@ -9,6 +12,10 @@ const nextConfig: NextConfig = {
       {
         source: "/api/v1/:path*",
         destination: `${API_URL}/api/v1/:path*`,
+      },
+      {
+        source: "/storage/:path*",
+        destination: `${STORAGE_INTERNAL_URL}/:path*`,
       },
     ];
   },

@@ -105,11 +105,11 @@ export class AuthController {
         );
 
       this.setAuthCookies(res, accessToken, refreshToken);
-      res.clearCookie('oauth_state');
+      this.clearOAuthStateCookie(res);
       return res.redirect(this.frontendCallbackUrl(intent));
     } catch (error) {
       // Garante que o cookie é limpo mesmo se o login falhar
-      res.clearCookie('oauth_state');
+      this.clearOAuthStateCookie(res);
 
       // Se for o erro específico de Staff ou qualquer ForbiddenException
       if (error instanceof ForbiddenException) {
@@ -175,40 +175,41 @@ export class AuthController {
     return { user };
   }
 
+  /** Opções comuns a todos os cookies de sessão (domínio e HTTPS vêm do ambiente). */
+  private cookieOptions(maxAge?: number) {
+    return {
+      httpOnly: true, // Inacessível a JavaScript no browser (protege contra XSS)
+      secure: this.config.get<boolean>('cookies.secure') ?? false, // Só por HTTPS quando COOKIE_SECURE=true
+      sameSite: 'lax' as const, // Enviado em navegação de topo, não em pedidos de terceiros (CSRF)
+      domain: this.config.get<string>('cookies.domain'), // Domínio pai partilhado pelo app e pelo admin
+      path: '/',
+      ...(maxAge !== undefined ? { maxAge } : {}),
+    };
+  }
+
   private setAuthCookies(
     res: Response,
     accessToken: string,
     refreshToken: string,
   ) {
-    res.cookie('access_token', accessToken, {
-      httpOnly: true, // Garante que o cookie não seja acessível via JavaScript no lado do cliente, aumentando a segurança contra ataques XSS (Cross-Site Scripting)
-      secure: false, // Define se o cookie deve ser enviado apenas em conexões HTTPS. Em produção, deve ser true para maior segurança.
-      sameSite: 'lax', // Define a política SameSite para o cookie, ajudando a proteger contra ataques CSRF (Cross-Site Request Forgery). 'lax' permite que o cookie seja enviado em requisições de navegação de nível superior, mas não em requisições de terceiros.
-      maxAge: 15 * 60 * 1000, // Define o tempo de vida do cookie em milissegundos (15 minutos neste caso). Após esse período, o cookie expira e não será mais enviado pelo navegador.
-    });
+    res.cookie('access_token', accessToken, this.cookieOptions(15 * 60 * 1000)); // 15 minutos
+    res.cookie('refresh_token', refreshToken, this.cookieOptions(30 * 24 * 60 * 60 * 1000)); // 30 dias
+  }
 
-    res.cookie('refresh_token', refreshToken, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      maxAge: 30 * 24 * 60 * 60 * 1000, // 30 dias em milissegundos
-    });
+  // Para apagar um cookie é preciso repetir o mesmo domínio e caminho com que foi criado.
+  private clearOAuthStateCookie(res: Response) {
+    res.clearCookie('oauth_state', this.cookieOptions());
   }
 
   private clearAuthCookies(res: Response) {
-    res.clearCookie('access_token');
-    res.clearCookie('refresh_token');
-    res.clearCookie('oauth_state');
+    res.clearCookie('access_token', this.cookieOptions());
+    res.clearCookie('refresh_token', this.cookieOptions());
+    this.clearOAuthStateCookie(res);
   }
 
   private setOAuthStateCookie(res: Response, state: string) {
-    // Define um cookie chamado 'oauth_state' para armazenar o estado OAuth gerado durante o login. Este cookie é usado para validar a resposta do Intra durante o callback OAuth, garantindo que a solicitação seja legítima e protegendo contra ataques de falsificação de solicitação entre sites (CSRF).
-    res.cookie('oauth_state', state, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      maxAge: 10 * 60 * 1000,
-    });
+    // Guarda o "state" do OAuth para validar a resposta da Intra no callback (protecção CSRF).
+    res.cookie('oauth_state', state, this.cookieOptions(10 * 60 * 1000));
   }
 
   private frontendCallbackUrl(intent: LoginIntent): string {

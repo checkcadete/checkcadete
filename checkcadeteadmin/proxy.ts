@@ -89,6 +89,10 @@ export async function proxy(request: NextRequest) {
 
             let maxAge: number | undefined;
             let path = "/";
+            // Mantém o domínio e o HTTPS do backend: sem isto o cookie renovado
+            // ficaria só no host do admin, ao lado do cookie do domínio pai.
+            let domain: string | undefined;
+            let secure = false;
             const httpOnly = true;
             let sameSite: "lax" | "strict" | "none" = "lax";
 
@@ -100,6 +104,10 @@ export async function proxy(request: NextRequest) {
                 if (!isNaN(parsed)) maxAge = parsed;
               } else if (lower.startsWith("path=")) {
                 path = trimmed.slice(5);
+              } else if (lower.startsWith("domain=")) {
+                domain = trimmed.slice(7);
+              } else if (lower === "secure") {
+                secure = true;
               } else if (lower.startsWith("samesite=")) {
                 const val = lower.slice(9);
                 if (val === "lax" || val === "strict" || val === "none") {
@@ -115,6 +123,8 @@ export async function proxy(request: NextRequest) {
               maxAge,
               httpOnly,
               sameSite,
+              domain,
+              secure,
             });
           }
         }
@@ -134,8 +144,10 @@ export async function proxy(request: NextRequest) {
 
   // 3. Sem refresh_token válido ou renovação falhou — limpa cookies e redireciona
   const response = NextResponse.redirect(new URL("/?error=session_expired", request.url));
-  response.cookies.delete("access_token");
-  response.cookies.delete("refresh_token");
+  // Apagar exige o mesmo domínio com que o cookie foi criado (COOKIE_DOMAIN).
+  const cookieDomain = process.env.COOKIE_DOMAIN || undefined;
+  response.cookies.delete({ name: "access_token", path: "/", domain: cookieDomain });
+  response.cookies.delete({ name: "refresh_token", path: "/", domain: cookieDomain });
   return response;
 }
 

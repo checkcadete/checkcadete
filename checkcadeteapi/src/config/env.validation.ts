@@ -38,6 +38,9 @@ export const validationSchema = Joi.object({
   MINIO_SECRET_KEY: Joi.string().required(),
   MINIO_BUCKET: Joi.string().required(),
   MINIO_USE_SSL: Joi.boolean().default(false),
+  STORAGE_PUBLIC_URL: Joi.string().allow('').optional(),
+  COOKIE_DOMAIN: Joi.string().allow('').optional(),
+  COOKIE_SECURE: Joi.boolean().default(false),
 
   KEY_CRYPTO_QR_CODE: Joi.string().required(),
 

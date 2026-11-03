@@ -9,6 +9,7 @@ import { Client } from 'minio';
 export class StorageService {
     private readonly client: Client;
     private readonly bucket: string;
+    private readonly publicUrl?: string;
 
     constructor(
         private readonly config: ConfigService,
@@ -34,6 +35,9 @@ export class StorageService {
         this.bucket = this.config.getOrThrow<string>(
             'storage.bucket',
         );
+        this.publicUrl = this.config
+            .get<string>('storage.publicUrl')
+            ?.replace(/\/+$/, '');
     }
 
     async upload(
@@ -99,16 +103,28 @@ export class StorageService {
         expiresInSeconds = 60 * 60, // 1 hora 
     ): Promise<string> {
         try {
-            return await this.client.presignedGetObject(
+            const url = await this.client.presignedGetObject(
                 this.bucket,
                 objectKey,
                 expiresInSeconds,
             );
+            return this.toPublicUrl(url);
         } catch (error) {
             console.error('Storage presign error:', error);
             throw new InternalServerErrorException(
                 'Não foi possível gerar o endereço da imagem.',
             );
         }
+    }
+
+    /**
+     * Troca a origem interna do link assinado (ex.: "http://minio:9000") pelo
+     * prefixo público. A assinatura continua válida porque o proxy dos
+     * frontends envia o pedido ao MinIO com o Host interno original.
+     */
+    private toPublicUrl(signedUrl: string): string {
+        if (!this.publicUrl) return signedUrl;
+        const { pathname, search } = new URL(signedUrl);
+        return `${this.publicUrl}${pathname}${search}`;
     }
 }

@@ -10,6 +10,14 @@ export default () => ({
     adminFrontendUrl: process.env.ADMIN_FRONTEND_URL,
   },
 
+  // Em produção o app e o admin vivem em subdomínios diferentes: o cookie de
+  // sessão tem de ser do domínio pai (ex.: ".42luanda.com") para os dois o verem.
+  // Sem COOKIE_DOMAIN o cookie fica só no host actual (comportamento local).
+  cookies: {
+    domain: process.env.COOKIE_DOMAIN || undefined,
+    secure: process.env.COOKIE_SECURE === 'true',
+  },
+
   database: {
     url: process.env.DATABASE_URL,
   },
@@ -50,6 +58,10 @@ export default () => ({
     bucket: process.env.MINIO_BUCKET,
     useSsl:
       process.env.MINIO_USE_SSL === 'true',
+    // Prefixo público dos links assinados (ex.: "/storage"). O endpoint interno
+    // ("http://minio:9000") não é acessível pelo browser; os frontends
+    // reencaminham /storage para o MinIO. Vazio = links com o endpoint interno.
+    publicUrl: process.env.STORAGE_PUBLIC_URL || undefined,
   },
   crypto: {
     qrCodeKey: process.env.KEY_CRYPTO_QR_CODE,
