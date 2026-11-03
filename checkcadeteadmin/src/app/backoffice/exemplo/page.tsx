@@ -201,7 +201,7 @@ function DashboardView({
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge variant="brand" icon="Sparkles">
                 CheckCadete Admin v2.0
               </Badge>
@@ -217,7 +217,7 @@ function DashboardView({
               tempo real.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Button variant="outline" iconLeft="RefreshCw" size="sm">
               Atualizar Dados
             </Button>
@@ -317,7 +317,7 @@ function DashboardView({
                 Lista completa de cadetes cadastrados no campus 42 Luanda.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex w-full items-center gap-3 sm:w-auto">
               <Input
                 iconLeft="Search"
                 placeholder="Filtrar por nome..."
@@ -409,9 +409,9 @@ function DashboardView({
 function DesignTokensView() {
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-xl sm:p-8">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <h1 className="flex items-center text-3xl font-black tracking-tight text-white uppercase">
+        <h1 className="flex items-center text-2xl font-black tracking-tight text-white uppercase sm:text-3xl">
           <span className="mr-1 text-[#14E8C4]">_</span>CENTRAL DE DESIGN TOKENS 42
         </h1>
         <p className="mt-2 text-sm text-[#E2D9F3]">
@@ -431,12 +431,12 @@ function DesignTokensView() {
               {Object.entries(SPACING_TOKENS).map(([key, item]) => (
                 <div
                   key={key}
-                  className="bg-secondary/40 border-border flex items-center justify-between border p-2.5"
+                  className="bg-secondary/40 border-border flex items-center justify-between gap-3 border p-2.5"
                 >
-                  <span className="text-text-primary font-mono text-xs font-bold">
+                  <span className="text-text-primary min-w-0 font-mono text-xs font-bold break-all">
                     --spacing-{key} ({item.value})
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-3">
                     <span className="text-text-muted text-xs">{item.px}px</span>
                     <div
                       className="h-4 bg-[#14E8C4]"
@@ -542,9 +542,9 @@ function ComponentsPlaygroundView({
 }) {
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-xl sm:p-8">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <h1 className="flex items-center text-3xl font-black tracking-tight text-white uppercase">
+        <h1 className="flex items-center text-2xl font-black tracking-tight text-white uppercase sm:text-3xl">
           <span className="mr-1 text-[#14E8C4]">_</span>BIBLIOTECA DE COMPONENTES
         </h1>
         <p className="mt-2 text-sm text-[#E2D9F3]">
@@ -685,10 +685,10 @@ function ComponentsPlaygroundView({
 function CadetsManagementView() {
   return (
     <div className="space-y-6">
-      <div className="relative flex flex-col justify-between gap-4 overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-8 text-white shadow-xl sm:flex-row sm:items-center">
+      <div className="relative flex flex-col justify-between gap-4 overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-xl sm:flex-row sm:items-center sm:p-8">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
         <div>
-          <h1 className="flex items-center text-3xl font-black tracking-tight text-white uppercase">
+          <h1 className="flex items-center text-2xl font-black tracking-tight text-white uppercase sm:text-3xl">
             <span className="mr-1 text-[#14E8C4]">_</span>GESTÃO DE CADETES
           </h1>
           <p className="mt-1 text-sm text-[#E2D9F3]">
@@ -727,9 +727,9 @@ function CadetsManagementView() {
 function EventsView() {
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-xl sm:p-8">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <h1 className="flex items-center text-3xl font-black tracking-tight text-white uppercase">
+        <h1 className="flex items-center text-2xl font-black tracking-tight text-white uppercase sm:text-3xl">
           <span className="mr-1 text-[#14E8C4]">_</span>EVENTOS E WORKSHOPS
         </h1>
         <p className="mt-1 text-sm text-[#E2D9F3]">
@@ -775,9 +775,9 @@ function SettingsView({
 }) {
   return (
     <div className="space-y-6">
-      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-8 text-white shadow-xl">
+      <div className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-xl sm:p-8">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <h1 className="flex items-center text-3xl font-black tracking-tight text-white uppercase">
+        <h1 className="flex items-center text-2xl font-black tracking-tight text-white uppercase sm:text-3xl">
           <span className="mr-1 text-[#14E8C4]">_</span>CONFIGURAÇÕES DO SISTEMA
         </h1>
         <p className="mt-1 text-sm text-[#E2D9F3]">
@@ -792,7 +792,7 @@ function SettingsView({
             Alternar entre Light Mode e Dark Mode com paleta baseada na 42 Luanda.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex items-center justify-between p-6">
+        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
             <p className="text-text-primary flex items-center gap-1 text-sm font-black uppercase">
               <span className="text-[#14E8C4]">_</span>Modo Escuro (Dark Mode)

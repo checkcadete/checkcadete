@@ -538,7 +538,7 @@ export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
         </CardContent>
 
         {pagination && pagination.totalPages > 1 && (
-          <div className="border-border/50 flex items-center justify-between gap-3 border-t px-4 py-3">
+          <div className="border-border/50 flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
             <span className="text-text-muted text-xs">
               Página {pagination.page} de {pagination.totalPages} · {pagination.total} convidado(s)
             </span>
@@ -591,7 +591,7 @@ export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
             <div key={g.participantId} className="border-border/60 space-y-2 border p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="text-text-primary text-sm font-black">{g.nome}</p>
-                <p className="text-text-muted text-xs">
+                <p className="text-text-muted min-w-0 text-xs [overflow-wrap:anywhere]">
                   {g.email} · válido até {formatarDataHora(g.expiresAt)}
                 </p>
               </div>

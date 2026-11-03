@@ -269,7 +269,7 @@ export default function CadetComoUsarPage() {
               >
                 <Icon name={activeSession.icon} size="md" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
                   <span
                     className="rounded px-2 py-0.5 text-[9px] font-black uppercase tracking-wider"
@@ -281,7 +281,7 @@ export default function CadetComoUsarPage() {
                     {t(activeSession.badge)}
                   </span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-heading font-black text-ink uppercase tracking-tight">
+                <h2 className="text-lg sm:text-xl font-heading font-black text-ink uppercase tracking-tight break-words">
                   <span style={{ color: activeSession.color }}>_</span>
                   {t(activeSession.title)}
                 </h2>
@@ -334,7 +334,7 @@ export default function CadetComoUsarPage() {
                 >
                   0{step.step}
                 </span>
-                <div className="flex-1 space-y-1">
+                <div className="flex-1 min-w-0 space-y-1">
                   <h3 className="text-xs sm:text-sm font-black text-ink uppercase tracking-wide">
                     {t(step.title)}
                   </h3>
@@ -395,8 +395,8 @@ export default function CadetComoUsarPage() {
                       onClick={() => setExpandedFaqIndex(isOpen ? null : idx)}
                       className="w-full p-3 text-left flex items-center justify-between gap-3 text-xs font-black text-ink uppercase tracking-wide hover:bg-lavender/20 transition-colors"
                     >
-                      <span className="flex items-center gap-2">
-                        <span className="text-turquoise">?</span>
+                      <span className="flex items-center gap-2 min-w-0 break-words">
+                        <span className="text-turquoise shrink-0">?</span>
                         {t(faq.q)}
                       </span>
                       <Icon
@@ -423,7 +423,7 @@ export default function CadetComoUsarPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
               <h3 className="text-xs font-black tracking-wider text-ink uppercase">
                 {t("Precisas de Ajuda Presencial no Campus?")}
               </h3>

@@ -237,7 +237,7 @@ export default function BloqueadosPage() {
               impedidos de se inscrever em eventos e refeições.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Button
               variant="ghost"
               iconLeft="RefreshCw"
@@ -328,7 +328,7 @@ export default function BloqueadosPage() {
                   header: "Utilizador",
                   render: ({ student }) => (
                     <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-md border border-red-500/30 bg-red-500/10">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-red-500/30 bg-red-500/10">
                         {student.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
@@ -342,11 +342,11 @@ export default function BloqueadosPage() {
                           </span>
                         )}
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <div className="text-text-primary font-black">
                           {student.displayName || "Desconhecido"}
                         </div>
-                        <div className="text-text-secondary text-xs font-bold">
+                        <div className="text-text-secondary text-xs font-bold break-all">
                           {student.login || "N/A"}
                         </div>
                       </div>
@@ -367,7 +367,7 @@ export default function BloqueadosPage() {
                   header: "Motivo da Restrição",
                   render: ({ student }) => (
                     <div
-                      className="text-text-muted max-w-[20rem] truncate text-sm font-medium"
+                      className="text-text-muted max-w-[10rem] truncate text-sm font-medium md:max-w-[20rem]"
                       title={student.blockedReason ?? ""}
                     >
                       {student.blockedReason || "—"}

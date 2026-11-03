@@ -11,7 +11,7 @@ export default function CadetMessagesPage() {
   if (messages.length === 0) {
     return (
       <div className="animate-fade-in flex min-h-[50vh] items-center justify-center">
-        <div className="max-w-xl rounded-sm border border-lavender/30 bg-surface p-8 text-center shadow-sm">
+        <div className="max-w-xl rounded-sm border border-lavender/30 bg-surface p-6 sm:p-8 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-lavender/10 text-purple">
             <Icon name="Bell" size="lg" />
           </div>

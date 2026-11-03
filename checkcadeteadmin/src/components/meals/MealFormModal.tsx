@@ -218,8 +218,8 @@ export function MealFormModal({ isOpen, onClose, meal, cursusId, onSaved }: Meal
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-text-primary flex items-center gap-1 text-xs font-black tracking-wider uppercase">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-text-primary flex flex-wrap items-center gap-1 text-xs font-black tracking-wider uppercase">
                 <span className="text-[#14E8C4]">_</span>Foto da refeição
                 <span className="text-text-muted font-normal normal-case">(opcional)</span>
               </p>

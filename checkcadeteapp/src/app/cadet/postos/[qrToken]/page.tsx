@@ -179,7 +179,7 @@ export default function CadetWorkstationByQrPage() {
 
   if (errorMessage || !workstation) {
     return (
-      <div className="max-w-lg mx-auto mt-8 p-8 border border-red-500/30 bg-surface rounded-sm text-center">
+      <div className="max-w-lg mx-auto mt-8 p-6 sm:p-8 border border-red-500/30 bg-surface rounded-sm text-center">
         <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto mb-3">
           <Icon name="AlertCircle" size="lg" />
         </div>
@@ -187,7 +187,7 @@ export default function CadetWorkstationByQrPage() {
           {t("Código QR Inválido")}
         </h2>
         <p className="text-xs text-gray mb-6">{errorMessage}</p>
-        <div className="flex justify-center gap-3">
+        <div className="flex flex-wrap justify-center gap-3">
           <Link
             href="/cadet/location"
             className="px-4 py-2 bg-purple text-white rounded-sm text-xs font-black uppercase hover:bg-purple-deep transition-all"
@@ -212,8 +212,8 @@ export default function CadetWorkstationByQrPage() {
   return (
     <div className="max-w-2xl mx-auto space-y-6 pb-12 animate-fade-in">
       {/* Top Breadcrumb & Navigation */}
-      <div className="flex items-center justify-between text-xs text-gray">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Link href="/cadet/location" className="hover:text-purple flex items-center gap-1">
             <Icon name="ArrowLeft" size="xs" />
             <span>{t("Mapa")}</span>
@@ -221,7 +221,7 @@ export default function CadetWorkstationByQrPage() {
           <span>/</span>
           <span>{workstation.cluster?.name || "Cluster"}</span>
           <span>/</span>
-          <span className="font-mono font-bold text-purple-deep">{workstation.host}</span>
+          <span className="break-all font-mono font-bold text-purple-deep">{workstation.host}</span>
         </div>
 
         <Link
@@ -234,16 +234,16 @@ export default function CadetWorkstationByQrPage() {
       </div>
 
       {/* Main Workstation Card */}
-      <div className="bg-surface border border-lavender/30 rounded-sm p-6 shadow-sm">
+      <div className="bg-surface border border-lavender/30 rounded-sm p-4 sm:p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-lavender/20 pb-4 mb-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="font-heading font-black text-3xl uppercase tracking-tight text-purple-deep">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="min-w-0 break-all font-heading font-black text-2xl sm:text-3xl uppercase tracking-tight text-purple-deep">
                 {workstation.host}
               </h1>
               {getHealthBadge(workstation.health)}
             </div>
-            <p className="text-xs text-gray mt-1 flex items-center gap-2">
+            <p className="text-xs text-gray mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-bold text-purple-deep">
                 {workstation.cluster?.name || "Cluster"}
               </span>
@@ -277,9 +277,9 @@ export default function CadetWorkstationByQrPage() {
 
         {/* Occupancy Status Box */}
         <div className="p-3.5 rounded-sm bg-lavender/10 border border-lavender/20 mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div
-              className={`w-3 h-3 rounded-full ${
+              className={`w-3 h-3 shrink-0 rounded-full ${
                 hasOccupant ? "bg-purple animate-pulse" : "bg-emerald-500"
               }`}
             />
@@ -293,7 +293,7 @@ export default function CadetWorkstationByQrPage() {
                       </span>
                     ) : (
                       <span>
-                        {t("Ocupado por")} <strong className="font-mono">@{workstation.occupancy?.login}</strong>
+                        {t("Ocupado por")} <strong className="font-mono break-all">@{workstation.occupancy?.login}</strong>
                       </span>
                     )}
                   </span>

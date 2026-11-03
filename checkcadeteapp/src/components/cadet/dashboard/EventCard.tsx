@@ -42,7 +42,7 @@ export const EventCard: React.FC<EventCardProps> = ({
     <div className="bg-surface border border-lavender/30 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all flex flex-col rounded-sm overflow-hidden group">
       <div className="h-1.5 w-full bg-turquoise" style={{ backgroundColor: event.color }} />
       <div className="p-5 space-y-4 flex-1">
-        <div className="flex items-start justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <span
             className="text-[10px] font-bold tracking-widest uppercase px-2.5 py-1 text-white rounded"
             style={{ backgroundColor: event.color }}
@@ -54,7 +54,7 @@ export const EventCard: React.FC<EventCardProps> = ({
           </span>
         </div>
 
-        <h3 className="font-heading font-black text-lg text-ink uppercase tracking-tight group-hover:text-purple transition-colors">
+        <h3 className="break-words font-heading font-black text-lg text-ink uppercase tracking-tight group-hover:text-purple transition-colors">
           {event.name}
         </h3>
 

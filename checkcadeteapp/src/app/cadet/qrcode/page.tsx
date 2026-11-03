@@ -114,7 +114,7 @@ export default function CadetQRCodePage() {
   return (
     <div className="animate-fade-in space-y-8 max-w-lg mx-auto pb-10">
       {/* Header / card topo estilo minimalista com cor lavanda #b9aef0 */}
-      <div className="relative overflow-hidden border border-lavender/40 bg-purple p-6 text-white shadow-xl rounded-sm">
+      <div className="relative overflow-hidden border border-lavender/40 bg-purple p-4 sm:p-6 text-white shadow-xl rounded-sm">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5 opacity-90" />
         <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-lavender" />
         <div className="pointer-events-none absolute inset-0 opacity-25 bg-[linear-gradient(115deg,transparent_40%,#b9aef0_40%,#b9aef0_60%,transparent_60%)]" />
@@ -170,14 +170,14 @@ export default function CadetQRCodePage() {
           }}
         />
 
-        <div className="relative z-10 p-6 sm:p-8 space-y-8">
+        <div className="relative z-10 p-4 sm:p-8 space-y-8">
           {/* Profile row */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0">
               <span className="text-xs font-extrabold tracking-[0.2em] text-turquoise uppercase">
                 {t("Escola 42")}
               </span>
-              <h2 className="font-heading font-black text-3xl text-white uppercase mt-1">
+              <h2 className="font-heading font-black text-2xl sm:text-3xl text-white uppercase mt-1 break-words">
                 {user.displayName || user.login}
               </h2>
               <p className="font-mono text-xs text-lavender">
@@ -200,8 +200,8 @@ export default function CadetQRCodePage() {
           </div>
 
           {/* QR Code (imagem gerada pelo backend) */}
-          <div className="bg-white p-6 shadow-inner rounded-sm flex flex-col items-center space-y-4">
-            <div className="p-2 flex items-center justify-center select-none border-4 border-turquoise rounded-sm bg-white w-[232px] h-[232px]">
+          <div className="bg-white p-4 sm:p-6 shadow-inner rounded-sm flex flex-col items-center space-y-4">
+            <div className="p-2 flex items-center justify-center select-none border-4 border-turquoise rounded-sm bg-white w-full max-w-[232px] aspect-square">
               {qrQuery.isLoading ? (
                 <div className="w-full h-full bg-lavender/20 animate-pulse rounded-sm" />
               ) : qrDataUrl ? (

@@ -217,7 +217,7 @@ export default function CadetesPage() {
         <div className="space-y-6">
           {/* Cabeçalho do Cadete */}
           <div className="border-border bg-surface flex flex-col items-start justify-between gap-4 border p-5 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <div className="border-border relative h-16 w-16 shrink-0 overflow-hidden rounded-sm border bg-neutral-200 dark:bg-neutral-800">
                 {activeCadet.imageUrl ? (
                   <Image
@@ -233,8 +233,8 @@ export default function CadetesPage() {
                   </div>
                 )}
               </div>
-              <div>
-                <h2 className="text-text-primary text-xl font-black tracking-tight uppercase">
+              <div className="min-w-0">
+                <h2 className="text-text-primary text-xl font-black tracking-tight break-words uppercase">
                   {activeCadet.displayName || activeCadet.login}
                 </h2>
                 <div className="font-mono text-xs text-[#2E75FF]">@{activeCadet.login}</div>
@@ -278,7 +278,7 @@ export default function CadetesPage() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Lista dos 8 Critérios (Col 1 e 2) */}
             <div className="space-y-3 lg:col-span-2">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-text-primary flex items-center gap-1.5 text-sm font-black tracking-wider uppercase">
                   <span className="text-[#2E75FF]">_</span>
                   Critérios de Acesso (Política Agosto 2025)
@@ -300,8 +300,8 @@ export default function CadetesPage() {
                     key={c.id || c.code || c.article}
                     className="flex items-start justify-between gap-3 p-3.5 text-xs"
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Icon
                           name={c.passed ? "CheckCircle2" : "XCircle"}
                           size="sm"
@@ -426,7 +426,7 @@ export default function CadetesPage() {
                         key={s.id}
                         className="border-border bg-surface space-y-1 border p-3 text-xs"
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-text-primary font-bold">
                             {SANCTION_TYPE_LABEL[s.type]}
                           </span>
@@ -488,8 +488,8 @@ export default function CadetesPage() {
                 <div className="text-text-muted p-6 text-center">Nenhuma reserva encontrada.</div>
               ) : (
                 reservations.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between p-3">
-                    <div>
+                  <div key={r.id} className="flex items-center justify-between gap-2 p-3">
+                    <div className="min-w-0">
                       <span className="text-text-primary font-bold">
                         {formatLuanda(r.startsAt)} às {formatLuandaTime(r.endsAt)}
                       </span>
@@ -559,7 +559,7 @@ export default function CadetesPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-primary mb-1 block font-black tracking-wider uppercase">
                 Data de Expiração (Opcional)
@@ -584,7 +584,7 @@ export default function CadetesPage() {
             </div>
           </div>
 
-          <div className="border-border flex justify-end gap-2 border-t pt-2">
+          <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">
             <Button
               variant="ghost"
               size="sm"

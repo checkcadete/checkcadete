@@ -36,7 +36,7 @@ export function PsGamesTab({ games, isLoading }: PsGamesTabProps) {
           </p>
         </div>
 
-        <div className="relative min-w-[240px]">
+        <div className="relative sm:min-w-[240px]">
           <Icon
             name="Search"
             size="xs"

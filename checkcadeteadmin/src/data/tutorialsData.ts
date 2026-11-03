@@ -376,7 +376,7 @@ export const TUTORIALS: ModuleTutorial[] = [
       {
         time: 0,
         label: "Visão Geral da Cantina & Turnos",
-        description: "Contadores de serviço, histórico e seleção de Almoço ou Jantar.",
+        description: "Contadores de serviço, histórico e seleção do tipo de refeição.",
       },
       {
         time: 25,

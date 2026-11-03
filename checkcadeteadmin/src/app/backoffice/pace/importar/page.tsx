@@ -127,7 +127,7 @@ export default function PaceImportPage() {
                 setIsDragging(false);
                 pickFile(e.dataTransfer.files?.[0]);
               }}
-              className={`flex w-full flex-col items-center justify-center gap-2 border-2 border-dashed p-10 text-center transition-colors ${
+              className={`flex w-full flex-col items-center justify-center gap-2 border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${
                 isDragging
                   ? "border-module-accent bg-module-accent/10"
                   : "border-border hover:border-module-accent/60"
@@ -135,7 +135,7 @@ export default function PaceImportPage() {
             >
               <Icon name="Upload" size="xl" className="text-text-muted" />
               {file ? (
-                <span className="text-text-primary text-sm font-black">
+                <span className="text-text-primary text-sm font-black break-all">
                   {file.name}{" "}
                   <span className="text-text-muted font-normal">
                     ({Math.ceil(file.size / 1024)} KB)

@@ -202,7 +202,7 @@ export function WorkstationsMapTab({
             placeholder="Procurar posto ou cadete..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="bg-background border-border text-text-primary placeholder:text-text-secondary/60 focus:border-module-accent rounded-sm border px-3 py-1.5 text-xs outline-hidden"
+            className="bg-background border-border text-text-primary placeholder:text-text-secondary/60 focus:border-module-accent min-w-0 flex-1 rounded-sm border px-3 sm:flex-none py-1.5 text-xs outline-hidden"
           />
         </div>
       </div>
@@ -299,7 +299,7 @@ function WorkstationCard({
   return (
     <div
       onClick={onClick}
-      className={`group relative flex min-h-19.5 cursor-pointer flex-col justify-between rounded-sm border p-2.5 transition-all duration-200 select-none ${healthStyle(workstation.health).card}`}
+      className={`group relative flex min-h-19.5 min-w-0 cursor-pointer flex-col justify-between rounded-sm border p-2.5 transition-all duration-200 select-none ${healthStyle(workstation.health).card}`}
     >
       {/* Top line: host & icons */}
       <div className="flex items-start justify-between gap-1">

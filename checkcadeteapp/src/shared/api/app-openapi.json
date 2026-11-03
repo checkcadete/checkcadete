@@ -41,7 +41,7 @@
     },
     "/api/v1/auth/admin/login": {
       "get": {
-        "description": "Somente utilizadores STAFF concluem este fluxo. Estudantes recebem 403 no callback.",
+        "description": "Somente contas STAFF/ADMIN e super admins concluem este fluxo. Estudantes recebem 403 no callback.",
         "operationId": "adminLogin",
         "parameters": [],
         "responses": {
@@ -86,7 +86,7 @@
             "description": "Código OAuth inválido, expirado ou já utilizado."
           },
           "403": {
-            "description": "Conta estudante tentou entrar no painel administrativo."
+            "description": "Conta estudante (que não é super admin) tentou entrar no painel administrativo."
           }
         },
         "summary": "Callback OAuth do Intra",
@@ -199,6 +199,41 @@
           }
         ],
         "summary": "Estado de bloqueio do utilizador autenticado",
+        "tags": [
+          "Utilizadores"
+        ]
+      }
+    },
+    "/api/v1/users/photo-proxy": {
+      "get": {
+        "description": "Devolve a foto de um utilizador alojada em cdn.intra.42.fr. O CDN exige o token da Intra, que o browser não consegue enviar num <img>, por isso o backend vai buscá-la com o token do utilizador autenticado.",
+        "operationId": "getIntraPhoto",
+        "parameters": [
+          {
+            "name": "url",
+            "required": true,
+            "in": "query",
+            "description": "URL da foto devolvido em imageUrl.",
+            "schema": {
+              "example": "https://cdn.intra.42.fr/users/0b17ce1c95a5334ae3afe6c26ea6e1b1/dcaliqui.jpg",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "URL inválido ou fora do CDN da Intra."
+          },
+          "404": {
+            "description": "Foto não disponível no Intra."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Foto de perfil da Intra",
         "tags": [
           "Utilizadores"
         ]
@@ -536,6 +571,651 @@
         "summary": "Gerar PDF dos QR Codes dos estudantes",
         "tags": [
           "Utilizadores"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "description": "Da mais recente para a mais antiga; inclui unreadCount (para o sino).",
+        "operationId": "notificationsList",
+        "parameters": [
+          {
+            "name": "app",
+            "required": true,
+            "in": "query",
+            "description": "APP = checkcadeteapp; ADMIN = checkcadeteadmin.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP",
+                "ADMIN"
+              ]
+            }
+          },
+          {
+            "name": "unread",
+            "required": false,
+            "in": "query",
+            "description": "true = só as não lidas.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "perPage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "As minhas notificações",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "operationId": "notificationsUnreadCount",
+        "parameters": [
+          {
+            "name": "app",
+            "required": true,
+            "in": "query",
+            "description": "APP = checkcadeteapp; ADMIN = checkcadeteadmin.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP",
+                "ADMIN"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Nº de notificações por ler",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/stream": {
+      "get": {
+        "description": "Eventos \"notification\" (a notificação criada) e \"heartbeat\". new EventSource(url, { withCredentials: true }).",
+        "operationId": "notificationsStream",
+        "parameters": [
+          {
+            "name": "app",
+            "required": true,
+            "in": "query",
+            "description": "APP = checkcadeteapp; ADMIN = checkcadeteadmin.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP",
+                "ADMIN"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Notificações novas em tempo real (SSE)",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "operationId": "notificationsReadAll",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationAppQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Marcar todas como lidas",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/settings": {
+      "get": {
+        "description": "Tipos silenciados, horário de silêncio e a lista de tipos que posso receber.",
+        "operationId": "notificationsGetSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "As minhas preferências",
+        "tags": [
+          "Notificações"
+        ]
+      },
+      "put": {
+        "description": "Os tipos silenciados e o horário de silêncio só afectam o push; o centro de notificações recebe tudo.",
+        "operationId": "notificationsUpdateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Alterar as minhas preferências",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/push/public-key": {
+      "get": {
+        "description": "Usada em pushManager.subscribe({ applicationServerKey }). enabled=false: o servidor não tem Web Push.",
+        "operationId": "notificationsPublicKey",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Chave pública VAPID",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/push/subscriptions": {
+      "post": {
+        "description": "Enviar o resultado de pushManager.subscribe(). Repetir sem problema (actualiza).",
+        "operationId": "notificationsSubscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribePushDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Utilizador não autenticado."
+          },
+          "403": {
+            "description": "app=ADMIN só para STAFF/ADMIN."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Registar este dispositivo",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/push/subscriptions/remove": {
+      "post": {
+        "description": "Chamar ao terminar a sessão ou quando o utilizador desactiva as notificações.",
+        "operationId": "notificationsUnsubscribe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsubscribePushDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Remover este dispositivo",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/push/test": {
+      "post": {
+        "operationId": "notificationsTest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationAppQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "Utilizador não autenticado."
+          },
+          "503": {
+            "description": "Web Push não configurado no servidor."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Enviar um push de teste para os meus dispositivos",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/notifications/{notificationId}/read": {
+      "post": {
+        "operationId": "notificationsRead",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Utilizador não autenticado."
+          }
+        },
+        "security": [
+          {
+            "accessTokenCookie": []
+          }
+        ],
+        "summary": "Marcar como lida",
+        "tags": [
+          "Notificações"
+        ]
+      }
+    },
+    "/api/v1/access/catalog": {
+      "get": {
+        "operationId": "AccessController_catalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Catálogo de áreas."
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Só o super admin (variável SUPER_ADMINS)."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Áreas do painel e níveis disponíveis (VIEW/MANAGE)",
+        "tags": [
+          "Controlo de acesso"
+        ]
+      }
+    },
+    "/api/v1/access/staff": {
+      "get": {
+        "operationId": "AccessController_listStaff",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Pesquisa por login ou nome.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de staff."
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Só o super admin (variável SUPER_ADMINS)."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Lista o staff com acesso ao painel e as respectivas permissões",
+        "tags": [
+          "Controlo de acesso"
+        ]
+      }
+    },
+    "/api/v1/access/users/{login}": {
+      "get": {
+        "operationId": "AccessController_getUser",
+        "parameters": [
+          {
+            "name": "login",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "jdoe",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Só o super admin (variável SUPER_ADMINS)."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Acesso de um utilizador pelo login",
+        "tags": [
+          "Controlo de acesso"
+        ]
+      }
+    },
+    "/api/v1/access/users/{login}/permissions": {
+      "put": {
+        "description": "Envia a lista completa: as áreas que não constarem ficam sem acesso. Lista vazia retira tudo.",
+        "operationId": "AccessController_setPermissions",
+        "parameters": [
+          {
+            "name": "login",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "jdoe",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPermissionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Só o super admin (variável SUPER_ADMINS)."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Substitui as permissões de um STAFF",
+        "tags": [
+          "Controlo de acesso"
+        ]
+      }
+    },
+    "/api/v1/access/users/{login}/role": {
+      "patch": {
+        "operationId": "AccessController_setRole",
+        "parameters": [
+          {
+            "name": "login",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "jdoe",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Só o super admin (variável SUPER_ADMINS)."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Promove a ADMIN (acesso total) ou despromove a STAFF",
+        "tags": [
+          "Controlo de acesso"
+        ]
+      }
+    },
+    "/api/v1/access/audit": {
+      "get": {
+        "operationId": "AccessController_listAudit",
+        "parameters": [
+          {
+            "name": "login",
+            "required": false,
+            "in": "query",
+            "description": "Só alterações feitas por ou a este login.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          },
+          {
+            "name": "perPage",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 30,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Só o super admin (variável SUPER_ADMINS)."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Histórico de alterações de acesso",
+        "tags": [
+          "Controlo de acesso"
         ]
       }
     },
@@ -5580,7 +6260,7 @@
             "description": "Não autenticado."
           },
           "403": {
-            "description": "Sem permissão. Requer STAFF ou ADMIN."
+            "description": "Sem permissão na área Relatórios."
           }
         },
         "security": [
@@ -5671,7 +6351,7 @@
             "description": "Não autenticado."
           },
           "403": {
-            "description": "Sem permissão. Requer STAFF ou ADMIN."
+            "description": "Sem permissão na área Relatórios."
           }
         },
         "security": [
@@ -5745,7 +6425,7 @@
             "description": "Não autenticado."
           },
           "403": {
-            "description": "Sem permissão. Requer STAFF ou ADMIN."
+            "description": "Sem permissão na área Relatórios."
           }
         },
         "security": [
@@ -5832,7 +6512,7 @@
             "description": "Não autenticado."
           },
           "403": {
-            "description": "Sem permissão. Requer STAFF ou ADMIN."
+            "description": "Sem permissão na área Relatórios."
           }
         },
         "security": [
@@ -5915,7 +6595,7 @@
             "description": "Não autenticado."
           },
           "403": {
-            "description": "Sem permissão. Requer STAFF ou ADMIN."
+            "description": "Sem permissão na área Relatórios."
           }
         },
         "security": [
@@ -5924,6 +6604,166 @@
           }
         ],
         "summary": "Ranking e distribuição de avaliações de refeições",
+        "tags": [
+          "Relatórios"
+        ]
+      }
+    },
+    "/api/v1/reports/meals/recipients": {
+      "get": {
+        "description": "Uma linha por estudante, com as refeições recebidas por tipo e por mês, o total, a primeira e a última. Inclui o nível e a situação no cursus, lidos da Intra. Base do relatório em PDF e do CSV de resumo.",
+        "operationId": "ReportsController_getMealsRecipients",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Início do período (ISO 8601). Conta a data em que a refeição foi servida.",
+            "schema": {
+              "example": "2026-08-01T00:00:00.000+01:00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Fim do período (ISO 8601). Máximo de 366 dias depois de \"from\".",
+            "schema": {
+              "example": "2026-09-30T23:59:59.999+01:00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursusId",
+            "required": false,
+            "in": "query",
+            "description": "Cursus das refeições. Também é o cursus usado para o nível e a situação na Intra.",
+            "schema": {
+              "default": 21,
+              "example": 21,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Só refeições deste tipo.",
+            "schema": {
+              "enum": [
+                "BREAKFAST",
+                "MORNING_SNACK",
+                "LUNCH",
+                "AFTERNOON_SNACK",
+                "DINNER"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumo por estudante."
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Sem permissão na área Relatórios."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Estudantes que receberam refeições no período",
+        "tags": [
+          "Relatórios"
+        ]
+      }
+    },
+    "/api/v1/reports/meals/receptions": {
+      "get": {
+        "description": "Uma linha por refeição recebida, ordenadas pela data da refeição. Base do CSV de detalhe.",
+        "operationId": "ReportsController_getMealsReceptions",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Início do período (ISO 8601). Conta a data em que a refeição foi servida.",
+            "schema": {
+              "example": "2026-08-01T00:00:00.000+01:00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Fim do período (ISO 8601). Máximo de 366 dias depois de \"from\".",
+            "schema": {
+              "example": "2026-09-30T23:59:59.999+01:00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursusId",
+            "required": false,
+            "in": "query",
+            "description": "Cursus das refeições. Também é o cursus usado para o nível e a situação na Intra.",
+            "schema": {
+              "default": 21,
+              "example": 21,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "description": "Só refeições deste tipo.",
+            "schema": {
+              "enum": [
+                "BREAKFAST",
+                "MORNING_SNACK",
+                "LUNCH",
+                "AFTERNOON_SNACK",
+                "DINNER"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "login",
+            "required": false,
+            "in": "query",
+            "description": "Só as refeições de um estudante.",
+            "schema": {
+              "example": "temanuel",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de refeições recebidas."
+          },
+          "401": {
+            "description": "Não autenticado."
+          },
+          "403": {
+            "description": "Sem permissão na área Relatórios."
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          }
+        ],
+        "summary": "Detalhe das refeições recebidas no período",
         "tags": [
           "Relatórios"
         ]
@@ -6319,7 +7159,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6400,7 +7240,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6436,7 +7276,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6482,7 +7322,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6528,7 +7368,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6574,7 +7414,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6619,7 +7459,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6655,7 +7495,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6702,7 +7542,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6737,7 +7577,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6781,7 +7621,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6814,7 +7654,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6850,7 +7690,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6877,7 +7717,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6903,7 +7743,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6937,7 +7777,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -6983,7 +7823,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7009,7 +7849,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7043,7 +7883,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7088,7 +7928,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7114,7 +7954,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7149,7 +7989,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7184,7 +8024,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7245,7 +8085,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7291,7 +8131,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7360,7 +8200,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7395,7 +8235,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7440,7 +8280,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7500,7 +8340,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7534,7 +8374,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7580,7 +8420,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7606,7 +8446,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7641,7 +8481,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7705,7 +8545,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área PlayStation (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -7762,7 +8602,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -7818,7 +8658,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -7875,7 +8715,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -7942,7 +8782,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -7999,7 +8839,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -8056,7 +8896,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -8113,7 +8953,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -8170,7 +9010,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -8227,7 +9067,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -8284,7 +9124,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos."
           }
         },
         "security": [
@@ -8311,7 +9151,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8337,7 +9177,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8371,7 +9211,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8416,7 +9256,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8509,7 +9349,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8543,7 +9383,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8580,7 +9420,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8615,7 +9455,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8659,7 +9499,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8705,7 +9545,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8740,7 +9580,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8796,7 +9636,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8852,7 +9692,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8888,7 +9728,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8915,7 +9755,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8951,7 +9791,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -8975,7 +9815,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           },
           "503": {
             "description": "Intra indisponível."
@@ -9130,7 +9970,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -9166,7 +10006,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -9212,7 +10052,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -9258,7 +10098,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -9304,7 +10144,7 @@
             "description": "Utilizador não autenticado."
           },
           "403": {
-            "description": "Apenas STAFF ou ADMIN."
+            "description": "Sem permissão na área Postos (VIEW para consultar, MANAGE para alterar)."
           }
         },
         "security": [
@@ -9400,7 +10240,7 @@
     },
     "/api/v1/workstations/stream": {
       "get": {
-        "description": "Server-Sent Events. Eventos: \"health\" (estado do posto mudou), \"occupancy\" (alguém entrou/saiu) e \"heartbeat\". No browser: new EventSource(url, { withCredentials: true }).",
+        "description": "Server-Sent Events. Eventos: \"health\" (estado do posto mudou), \"occupancy\" (alguém entrou/saiu), \"ticket\" (um ticket mudou: novo, estado, +1, atribuição, comentário, fecho automático), \"suspect\" (só staff: posto marcado/desmarcado como suspeito) e \"heartbeat\". Notas internas e suspeitos só chegam a STAFF/ADMIN. No browser: new EventSource(url, { withCredentials: true }).",
         "operationId": "wsLiveStream",
         "parameters": [
           {
@@ -9426,7 +10266,7 @@
             "accessTokenCookie": []
           }
         ],
-        "summary": "Actualizações do mapa em tempo real (SSE)",
+        "summary": "Actualizações em tempo real (SSE)",
         "tags": [
           "Postos e Helpdesk"
         ]
@@ -9761,7 +10601,11 @@
     "title": "API CheckCadete",
     "description": "Solução Digital Integrada para Gestão de Presença e Refeições na Escola 42 luanda",
     "version": "1.0",
-    "contact": {}
+    "contact": {
+      "name": "António Teca",
+      "url": "https://github.com/antoniotecadev",
+      "email": "antonioteca@hotmail.com"
+    }
   },
   "tags": [],
   "servers": [],
@@ -9887,6 +10731,31 @@
             "type": "string",
             "example": "2026-09-14T21:09:35.518Z",
             "description": "Data da última atualização efectuada no registo."
+          },
+          "isSuperAdmin": {
+            "type": "boolean",
+            "example": false,
+            "description": "Super admin (variável SUPER_ADMINS): acesso total e gestão de acessos em /access."
+          },
+          "canAccessAdmin": {
+            "type": "boolean",
+            "example": true,
+            "description": "Pode entrar no painel administrativo (STAFF, ADMIN ou super admin)."
+          },
+          "permissions": {
+            "type": "object",
+            "example": {
+              "MEALS": "MANAGE",
+              "REPORTS": "VIEW"
+            },
+            "description": "Permissões efectivas por área (VIEW/MANAGE). ADMIN e super admins têm todas; estudantes {}.",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "VIEW",
+                "MANAGE"
+              ]
+            }
           }
         },
         "required": [
@@ -9902,7 +10771,10 @@
           "isBlocked",
           "lastLoginAt",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "isSuperAdmin",
+          "canAccessAdmin",
+          "permissions"
         ]
       },
       "AuthRefreshResponseDto": {
@@ -10280,6 +11152,183 @@
           "success",
           "data"
         ]
+      },
+      "NotificationAppQueryDto": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "APP",
+              "ADMIN"
+            ],
+            "description": "APP = checkcadeteapp; ADMIN = checkcadeteadmin."
+          }
+        },
+        "required": [
+          "app"
+        ]
+      },
+      "UpdateNotificationSettingsDto": {
+        "type": "object",
+        "properties": {
+          "mutedTypes": {
+            "example": [
+              "WS_SUSPECT_DETECTED"
+            ],
+            "description": "Tipos sem push (continuam no centro de notificações). Lista completa: substitui a anterior.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quietHoursStart": {
+            "type": "object",
+            "example": "22:00",
+            "nullable": true,
+            "description": "Início do silêncio (hora de Luanda). null = sem silêncio."
+          },
+          "quietHoursEnd": {
+            "type": "object",
+            "example": "07:00",
+            "nullable": true
+          }
+        }
+      },
+      "PushSubscriptionKeysDto": {
+        "type": "object",
+        "properties": {
+          "p256dh": {
+            "type": "string",
+            "description": "subscription.toJSON().keys.p256dh"
+          },
+          "auth": {
+            "type": "string",
+            "description": "subscription.toJSON().keys.auth"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ]
+      },
+      "SubscribePushDto": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "APP",
+              "ADMIN"
+            ],
+            "description": "APP = checkcadeteapp; ADMIN = checkcadeteadmin."
+          },
+          "endpoint": {
+            "type": "string",
+            "description": "subscription.endpoint (URL do serviço de push do browser)."
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushSubscriptionKeysDto"
+          },
+          "userAgent": {
+            "type": "string",
+            "description": "navigator.userAgent, para o utilizador reconhecer o dispositivo."
+          }
+        },
+        "required": [
+          "app",
+          "endpoint",
+          "keys"
+        ]
+      },
+      "UnsubscribePushDto": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "subscription.endpoint a remover (ex.: ao terminar a sessão)."
+          }
+        },
+        "required": [
+          "endpoint"
+        ]
+      },
+      "PermissionItemDto": {
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string",
+            "enum": [
+              "STUDENTS",
+              "MEALS",
+              "EVENTS",
+              "MANAGED_EVENTS",
+              "PACE",
+              "PLAYSTATION",
+              "WORKSTATIONS",
+              "VISIT_FEEDBACK",
+              "REPORTS"
+            ],
+            "example": "MEALS"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "VIEW",
+              "MANAGE"
+            ],
+            "example": "MANAGE"
+          }
+        },
+        "required": [
+          "area",
+          "level"
+        ]
+      },
+      "SetPermissionsDto": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "description": "Lista completa das permissões. As áreas que não constarem ficam sem acesso.",
+            "example": [
+              {
+                "area": "MEALS",
+                "level": "MANAGE"
+              },
+              {
+                "area": "REPORTS",
+                "level": "VIEW"
+              }
+            ],
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionItemDto"
+            }
+          }
+        },
+        "required": [
+          "permissions"
+        ]
+      },
+      "SetRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "ADMIN"
+            ],
+            "description": "ADMIN = acesso total; STAFF = só as permissões dadas."
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "Object": {
+        "type": "object",
+        "properties": {}
       },
       "EventResponseDto": {
         "type": "object",
@@ -11684,12 +12733,12 @@
           },
           "checkedInAt": {
             "type": "object",
-            "example": "2026-10-15T12:55:32.430Z",
+            "example": "2026-11-03T18:20:24.229Z",
             "description": "Data de check-in do participante."
           },
           "checkedOutAt": {
             "type": "object",
-            "example": "2026-10-15T12:55:32.430Z",
+            "example": "2026-11-03T18:20:24.229Z",
             "description": "Data de check-out do participante."
           },
           "emailInviteSentAt": {
@@ -12133,10 +13182,6 @@
             "example": true
           }
         }
-      },
-      "Object": {
-        "type": "object",
-        "properties": {}
       },
       "CreateReservationDto": {
         "type": "object",

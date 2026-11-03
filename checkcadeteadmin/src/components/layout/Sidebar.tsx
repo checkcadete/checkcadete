@@ -55,7 +55,7 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-[#3E1C7E] bg-brand-purple text-white shadow-2xl transition-transform duration-300 ease-in-out lg:static lg:z-auto lg:translate-x-0 ${
+        className={`fixed top-0 bottom-0 left-0 z-50 flex w-64 flex-col border-r border-[#3E1C7E] bg-brand-purple text-white shadow-2xl transition-transform duration-300 ease-in-out lg:sticky lg:z-auto lg:h-screen lg:shrink-0 lg:translate-x-0 ${
           isOpenMobile ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >

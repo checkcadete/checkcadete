@@ -297,7 +297,7 @@ export function WorkstationsInventoryTab({
 
           {/* Pagination */}
           {pagination && pagination.totalPages > 1 && (
-            <div className="border-border text-text-secondary flex items-center justify-between border-t p-3 text-xs">
+            <div className="border-border text-text-secondary flex flex-wrap items-center justify-between gap-2 border-t p-3 text-xs">
               <span>
                 A mostrar página {pagination.page} de {pagination.totalPages} ({pagination.total}{" "}
                 postos)
@@ -364,7 +364,7 @@ export function WorkstationsInventoryTab({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-secondary mb-1 block text-[10px] font-bold uppercase">
                 Fila:
@@ -469,7 +469,7 @@ export function WorkstationsInventoryTab({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-secondary mb-1 block text-[10px] font-bold uppercase">
                 Número de Filas:

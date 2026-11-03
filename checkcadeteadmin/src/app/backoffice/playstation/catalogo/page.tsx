@@ -291,11 +291,11 @@ export default function CatalogoPage() {
       />
 
       {/* Navegação entre Separadores do Catálogo */}
-      <div className="border-border flex gap-2 border-b text-xs font-black uppercase">
+      <div className="border-border flex gap-2 overflow-x-auto border-b text-xs font-black uppercase">
         <button
           type="button"
           onClick={() => setActiveTab("consoles")}
-          className={`flex cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 transition-colors ${
+          className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 whitespace-nowrap transition-colors ${
             activeTab === "consoles"
               ? "text-text-primary border-[#2E75FF]"
               : "text-text-secondary hover:text-text-primary border-transparent"
@@ -308,7 +308,7 @@ export default function CatalogoPage() {
         <button
           type="button"
           onClick={() => setActiveTab("games")}
-          className={`flex cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 transition-colors ${
+          className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 whitespace-nowrap transition-colors ${
             activeTab === "games"
               ? "text-text-primary border-[#2E75FF]"
               : "text-text-secondary hover:text-text-primary border-transparent"
@@ -321,7 +321,7 @@ export default function CatalogoPage() {
         <button
           type="button"
           onClick={() => setActiveTab("blackouts")}
-          className={`flex cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 transition-colors ${
+          className={`flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 whitespace-nowrap transition-colors ${
             activeTab === "blackouts"
               ? "text-text-primary border-[#2E75FF]"
               : "text-text-secondary hover:text-text-primary border-transparent"
@@ -345,7 +345,7 @@ export default function CatalogoPage() {
       {/* ========================================================= */}
       {activeTab === "consoles" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-text-muted text-xs">
               As reservas são sempre feitas por consola. Pelo menos uma consola deve estar activa.
             </span>
@@ -438,7 +438,7 @@ export default function CatalogoPage() {
       {/* ========================================================= */}
       {activeTab === "games" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-text-muted text-xs">
               Catálogo de jogos aprovados (Art. 6.º). Jogos inactivos deixam de estar disponíveis
               para reserva.
@@ -541,7 +541,7 @@ export default function CatalogoPage() {
       {/* ========================================================= */}
       {activeTab === "blackouts" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-text-muted text-xs">
               Bloqueios para exames e eventos obrigatórios (Art. 4.º-e). Cancela reservas que
               coincidam com o período.
@@ -653,7 +653,7 @@ export default function CatalogoPage() {
             />
           </div>
 
-          <div className="border-border flex justify-end gap-2 border-t pt-2">
+          <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">
             <Button
               variant="ghost"
               size="sm"
@@ -699,7 +699,7 @@ export default function CatalogoPage() {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
               <Input
                 label="Categoria"
@@ -741,7 +741,7 @@ export default function CatalogoPage() {
             />
           </div>
 
-          <div className="border-border flex justify-end gap-2 border-t pt-2">
+          <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">
             <Button
               variant="ghost"
               size="sm"
@@ -786,7 +786,7 @@ export default function CatalogoPage() {
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
                 Data de Início *
@@ -811,7 +811,7 @@ export default function CatalogoPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
                 Data de Fim *
@@ -849,7 +849,7 @@ export default function CatalogoPage() {
             />
           </div>
 
-          <div className="border-border flex justify-end gap-2 border-t pt-2">
+          <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">
             <Button
               variant="ghost"
               size="sm"

@@ -42,17 +42,19 @@ export function MealRatings({ meals }: { meals: RawMeal[] }) {
           key={meal.id}
           className="hover:bg-secondary/40 flex items-center rounded-lg border border-transparent p-3 transition-colors hover:border-[#3E1C7E]"
         >
-          <div className="mr-4 flex h-10 w-10 items-center justify-center rounded border border-[#14E8C4]/20 bg-[#5B21C4]/20 text-[#14E8C4]">
+          <div className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#14E8C4]/20 bg-[#5B21C4]/20 text-[#14E8C4] sm:mr-4">
             <Icon name="Coffee" size="md" />
           </div>
-          <div className="flex-1 space-y-1">
-            <p className="text-text-primary text-sm font-black uppercase">{meal.name}</p>
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-text-primary text-sm font-black break-words uppercase">
+              {meal.name}
+            </p>
             <p className="text-text-secondary text-xs font-bold uppercase">
               {meal.type} • {meal.quantity} porções
               {meal.nbr_ratings > 0 && ` • ${meal.nbr_ratings} avaliações`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-2 flex shrink-0 items-center gap-2">
             <div className="flex items-center gap-0.5">
               {Array.from({ length: 5 }).map((_, i) => (
                 <Icon

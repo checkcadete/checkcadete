@@ -88,7 +88,7 @@ export const EventsSection: React.FC = () => {
           ))}
         </div>
       ) : isErrorEvents ? (
-        <div className="bg-surface border border-rose-200/50 rounded-sm p-8 text-center text-gray space-y-3">
+        <div className="bg-surface border border-rose-200/50 rounded-sm p-6 sm:p-8 text-center text-gray space-y-3">
           <p className="font-bold text-sm text-rose-600">{t("Erro ao carregar eventos do campus.")}</p>
           <button
             onClick={() => refetchEvents()}
@@ -108,7 +108,7 @@ export const EventsSection: React.FC = () => {
           ))}
         </div>
       ) : (
-        <div className="bg-surface border border-lavender/30 rounded-sm p-8 text-center text-gray">
+        <div className="bg-surface border border-lavender/30 rounded-sm p-6 sm:p-8 text-center text-gray">
           <p className="font-bold text-sm">{t("Nenhum evento encontrado nesta categoria.")}</p>
         </div>
       )}

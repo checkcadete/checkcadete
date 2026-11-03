@@ -221,7 +221,7 @@ export default function NotificationSettingsPage() {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex shrink-0 flex-wrap items-center gap-3">
                 {pushState === "enabled" ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-400">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
@@ -359,7 +359,7 @@ export default function NotificationSettingsPage() {
 
                 return (
                   <div key={t.type} className="flex items-center justify-between gap-4 py-3.5">
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 space-y-0.5">
                       <p className="text-text-primary text-xs font-bold">{t.label}</p>
                       <p className="text-text-secondary text-[11px] leading-relaxed">
                         {t.description}

@@ -276,9 +276,9 @@ export class IntraService {
     );
   }
 
-  async getCursus(userId: string, cursusId: number, role: Role): Promise<IntraCursusDetails[]> {
+  async getCursus(userId: string, userLogin: string, cursusId: number, role: Role): Promise<IntraCursusDetails[]> {
     const accessToken = await this.getValidAccessToken(userId);
-    return this.intraClient.getCursus(accessToken, cursusId, role);
+    return this.intraClient.getCursus(accessToken, userLogin, cursusId, role);
   }
 
   async getCursusUsers(

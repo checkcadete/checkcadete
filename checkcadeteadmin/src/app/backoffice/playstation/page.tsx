@@ -245,7 +245,7 @@ export default function PlaystationTodayPage() {
       {/* Devoluções em Atraso (Secção em Destaque Vermelho) */}
       {dashboard && dashboard.overdueReturns.length > 0 && (
         <Card className="space-y-3 border-2 border-red-500 bg-red-500/5 p-4 sm:p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-black text-red-600 uppercase dark:text-red-400">
               <Icon name="AlertTriangle" size="sm" />
               <span>Devoluções em Atraso ({dashboard.overdueReturns.length})</span>
@@ -261,7 +261,7 @@ export default function PlaystationTodayPage() {
                 key={res.id}
                 className="flex flex-col justify-between gap-3 p-3.5 text-xs sm:flex-row sm:items-center"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-sm bg-neutral-200 dark:bg-neutral-800">
                     {res.user?.imageUrl ? (
                       <Image
@@ -277,8 +277,8 @@ export default function PlaystationTodayPage() {
                       </div>
                     )}
                   </div>
-                  <div>
-                    <div className="text-text-primary font-black uppercase">
+                  <div className="min-w-0">
+                    <div className="text-text-primary font-black break-words uppercase">
                       {res.user?.displayName || res.user?.login} (@{res.user?.login})
                     </div>
                     <div className="text-text-muted text-[11px]">
@@ -287,7 +287,7 @@ export default function PlaystationTodayPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="destructive"
                     size="sm"
@@ -320,8 +320,8 @@ export default function PlaystationTodayPage() {
                   className="border-border bg-surface flex flex-col justify-between space-y-4 border p-5"
                 >
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
                         <Icon name="Gamepad2" size="sm" className="text-[#2E75FF]" />
                         <span className="text-text-primary font-black tracking-wide uppercase">
                           {c.name}
@@ -413,7 +413,7 @@ export default function PlaystationTodayPage() {
 
       {/* Reservas Agendadas para Hoje */}
       <div className="space-y-3 pt-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-text-primary flex items-center gap-2 text-base font-black tracking-wider uppercase">
             <span className="text-[#2E75FF]">_</span>
             Reservas de Hoje ({dashboard?.upcomingToday.length ?? 0})
@@ -441,8 +441,8 @@ export default function PlaystationTodayPage() {
                       key={res.id}
                       className="flex flex-col justify-between gap-3 p-3.5 text-xs sm:p-4 md:flex-row md:items-center"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="bg-secondary border-border min-w-[70px] border px-2.5 py-1.5 text-center">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="bg-secondary border-border min-w-[70px] shrink-0 border px-2.5 py-1.5 text-center">
                           <span className="text-text-primary block font-mono text-sm font-black">
                             {formatLuandaTime(res.startsAt)}
                           </span>
@@ -467,8 +467,8 @@ export default function PlaystationTodayPage() {
                           )}
                         </div>
 
-                        <div>
-                          <div className="text-text-primary flex items-center gap-2 font-black uppercase">
+                        <div className="min-w-0">
+                          <div className="text-text-primary flex flex-wrap items-center gap-x-2 font-black uppercase">
                             <span>{res.user?.displayName || res.user?.login}</span>
                             <span className="text-text-muted font-mono font-normal">
                               @{res.user?.login}
@@ -480,7 +480,7 @@ export default function PlaystationTodayPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <ReservationBadge status={res.status} />
                         <Button
                           variant="ghost"
@@ -517,7 +517,7 @@ export default function PlaystationTodayPage() {
       {/* Faltas por Marcar */}
       {dashboard && dashboard.awaitingNoShow.length > 0 && (
         <Card className="space-y-3 border border-amber-500/40 bg-amber-500/5 p-4">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="flex items-center gap-2 font-black text-amber-700 uppercase dark:text-amber-400">
               <Icon name="AlertTriangle" size="xs" />
               Tolerância de Levantamento Expirada ({dashboard.awaitingNoShow.length})
@@ -530,7 +530,7 @@ export default function PlaystationTodayPage() {
           <div className="divide-border bg-surface border-border divide-y border">
             {dashboard.awaitingNoShow.map((res) => (
               <div key={res.id} className="flex items-center justify-between gap-3 p-3 text-xs">
-                <div>
+                <div className="min-w-0">
                   <span className="text-text-primary font-black uppercase">
                     {res.user?.displayName || res.user?.login} (@{res.user?.login})
                   </span>

@@ -243,3 +243,8 @@ h1, h2, h3, h4 {
   .spinner { animation: none; }
   .animate-fade-in { animation: none; }
 }
+
+/* Espaço para o indicador "home" do iPhone sob a barra de navegação inferior */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

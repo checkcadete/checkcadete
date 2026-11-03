@@ -66,7 +66,7 @@ export function Header({
 
       <div className="flex h-16 items-center justify-between px-4 sm:px-8">
         {/* Left section */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -76,14 +76,14 @@ export function Header({
           >
             <Icon name="Menu" size="md" />
           </Button>
-          <h2 className="text-text-primary flex items-center text-sm font-black tracking-tight uppercase sm:text-base md:text-lg">
-            <span className="mr-1 text-[#14E8C4]">_</span>
-            {activeTitle}
+          <h2 className="text-text-primary flex min-w-0 items-center text-sm font-black tracking-tight uppercase sm:text-base md:text-lg">
+            <span className="mr-1 shrink-0 text-[#14E8C4]">_</span>
+            <span className="truncate">{activeTitle}</span>
           </h2>
         </div>
 
         {/* Right section */}
-        <div className="flex items-center gap-2 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
           {/* Theme Toggle Button */}
           <Tooltip content={isDarkMode ? "Modo Claro" : "Modo Escuro"}>
             <Button
@@ -123,7 +123,7 @@ export function Header({
 
             {isProfileMenuOpen && (
               <div
-                className="animate-slide-down border-border bg-surface absolute top-[calc(100%+14px)] right-0 z-[var(--z-dropdown)] w-72 overflow-hidden rounded-2xl border shadow-xl"
+                className="animate-slide-down border-border bg-surface absolute top-[calc(100%+14px)] right-0 z-[var(--z-dropdown)] w-72 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border shadow-xl"
                 role="menu"
                 aria-label="Menu de perfil"
               >

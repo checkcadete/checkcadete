@@ -302,7 +302,7 @@ function CheckOutModalInner({
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-text-primary text-base font-black tracking-wide uppercase">
+                <div className="text-text-primary text-base font-black tracking-wide break-words uppercase">
                   {reservation.user?.displayName || reservation.user?.login}
                 </div>
                 <div className="font-mono text-xs text-[#2E75FF]">@{reservation.user?.login}</div>
@@ -334,7 +334,7 @@ function CheckOutModalInner({
             {/* Critérios de Acesso do Titular */}
             {detail?.eligibility && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="text-text-primary font-black tracking-wider uppercase">
                     Critérios de Acesso (Art. 3.º)
                   </span>
@@ -366,7 +366,7 @@ function CheckOutModalInner({
                       key={c.id || c.code || c.article}
                       className="border-border/30 flex items-start justify-between gap-2 border-b py-1 last:border-0"
                     >
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
                         <Icon
                           name={c.passed ? "CheckCircle2" : "XCircle"}
                           size="xs"
@@ -399,7 +399,7 @@ function CheckOutModalInner({
                           : "border-red-500/30 bg-red-500/10 text-red-500"
                       }`}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
                         <span className="text-text-primary font-bold">
                           {p.user.displayName || p.user.login}
                         </span>

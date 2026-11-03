@@ -50,7 +50,7 @@ export function Modal({
   // O portal sai para o <body>, fora do wrapper do módulo: sem reaplicar o
   // escopo o modal voltava ao acento por omissão.
   const moduleScope = useModuleScope();
-  const hasCustomMaxWidth = /(^|\s)(sm:|md:|lg:|xl:)?max-w-\[/.test(className);
+  const hasCustomMaxWidth = /(^|\s)(sm:|md:|lg:|xl:)?max-w-/.test(className);
   const sizeClass = size ? MODAL_SIZES[size] : hasCustomMaxWidth ? "" : "sm:max-w-[32rem]";
 
   useEffect(() => {
@@ -77,7 +77,7 @@ export function Modal({
       role="dialog"
     >
       <div
-        className={`animate-slide-up bg-surface text-text-primary border-module-accent/40 relative flex max-h-[90vh] w-full flex-col overflow-hidden border-2 shadow-2xl ${sizeClass} ${className}`}
+        className={`animate-slide-up bg-surface text-text-primary border-module-accent/40 relative flex max-h-[90dvh] w-full flex-col overflow-hidden border-2 shadow-2xl ${sizeClass} ${className}`}
         style={{
           clipPath: "polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%)",
           ...panelStyle,
@@ -89,8 +89,8 @@ export function Modal({
 
         {/* Modal Header */}
         <div className="border-border bg-module-deep flex items-start justify-between gap-4 border-b p-4 text-white sm:p-5">
-          <div>
-            <h2 className="flex items-center gap-1 text-sm font-black tracking-tight text-white uppercase sm:text-base">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-1 text-sm font-black tracking-tight break-words text-white uppercase sm:text-base">
               <span className="text-module-deep-accent">_</span>
               {title}
             </h2>
@@ -103,7 +103,7 @@ export function Modal({
             size="sm"
             onClick={onClose}
             aria-label="Fechar modal"
-            className="text-module-deep-accent hover:bg-module-mid/40 p-1!"
+            className="text-module-deep-accent hover:bg-module-mid/40 shrink-0 p-1!"
           >
             <Icon name="X" size="sm" className="text-white" />
           </Button>

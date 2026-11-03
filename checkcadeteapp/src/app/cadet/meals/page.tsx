@@ -55,7 +55,9 @@ type MealFilter = "ALL" | MealType;
 const FILTERS: MealFilter[] = [
   "ALL",
   MealType.BREAKFAST,
+  MealType.MORNING_SNACK,
   MealType.LUNCH,
+  MealType.AFTERNOON_SNACK,
   MealType.DINNER,
 ];
 
@@ -132,6 +134,30 @@ function PaginationControls({
     </div>
   );
 }
+
+// Regras da copa mostradas no aviso da página de refeições.
+const COPA_RULES = [
+  {
+    icon: "Refrigerator",
+    title: "Marmitas no Frigorífico",
+    text: "Obrigatoriamente armazenadas dentro do frigorífico com NOME e DATA. Marmitas deixadas fora do frigorífico serão descartadas imediatamente para evitar riscos biológicos.",
+  },
+  {
+    icon: "Tag",
+    title: "Lancheiras Identificadas",
+    text: "Devem estar obrigatoriamente identificadas com o NOME do(a) cadete. Lancheiras sem identificação serão descartadas pelo staff.",
+  },
+  {
+    icon: "UtensilsCrossed",
+    title: "Uso Exclusivo da Copa",
+    text: "Espaço estritamente para refeições. É proibido usar a copa para jogos ou computadores pessoais (utilizar a zona de descompressão ou biblioteca).",
+  },
+  {
+    icon: "SprayCan",
+    title: "Regra 'Usou, Limpou!'",
+    text: "Lavar copos, pratos, talheres e bases após o uso e manter a bancada limpa. Convivência ordeira e sem ruído excessivo no refeitório.",
+  },
+];
 
 export default function CadetMealsPage() {
   const queryClient = useQueryClient();
@@ -304,7 +330,7 @@ export default function CadetMealsPage() {
         <div className="bg-42-stripe h-1.5 w-full shrink-0" />
         <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-turquoise" />
 
-        <header className="shrink-0 flex items-start justify-between gap-4 border-b border-lavender/30 px-6 py-4">
+        <header className="shrink-0 flex items-start justify-between gap-4 border-b border-lavender/30 px-4 sm:px-6 py-4">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-widest text-purple bg-lavender/20 inline-block px-2.5 py-1 rounded-sm">
               {t(MEAL_TYPE_LABELS[selectedMeal.type])}
@@ -331,7 +357,7 @@ export default function CadetMealsPage() {
         >
           {/* Secção 1: detalhes e a minha avaliação */}
           <section className="flex flex-col lg:min-h-0" aria-label={t("Detalhes da refeição")}>
-            <form onSubmit={submitReview} className="flex-1 lg:overflow-y-auto p-6 space-y-5">
+            <form onSubmit={submitReview} className="flex-1 lg:overflow-y-auto p-4 sm:p-6 space-y-5">
               <MealImage
                 meal={selectedMeal}
                 className="w-full aspect-[16/9] object-cover rounded-sm"
@@ -481,7 +507,7 @@ export default function CadetMealsPage() {
 
           {/* Secção 2: avaliações da comunidade */}
           <section className="flex flex-col lg:min-h-0" aria-labelledby="meal-reviews-title">
-            <div className="shrink-0 flex items-center justify-between px-6 pt-6 pb-3">
+            <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-6 pb-3">
               <h4
                 id="meal-reviews-title"
                 className="text-[11px] font-bold uppercase tracking-widest text-purple"
@@ -493,7 +519,7 @@ export default function CadetMealsPage() {
               </span>
             </div>
 
-            <div className="flex-1 lg:overflow-y-auto px-6 pb-4">
+            <div className="flex-1 lg:overflow-y-auto px-4 sm:px-6 pb-4">
               {reviewsQuery.isLoading ? (
                 <div className="space-y-2">
                   <div className="h-16 rounded-sm bg-lavender/10 animate-pulse" />
@@ -546,7 +572,7 @@ export default function CadetMealsPage() {
             </div>
 
             {(reviewsQuery.data?.pagination.totalPages ?? 0) > 1 && (
-              <div className="shrink-0 border-t border-lavender/30 px-6 py-3">
+              <div className="shrink-0 border-t border-lavender/30 px-4 sm:px-6 py-3">
                 <PaginationControls
                   pagination={reviewsQuery.data?.pagination}
                   onChange={setReviewsPage}
@@ -557,7 +583,7 @@ export default function CadetMealsPage() {
 
           {/* Secção 3: estudantes que já receberam a refeição */}
           <section className="flex flex-col lg:min-h-0 bg-lavender/5" aria-labelledby="meal-receptions-title">
-            <div className="shrink-0 flex items-center justify-between px-6 pt-6 pb-3">
+            <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-6 pb-3">
               <h4
                 id="meal-receptions-title"
                 className="text-[11px] font-bold uppercase tracking-widest text-purple"
@@ -569,7 +595,7 @@ export default function CadetMealsPage() {
               </span>
             </div>
 
-            <div className="flex-1 lg:overflow-y-auto px-6 pb-4">
+            <div className="flex-1 lg:overflow-y-auto px-4 sm:px-6 pb-4">
               {receptionsQuery.isLoading ? (
                 <div className="space-y-2">
                   <div className="h-12 rounded-sm bg-lavender/10 animate-pulse" />
@@ -625,7 +651,7 @@ export default function CadetMealsPage() {
             </div>
 
             {(receptionsQuery.data?.pagination.totalPages ?? 0) > 1 && (
-              <div className="shrink-0 border-t border-lavender/30 px-6 py-3">
+              <div className="shrink-0 border-t border-lavender/30 px-4 sm:px-6 py-3">
                 <PaginationControls
                   pagination={receptionsQuery.data?.pagination}
                   onChange={setReceptionsPage}
@@ -661,116 +687,104 @@ export default function CadetMealsPage() {
         </div>
       </div>
 
-      {/* Banner Oficial: Regras da Copa & Refeitório da 42 Luanda */}
-      <div className="relative overflow-hidden bg-purple-deep border border-lavender/30 rounded-sm p-4 sm:p-5 text-white shadow-md clip-42-corner-sm">
-        <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1" />
-        <div className="absolute top-0 bottom-0 left-0 w-1 bg-turquoise" />
+      {/* Aviso oficial: regras da copa e do refeitório */}
+      <section
+        aria-labelledby="copa-rules-title"
+        className="relative overflow-hidden rounded-sm border border-lavender/40 bg-surface shadow-sm"
+      >
+        <div className="absolute top-0 bottom-0 left-0 w-1 bg-amber-500" />
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-lavender/20">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-turquoise/20 text-turquoise">
-              <Icon name="AlertTriangle" size="xs" />
+        <div className="flex flex-col gap-3 p-4 pl-5 sm:flex-row sm:items-center sm:justify-between sm:p-5 sm:pl-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-amber-200 bg-amber-50 text-amber-600">
+              <Icon name="AlertTriangle" size="sm" />
             </span>
-            <div>
-              <span className="text-[10px] font-black tracking-widest text-turquoise uppercase">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold tracking-widest text-amber-700 uppercase">
                 {t("AVISO IMPORTANTE • 42 LUANDA")}
-              </span>
-              <h2 className="text-sm font-heading font-black text-white uppercase tracking-tight">
+              </p>
+              <h2
+                id="copa-rules-title"
+                className="font-heading text-sm font-black tracking-tight text-ink uppercase break-words"
+              >
                 {t("Regras da Copa, Refeitório & Armazenamento de Alimentos")}
               </h2>
             </div>
           </div>
-          <div className="flex items-center gap-2 self-start sm:self-auto">
-            <span className="rounded bg-lavender/20 px-2.5 py-1 text-[10px] font-mono font-bold text-turquoise">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:pl-0">
+            <span className="inline-flex items-center gap-1.5 rounded-sm border border-lavender/40 bg-lavender/10 px-2.5 py-1 font-mono text-[11px] font-bold text-purple-deep">
+              <Icon name="Clock" size="xs" className="text-purple" />
               7h30 — 18h00
             </span>
             <button
               type="button"
               onClick={() => setShowRulesNotice((prev) => !prev)}
-              className="text-xs font-bold text-lavender hover:text-white underline cursor-pointer"
+              aria-expanded={showRulesNotice}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-sm border border-purple/30 px-2.5 py-1 text-[11px] font-bold text-purple transition-colors hover:bg-purple hover:text-white"
             >
               {showRulesNotice ? t("Recolher") : t("Ver Regras")}
+              <Icon
+                name="ChevronDown"
+                size="xs"
+                className={`transition-transform ${showRulesNotice ? "rotate-180" : ""}`}
+              />
             </button>
           </div>
         </div>
 
         {showRulesNotice && (
-          <div className="pt-3 space-y-3 text-xs leading-relaxed text-lavender">
-            <div className="bg-white/5 border border-white/10 rounded-sm p-3">
-              <p className="font-bold text-white text-xs mb-1 flex items-center gap-1.5">
-                <span className="text-turquoise">ℹ️</span>
-                {t("3 Tipos de Refeição (7h30 às 18h00) & Responsabilidade do Cadete:")}
-              </p>
-              <p className="text-[11px] text-lavender">
-                {t(
-                  "O campus disponibiliza 3 tipos de refeições diárias: Pequeno-almoço, Almoço e Jantar (período: 7h30 às 18h00). ATENÇÃO: A partir do momento em que as refeições entram na copa ou são recolhidas, a sua guarda, acondicionamento e conservação são da inteira responsabilidade do cadete.",
-                )}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px]">
-              <div className="bg-white/5 border border-white/10 rounded-sm p-2.5 space-y-1">
-                <div className="font-black text-turquoise uppercase flex items-center gap-1.5">
-                  <span>🍱</span> {t("Marmitas no Frigorífico")}
-                </div>
-                <p className="text-gray-200">
-                  {t(
-                    "Obrigatoriamente armazenadas dentro do frigorífico com NOME e DATA. Marmitas deixadas fora do frigorífico serão descartadas imediatamente para evitar riscos biológicos.",
-                  )}
+          <div className="space-y-3 border-t border-lavender/30 p-4 pl-5 text-xs leading-relaxed sm:p-5 sm:pl-6">
+            <div className="flex gap-3 rounded-sm border border-lavender/30 bg-lavender/10 p-3">
+              <Icon name="Info" size="sm" className="mt-0.5 text-purple" />
+              <div className="min-w-0">
+                <p className="mb-1 text-xs font-bold text-ink">
+                  {t("5 Tipos de Refeição (7h30 às 18h00) & Responsabilidade do Cadete:")}
                 </p>
-              </div>
-
-              <div className="bg-white/5 border border-white/10 rounded-sm p-2.5 space-y-1">
-                <div className="font-black text-turquoise uppercase flex items-center gap-1.5">
-                  <span>🎒</span> {t("Lancheiras Identificadas")}
-                </div>
-                <p className="text-gray-200">
+                <p className="text-[11px] text-gray-600">
                   {t(
-                    "Devem estar obrigatoriamente identificadas com o NOME do(a) cadete. Lancheiras sem identificação serão descartadas pelo staff.",
-                  )}
-                </p>
-              </div>
-
-              <div className="bg-white/5 border border-white/10 rounded-sm p-2.5 space-y-1">
-                <div className="font-black text-turquoise uppercase flex items-center gap-1.5">
-                  <span>🍽️</span> {t("Uso Exclusivo da Copa")}
-                </div>
-                <p className="text-gray-200">
-                  {t(
-                    "Espaço estritamente para refeições. É proibido usar a copa para jogos ou computadores pessoais (utilizar a zona de descompressão ou biblioteca).",
-                  )}
-                </p>
-              </div>
-
-              <div className="bg-white/5 border border-white/10 rounded-sm p-2.5 space-y-1">
-                <div className="font-black text-turquoise uppercase flex items-center gap-1.5">
-                  <span>🧹</span> {t("Regra 'Usou, Limpou!'")}
-                </div>
-                <p className="text-gray-200">
-                  {t(
-                    "Lavar copos, pratos, talheres e bases após o uso e manter a bancada limpa. Convivência ordeira e sem ruído excessivo no refeitório.",
+                    "O campus disponibiliza 5 tipos de refeições diárias: Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar (período: 7h30 às 18h00). ATENÇÃO: A partir do momento em que as refeições entram na copa ou são recolhidas, a sua guarda, acondicionamento e conservação são da inteira responsabilidade do cadete.",
                   )}
                 </p>
               </div>
             </div>
 
-            <div className="border-t border-lavender/20 pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[10px] text-amber-300">
-              <span className="flex items-center gap-1">
-                <Icon name="ShieldAlert" size="xs" />
+            <ul className="grid grid-cols-1 gap-2 text-[11px] md:grid-cols-2">
+              {COPA_RULES.map((rule) => (
+                <li
+                  key={rule.title}
+                  className="flex gap-3 rounded-sm border border-lavender/30 bg-surface p-3"
+                >
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-purple/10 text-purple">
+                    <Icon name={rule.icon} size="sm" />
+                  </span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-black tracking-wide text-purple-deep uppercase">
+                      {t(rule.title)}
+                    </p>
+                    <p className="text-gray-600">{t(rule.text)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <div className="flex flex-col justify-between gap-2 border-t border-lavender/30 pt-3 text-[11px] sm:flex-row sm:items-center">
+              <span className="flex items-start gap-1.5 font-semibold text-rose-700">
+                <Icon name="ShieldAlert" size="xs" className="mt-0.5" />
                 {t(
                   "Incumprimento sujeita a TIGs, suspensões e dedução de pontos na avaliação coletiva de todos.",
                 )}
               </span>
               <Link
                 href="/cadet/como-usar"
-                className="text-turquoise hover:underline font-bold tracking-wider uppercase shrink-0"
+                className="inline-flex shrink-0 items-center gap-1 font-bold tracking-wider text-purple uppercase hover:underline"
               >
-                {t("Ver Guia Completo")} →
+                {t("Ver Guia Completo")}
+                <Icon name="ArrowRight" size="xs" />
               </Link>
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
         {isLoadingMeals && (

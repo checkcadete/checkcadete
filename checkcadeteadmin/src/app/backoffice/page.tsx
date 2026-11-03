@@ -337,11 +337,11 @@ export default function BackofficePage() {
                     const percentOfSubs = t.percentage;
                     return (
                       <div key={t.type}>
-                        <div className="mb-2 flex items-end justify-between">
-                          <span className="text-text-primary text-sm font-black uppercase">
+                        <div className="mb-2 flex items-end justify-between gap-2">
+                          <span className="text-text-primary text-sm min-w-0 font-black break-words uppercase">
                             {t.type}
                           </span>
-                          <span className="text-text-secondary text-xs font-bold">
+                          <span className="text-text-secondary shrink-0 text-xs font-bold">
                             {t.received} escolhas ({percentOfSubs}%)
                           </span>
                         </div>

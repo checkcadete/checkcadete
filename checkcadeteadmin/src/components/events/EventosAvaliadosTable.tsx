@@ -219,7 +219,7 @@ export function EventosAvaliadosTable({ avaliacoes, onAbrirEvento }: EventosAval
               variant="underlined"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex">
             <span className="text-text-muted text-[10px] font-black tracking-wider uppercase">
               De
             </span>

@@ -126,7 +126,7 @@ function Step({
         <span className="bg-module-deep text-module-deep-accent flex h-7 w-7 shrink-0 items-center justify-center text-sm font-black">
           {number}
         </span>
-        <div>
+        <div className="min-w-0">
           <h3 className="text-text-primary text-sm font-black uppercase">{title}</h3>
           <p className="text-text-muted text-xs">{hint}</p>
         </div>
@@ -335,7 +335,7 @@ function RuleForm({
         hint="Quem tiver um pace MAIOR do que este número perde as refeições."
       >
         <div className="flex items-center gap-3">
-          <div className="w-28">
+          <div className="w-28 shrink-0">
             <Input
               id="pace-rule-max"
               type="number"
@@ -347,7 +347,7 @@ function RuleForm({
             />
           </div>
           {Number.isInteger(pace) && pace > 0 && (
-            <p className="text-text-secondary text-sm">
+            <p className="text-text-secondary min-w-0 text-sm">
               Pace {pace} ou menos:{" "}
               <strong className="text-emerald-600 dark:text-emerald-400">recebe</strong>
               {" · "}Pace {pace + 1} ou mais: <strong className="text-red-500">não recebe</strong>
@@ -430,7 +430,7 @@ function RuleForm({
 
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      <div className="border-border flex justify-end gap-3 border-t pt-4">
+      <div className="border-border flex flex-wrap justify-end gap-3 border-t pt-4">
         <Button variant="ghost" size="sm" onClick={onClose} disabled={isSaving}>
           Cancelar
         </Button>

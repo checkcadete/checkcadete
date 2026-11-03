@@ -376,7 +376,7 @@ export default function MedidasPage() {
 
       {/* Paginação */}
       {pagination && pagination.totalPages > 1 && (
-        <div className="text-text-muted flex items-center justify-between pt-2 text-xs">
+        <div className="text-text-muted flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
           <div>
             A mostrar página <strong>{pagination.page}</strong> de{" "}
             <strong>{pagination.totalPages}</strong> (total: {pagination.total})
@@ -435,7 +435,7 @@ export default function MedidasPage() {
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Input
                 label="Cadete (Login) *"
@@ -461,7 +461,7 @@ export default function MedidasPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
                 Gravidade *
@@ -498,7 +498,7 @@ export default function MedidasPage() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
                 Data de Início
@@ -537,7 +537,7 @@ export default function MedidasPage() {
             </label>
           </div>
 
-          <div className="border-border flex justify-end gap-2 border-t pt-2">
+          <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">
             <Button
               variant="ghost"
               size="sm"
@@ -596,7 +596,7 @@ export default function MedidasPage() {
             />
           </div>
 
-          <div className="border-border flex justify-end gap-2 border-t pt-2">
+          <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">
             <Button
               variant="ghost"
               size="sm"

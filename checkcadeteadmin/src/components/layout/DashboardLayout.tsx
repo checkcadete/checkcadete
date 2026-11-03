@@ -287,7 +287,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   return (
     <ModuleScopeProvider scope={moduleScope}>
       <div
-        className={`${moduleScope} pattern-dashboard bg-background text-text-primary relative min-h-screen overflow-hidden`}
+        className={`${moduleScope} pattern-dashboard bg-background text-text-primary relative min-h-screen overflow-x-clip`}
       >
         <TopProgressBar isLoading={isLoading} />
         <NotificationUrlListener />

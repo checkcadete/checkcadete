@@ -48,7 +48,7 @@ export class CoursesController {
         type: CourseListResponseDto,
     })
     @CacheTTL(300000) // 5 minutos em milissegundos
-    async findAll(@CurrentUser() user: { id: string, cursusId: number, role: Role },) {
-        return this.coursesService.findAll(user.id, user.cursusId, user.role);
+    async findAll(@CurrentUser() user: { id: string, login: string, cursusId: number, role: Role },) {
+        return this.coursesService.findAll(user.id, user.login, user.cursusId, user.role);
     }
 }

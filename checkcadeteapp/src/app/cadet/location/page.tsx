@@ -342,9 +342,9 @@ export default function CadetLocationPage() {
           </button>
 
           {user?.login && (
-            <div className="self-start sm:self-auto px-3 py-1.5 rounded-sm bg-turquoise/15 border border-turquoise/40 text-xs font-mono text-purple-deep flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-turquoise animate-pulse" />
-              <span>@{user.login}</span>
+            <div className="self-start sm:self-auto px-3 py-1.5 rounded-sm bg-turquoise/15 border border-turquoise/40 text-xs font-mono text-purple-deep flex items-center gap-1.5 min-w-0">
+              <span className="w-2 h-2 shrink-0 rounded-full bg-turquoise animate-pulse" />
+              <span className="break-all">@{user.login}</span>
             </div>
           )}
         </div>
@@ -367,8 +367,8 @@ export default function CadetLocationPage() {
                 }`}
               >
                 <Icon name="Monitor" size="xs" className={isSelected ? "text-turquoise" : "text-gray"} />
-                <span>_{c.name}</span>
-                <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-xs ${isSelected ? "bg-white/20" : "bg-surface"}`}>
+                <span className="break-all">_{c.name}</span>
+                <span className={`text-[10px] font-mono shrink-0 px-1.5 py-0.2 rounded-xs ${isSelected ? "bg-white/20" : "bg-surface"}`}>
                   {c.available}/{c.totalWorkstations}
                 </span>
               </button>
@@ -529,7 +529,7 @@ function CadetStationCard({
   return (
     <div
       onClick={onClick}
-      className={`relative p-3 rounded-sm cursor-pointer transition-all duration-200 flex flex-col justify-between select-none min-h-[84px] group border ${getCardStyle()}`}
+      className={`relative p-3 rounded-sm cursor-pointer transition-all duration-200 flex flex-col justify-between select-none min-w-0 min-h-[84px] group border ${getCardStyle()}`}
     >
       {/* Top line: Host & Status icon */}
       <div className="flex items-center justify-between gap-1">
@@ -551,9 +551,9 @@ function CadetStationCard({
       {/* Center: Cadet Login or Free label */}
       <div className="my-2">
         {isOccupied ? (
-          <div className="font-mono text-xs font-extrabold truncate text-purple-deep flex items-center gap-1">
-            <span className="text-turquoise font-black">@</span>
-            <span className={isCurrentUser ? "text-purple font-black underline" : ""}>
+          <div className="font-mono text-xs font-extrabold truncate text-purple-deep flex items-center gap-1 min-w-0">
+            <span className="text-turquoise font-black shrink-0">@</span>
+            <span className={`truncate ${isCurrentUser ? "text-purple font-black underline" : ""}`}>
               {isCurrentUser ? "O TEU LUGAR" : workstation.occupancy?.login}
             </span>
           </div>

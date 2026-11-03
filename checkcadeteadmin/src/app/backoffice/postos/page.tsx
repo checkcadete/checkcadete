@@ -226,7 +226,7 @@ export default function PostosBackofficePage() {
       <PushActivationBanner />
 
       {/* Main Tabs Navigation */}
-      <div className="border-border flex flex-wrap border-b text-xs font-black tracking-wider uppercase">
+      <div className="border-border flex overflow-x-auto border-b text-xs font-black tracking-wider uppercase">
         {[
           { id: "painel", label: "Visão Geral", icon: "Home" },
           { id: "mapa", label: "Mapa dos Clusters", icon: "Monitor" },
@@ -239,7 +239,7 @@ export default function PostosBackofficePage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as ActiveTab)}
-              className={`flex items-center gap-2 border-b-2 px-5 py-3 transition-all ${
+              className={`flex shrink-0 items-center gap-2 border-b-2 px-5 py-3 whitespace-nowrap transition-all ${
                 isActive
                   ? "border-module-accent text-module-accent bg-module-accent/5 font-extrabold"
                   : "text-text-secondary hover:text-text-primary hover:border-border border-transparent"

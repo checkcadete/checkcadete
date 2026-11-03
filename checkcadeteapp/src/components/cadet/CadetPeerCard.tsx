@@ -58,8 +58,8 @@ export function CadetPeerCard({ student }: CadetPeerCardProps) {
 
         {/* Informações Principais do Cadete */}
         <div className="mb-4">
-          <h3 className="font-heading font-black text-xl text-ink uppercase tracking-tight group-hover:text-purple transition-colors flex items-center gap-1.5">
-            <span className="text-turquoise font-mono text-base">_</span>
+          <h3 className="font-heading font-black text-xl text-ink uppercase tracking-tight group-hover:text-purple transition-colors flex items-center gap-1.5 min-w-0 break-all">
+            <span className="text-turquoise font-mono text-base shrink-0">_</span>
             {student.login}
           </h3>
           <p className="text-xs text-gray font-medium truncate w-full mt-0.5">

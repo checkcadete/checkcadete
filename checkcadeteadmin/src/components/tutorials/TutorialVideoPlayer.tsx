@@ -329,7 +329,7 @@ export function TutorialVideoPlayer({ tutorial, onComplete }: TutorialVideoPlaye
       )}
 
       {/* Top Header Chrome */}
-      <div className="border-border/60 flex items-center justify-between border-b bg-[#100D26] px-4 py-3 text-white">
+      <div className="border-border/60 flex items-center justify-between gap-2 border-b bg-[#100D26] px-4 py-3 text-white">
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1.5">
             <span className="h-3 w-3 rounded-full bg-red-500/80 shadow-xs" />
@@ -343,7 +343,7 @@ export function TutorialVideoPlayer({ tutorial, onComplete }: TutorialVideoPlaye
         </div>
 
         {/* Portuguese Audio Indicator & Badges */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2.5">
           {/* Animated Portuguese Voice Badge */}
           <div className="hidden items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-0.5 text-xs font-bold text-emerald-400 sm:flex">
             <span className="relative flex h-2 w-2">
@@ -454,7 +454,7 @@ export function TutorialVideoPlayer({ tutorial, onComplete }: TutorialVideoPlaye
           </div>
         ) : (
           /* Interactive Layout Simulation */
-          <div className="relative flex h-full w-full flex-col justify-between p-6 sm:p-8">
+          <div className="relative flex h-full w-full flex-col justify-between p-3 sm:p-8">
             <div
               className="pointer-events-none absolute inset-0 opacity-20"
               style={{
@@ -466,17 +466,17 @@ export function TutorialVideoPlayer({ tutorial, onComplete }: TutorialVideoPlaye
             />
 
             {/* Simulated UI Top Bar of the Module */}
-            <div className="relative z-10 flex items-center justify-between rounded-xl border border-white/10 bg-black/50 p-3.5 backdrop-blur-md">
-              <div className="flex items-center gap-3">
+            <div className="relative z-10 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/50 p-3.5 backdrop-blur-md">
+              <div className="flex min-w-0 items-center gap-3">
                 <div
                   className="flex h-9 w-9 items-center justify-center rounded-lg shadow-md"
                   style={{ backgroundColor: `${tutorial.color}25` }}
                 >
                   <Icon name={tutorial.icon} size="sm" style={{ color: tutorial.color }} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black tracking-widest text-white uppercase">
+                    <span className="truncate text-xs font-black tracking-widest text-white uppercase">
                       {tutorial.title}
                     </span>
                     <span
@@ -690,7 +690,7 @@ export function TutorialVideoPlayer({ tutorial, onComplete }: TutorialVideoPlaye
         </div>
 
         {/* Right: Audio Mute, Speed, Captions, Fullscreen */}
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {/* Mute / Audio toggle */}
           <button
             onClick={toggleMute}
@@ -802,7 +802,7 @@ export function TutorialVideoPlayer({ tutorial, onComplete }: TutorialVideoPlaye
 
       {/* Chapter Track Pills under the Video */}
       <div className="border-border/60 border-t bg-[#080517] p-4">
-        <div className="mb-2.5 flex items-center justify-between">
+        <div className="mb-2.5 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[10px] font-black tracking-widest text-white/60 uppercase">
             Capítulos com Explicação Detalhada (Clique para saltar com o áudio)
           </span>

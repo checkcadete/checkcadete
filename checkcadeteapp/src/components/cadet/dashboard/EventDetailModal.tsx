@@ -58,12 +58,12 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-purple-deep/80 backdrop-blur-sm p-4">
-      <div className="bg-surface max-w-lg w-full max-h-[90vh] shadow-2xl animate-fade-in rounded-sm overflow-hidden relative">
+      <div className="bg-surface max-w-lg w-full max-h-[90dvh] shadow-2xl animate-fade-in rounded-sm overflow-hidden relative">
         <div className="bg-42-stripe h-1.5 w-full" />
         <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-turquoise" />
 
-        <div className="p-6 space-y-5 overflow-y-auto max-h-[calc(90vh-1.5rem)]">
-          <div className="flex items-start justify-between">
+        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto max-h-[calc(90dvh-1.5rem)]">
+          <div className="flex items-start justify-between gap-2">
             <span
               className="text-[10px] font-bold tracking-widest uppercase px-2.5 py-1 text-white rounded"
               style={{ backgroundColor: event.color }}
@@ -79,7 +79,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             </button>
           </div>
 
-          <h3 className="font-heading font-black text-2xl text-ink uppercase tracking-tight">
+          <h3 className="break-words font-heading font-black text-xl sm:text-2xl text-ink uppercase tracking-tight">
             {event.name}
           </h3>
 
@@ -88,34 +88,34 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           </div>
 
           <div className="bg-lavender/10 border border-lavender/30 rounded-sm p-4 space-y-3 font-mono text-xs">
-            <div className="flex justify-between items-center">
-              <span className="text-purple/80 flex items-center gap-1.5">
+            <div className="flex justify-between items-center gap-3">
+              <span className="shrink-0 text-purple/80 flex items-center gap-1.5">
                 <Icon name="MapPin" size="xs" /> {t("Local:")}
               </span>
-              <span className="font-black text-purple">{event.location}</span>
+              <span className="min-w-0 break-words text-right font-black text-purple">{event.location}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-purple/80 flex items-center gap-1.5">
+            <div className="flex justify-between items-center gap-3">
+              <span className="shrink-0 text-purple/80 flex items-center gap-1.5">
                 <Icon name="Users" size="xs" /> {t("Participantes:")}
               </span>
               <span className="font-bold text-purple">{maxPeopleLabel}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-purple/80 flex items-center gap-1.5">
+            <div className="flex justify-between items-center gap-3">
+              <span className="shrink-0 text-purple/80 flex items-center gap-1.5">
                 <Icon name="Users" size="xs" /> {t("Capacidade:")}
               </span>
               <span className="font-bold text-purple">{capacityLabel}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-purple/80 flex items-center gap-1.5">
+            <div className="flex justify-between items-center gap-3">
+              <span className="shrink-0 text-purple/80 flex items-center gap-1.5">
                 <Icon name="Clock" size="xs" /> {t("Início:")}
               </span>
               <span className="font-bold text-purple">
                 {new Date(event.beginAt ?? Date.now()).toLocaleString(INTL_LOCALE[locale])}
               </span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-purple/80 flex items-center gap-1.5">
+            <div className="flex justify-between items-center gap-3">
+              <span className="shrink-0 text-purple/80 flex items-center gap-1.5">
                 <Icon name="Clock" size="xs" /> {t("Fim:")}
               </span>
               <span className="font-bold text-purple">

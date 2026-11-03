@@ -107,7 +107,7 @@ export function PsOverviewTab({
     <div className="space-y-6">
       {/* 1. CARTÃO: A minha próxima reserva (se existir) */}
       {nextReservation && (
-        <div className="bg-surface border-l-4 border-l-turquoise border-t border-r border-b border-lavender/30 rounded-sm p-6 shadow-sm space-y-4">
+        <div className="bg-surface border-l-4 border-l-turquoise border-t border-r border-b border-lavender/30 rounded-sm p-4 sm:p-6 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-lavender/20 pb-3">
             <div className="flex items-center gap-2">
               <span className="p-1.5 rounded-sm bg-turquoise/20 text-purple-deep">
@@ -123,7 +123,7 @@ export function PsOverviewTab({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {countdown && (
                 <span className="font-mono text-xs font-black uppercase px-2.5 py-1 rounded-sm bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 animate-pulse">
                   ⏱ {countdown}
@@ -217,7 +217,7 @@ export function PsOverviewTab({
 
       {/* 2. CARTÃO: Posso usar? (Elegibilidade e Acesso Rápido) */}
       {/* Mesmo estilo do cartão de nível em /cadet/cursus; a barra lateral indica o estado */}
-      <div className="bg-purple text-white p-6 shadow-xl rounded-sm clip-42-corner-lg lg:clip-none relative overflow-hidden transition-all">
+      <div className="bg-purple text-white p-4 sm:p-6 shadow-xl rounded-sm clip-42-corner-lg lg:clip-none relative overflow-hidden transition-all">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
         <div
           className={`absolute top-0 bottom-0 left-0 w-1.5 ${
@@ -344,8 +344,8 @@ export function PsOverviewTab({
       </div>
 
       {/* 3. REGRAS RESUMIDAS (A partir de /rules) */}
-      <div className="bg-surface border border-lavender/30 rounded-sm p-6 shadow-sm space-y-4">
-        <div className="border-b border-lavender/20 pb-3 flex items-center justify-between">
+      <div className="bg-surface border border-lavender/30 rounded-sm p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="border-b border-lavender/20 pb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-heading font-black text-sm text-ink uppercase flex items-center gap-2">
             <span className="text-turquoise">_</span>{t("Regras Gerais de Utilização (Resumo)")}
           </h3>
@@ -506,7 +506,7 @@ export function PsOverviewTab({
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-3 border-t border-lavender/20">
+          <div className="pt-2 flex flex-wrap justify-end gap-3 border-t border-lavender/20">
             <button
               type="button"
               onClick={() => setCancelModalOpen(false)}

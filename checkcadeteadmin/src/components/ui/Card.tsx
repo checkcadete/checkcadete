@@ -107,7 +107,7 @@ export function CardContent({ className = "", ...props }: React.HTMLAttributes<H
 export function CardFooter({ className = "", ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={`border-border bg-secondary/30 flex items-center justify-between gap-4 rounded-b-[inherit] border-t p-4 sm:p-5 ${className}`}
+      className={`border-border bg-secondary/30 flex flex-wrap items-center justify-between gap-4 rounded-b-[inherit] border-t p-4 sm:p-5 ${className}`}
       {...props}
     />
   );

@@ -469,7 +469,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                       className="rounded border border-border/80 bg-surface-secondary/40 p-2.5 text-xs"
                     >
                       <div className="font-bold text-text-primary truncate">{label}</div>
-                      <div className="mt-1 flex items-baseline justify-between">
+                      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1">
                         <span className="text-base font-black text-brand-turquoise">{count}</span>
                         <span className="text-[10px] text-text-muted">sobras: {remaining}</span>
                       </div>
@@ -498,7 +498,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                       className="rounded border border-border/80 bg-surface-secondary/40 p-2.5 text-xs"
                     >
                       <div className="font-bold text-text-primary capitalize">{formatMonthLabel(m)}</div>
-                      <div className="mt-1 flex items-baseline justify-between">
+                      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1">
                         <span className="text-base font-black text-[#E040FB]">{count}</span>
                         <span className="text-[10px] text-text-muted">sobras: {remaining}</span>
                       </div>
@@ -514,7 +514,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
       {/* Students Nominal Table */}
       <Card className="overflow-hidden border border-border bg-surface">
         <div className="p-4 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-black uppercase text-text-muted tracking-wider">
               Lista Nominal de Destinatários
             </span>

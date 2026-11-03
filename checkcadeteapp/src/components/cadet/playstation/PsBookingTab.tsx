@@ -279,9 +279,9 @@ function PsBookingForm({
 
       {/* PASSO 1: Selecionar o Dia */}
       <div className="bg-surface border border-lavender/30 rounded-sm p-5 shadow-sm space-y-3">
-        <div className="flex items-center justify-between border-b border-lavender/20 pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lavender/20 pb-2">
           <h3 className="font-heading font-black text-xs text-ink uppercase flex items-center gap-2">
-            <span className="w-5 h-5 rounded-full bg-purple text-white flex items-center justify-center text-[10px] font-mono">1</span>
+            <span className="w-5 h-5 shrink-0 rounded-full bg-purple text-white flex items-center justify-center text-[10px] font-mono">1</span>
             {t("Escolhe o Dia da Sessão")}
           </h3>
           <span className="text-[11px] font-mono font-bold text-gray">
@@ -324,7 +324,7 @@ function PsBookingForm({
           </div>
         </div>
       ) : !availability || !availability.isOpenDay ? (
-        <div className="bg-surface border border-lavender/30 rounded-sm p-8 text-center space-y-2">
+        <div className="bg-surface border border-lavender/30 rounded-sm p-6 sm:p-8 text-center space-y-2">
           <Icon name="CalendarX" size="xl" className="text-gray mx-auto" />
           <h4 className="font-heading font-black text-ink uppercase text-sm">
             {t("Espaço Encerrado na Data Selecionada")}
@@ -337,9 +337,9 @@ function PsBookingForm({
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* PASSO 2: Duração e Horário de Início */}
           <div className="bg-surface border border-lavender/30 rounded-sm p-5 shadow-sm space-y-4">
-            <div className="flex items-center justify-between border-b border-lavender/20 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lavender/20 pb-2">
               <h3 className="font-heading font-black text-xs text-ink uppercase flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-purple text-white flex items-center justify-center text-[10px] font-mono">2</span>
+                <span className="w-5 h-5 shrink-0 rounded-full bg-purple text-white flex items-center justify-center text-[10px] font-mono">2</span>
                 {t("Hora e Duração (Horário de Luanda)")}
               </h3>
               <span className="font-mono text-[11px] text-purple font-bold">
@@ -457,7 +457,7 @@ function PsBookingForm({
           <div className="bg-surface border border-lavender/30 rounded-sm p-5 shadow-sm space-y-4">
             <div className="border-b border-lavender/20 pb-2">
               <h3 className="font-heading font-black text-xs text-ink uppercase flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-purple text-white flex items-center justify-center text-[10px] font-mono">3</span>
+                <span className="w-5 h-5 shrink-0 rounded-full bg-purple text-white flex items-center justify-center text-[10px] font-mono">3</span>
                 {t("Jogo, Colegas e Confirmação")}
               </h3>
             </div>
@@ -502,7 +502,7 @@ function PsBookingForm({
                         handleAddParticipant();
                       }
                     }}
-                    className="flex-1 bg-lavender/5 border border-lavender/30 rounded-sm px-3 py-2 text-xs text-ink focus:outline-none focus:border-turquoise placeholder:text-gray/40 font-mono"
+                    className="min-w-0 flex-1 bg-lavender/5 border border-lavender/30 rounded-sm px-3 py-2 text-xs text-ink focus:outline-none focus:border-turquoise placeholder:text-gray/40 font-mono"
                   />
                   <button
                     type="button"

@@ -103,7 +103,7 @@ export function DiscoveredHostsModal({
 
         {/* Cluster 1-click import actions */}
         <div className="bg-module-card border-border space-y-2 rounded-sm border p-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-text-secondary text-[11px] font-bold uppercase">
               Importação Automática por Cluster:
             </span>
@@ -143,8 +143,8 @@ export function DiscoveredHostsModal({
             Nenhum novo host descoberto sem registo. Todos os postos estão sincronizados!
           </div>
         ) : (
-          <div className="max-h-72 space-y-2 overflow-y-auto">
-            <table className="w-full text-left font-mono text-xs">
+          <div className="max-h-72 space-y-2 overflow-auto">
+            <table className="w-full min-w-[36rem] text-left font-mono text-xs">
               <thead>
                 <tr className="border-border text-text-secondary border-b text-[10px] uppercase">
                   <th className="py-1">Host</th>

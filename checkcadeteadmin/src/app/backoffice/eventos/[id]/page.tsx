@@ -583,11 +583,11 @@ export default function EventoDetalhePage() {
               }}
             />
             <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-              <div>
+              <div className="min-w-0">
                 <Badge variant="brand" icon="Calendar">
                   {getKindLabel(event.kind)}
                 </Badge>
-                <h1 className="mt-2 text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
+                <h1 className="mt-2 text-xl font-black tracking-tight break-words text-white uppercase sm:text-2xl">
                   {event.name}
                 </h1>
                 {event.isSubscribed && (
@@ -713,6 +713,7 @@ export default function EventoDetalhePage() {
               <Icon
                 name={scanFeedback.tone === "success" ? "CheckCircle2" : "AlertTriangle"}
                 size="sm"
+                className="shrink-0"
               />
               {scanFeedback.message}
             </div>
@@ -789,10 +790,10 @@ export default function EventoDetalhePage() {
           </section>
 
           {/* Sub-abas: Todos / Avaliações / Presentes / Ausentes */}
-          <div className="flex items-center gap-2 border-b border-[#3E1C7E] pb-px">
+          <div className="flex items-center gap-2 overflow-x-auto border-b border-[#3E1C7E] pb-px">
             <button
               onClick={() => setActiveSection("todos")}
-              className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+              className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "todos"
                   ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                   : "text-text-secondary hover:text-text-primary"
@@ -802,7 +803,7 @@ export default function EventoDetalhePage() {
             </button>
             <button
               onClick={() => setActiveSection("avaliacoes")}
-              className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+              className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "avaliacoes"
                   ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                   : "text-text-secondary hover:text-text-primary"
@@ -812,7 +813,7 @@ export default function EventoDetalhePage() {
             </button>
             <button
               onClick={() => setActiveSection("presentes")}
-              className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+              className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "presentes"
                   ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                   : "text-text-secondary hover:text-text-primary"
@@ -822,7 +823,7 @@ export default function EventoDetalhePage() {
             </button>
             <button
               onClick={() => setActiveSection("ausentes")}
-              className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+              className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "ausentes"
                   ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                   : "text-text-secondary hover:text-text-primary"
@@ -877,9 +878,9 @@ export default function EventoDetalhePage() {
               </CardHeader>
               <CardContent>
                 {participantsError && (
-                  <div className="mb-4 flex items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
+                  <div className="mb-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
                     <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
-                    <div className="flex-1">{participantsError}</div>
+                    <div className="min-w-0 flex-1 break-words">{participantsError}</div>
                     <Button
                       variant="outline"
                       size="sm"
@@ -979,7 +980,7 @@ export default function EventoDetalhePage() {
                       </p>
                     )}
                     {participantsPagination && participantsPagination.totalPages > 1 && (
-                      <div className="mt-4 flex items-center justify-between">
+                      <div className="mt-4 flex items-center justify-between gap-2">
                         <Button
                           variant="outline"
                           size="sm"
@@ -989,7 +990,7 @@ export default function EventoDetalhePage() {
                         >
                           Anterior
                         </Button>
-                        <span className="text-text-secondary text-sm font-bold">
+                        <span className="text-text-secondary text-center text-xs font-bold sm:text-sm">
                           Página {participantsPagination.page} de{" "}
                           {participantsPagination.totalPages}
                         </span>
@@ -1118,9 +1119,9 @@ export default function EventoDetalhePage() {
                 </CardHeader>
                 <CardContent className="divide-border/50 divide-y p-0">
                   {commentsError && (
-                    <div className="m-4 flex items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
+                    <div className="m-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
                       <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
-                      <div className="flex-1">{commentsError}</div>
+                      <div className="min-w-0 flex-1 break-words">{commentsError}</div>
                       <Button
                         variant="outline"
                         size="sm"
@@ -1163,7 +1164,7 @@ export default function EventoDetalhePage() {
                     filteredComments.map((comment) => (
                       <div key={comment.id} className="p-5">
                         <div className="flex items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
                             <Avatar
                               fallback={
                                 comment.isAnonymous || !comment.author
@@ -1189,13 +1190,15 @@ export default function EventoDetalhePage() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-text-secondary mt-3 text-sm">{comment.content}</p>
+                        <p className="text-text-secondary mt-3 text-sm break-words">
+                          {comment.content}
+                        </p>
                       </div>
                     ))}
                   {!isLoadingComments &&
                     commentsPagination &&
                     commentsPagination.totalPages > 1 && (
-                      <div className="flex items-center justify-between p-4">
+                      <div className="flex items-center justify-between gap-2 p-4">
                         <Button
                           variant="outline"
                           size="sm"
@@ -1205,7 +1208,7 @@ export default function EventoDetalhePage() {
                         >
                           Anterior
                         </Button>
-                        <span className="text-text-secondary text-sm font-bold">
+                        <span className="text-text-secondary text-center text-xs font-bold sm:text-sm">
                           Página {commentsPagination.page} de {commentsPagination.totalPages}
                         </span>
                         <Button

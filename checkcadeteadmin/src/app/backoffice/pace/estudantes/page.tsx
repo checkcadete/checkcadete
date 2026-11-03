@@ -124,7 +124,7 @@ export default function PaceStudentsPage() {
             </CardDescription>
           </div>
           <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
-            <div className="border-border flex border">
+            <div className="border-border flex overflow-x-auto border">
               {FILTERS.map((f) => (
                 <button
                   key={f.value}
@@ -254,7 +254,7 @@ export default function PaceStudentsPage() {
         description="Dados de pace recebidos da Intra ou do CSV."
       >
         {detail && (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-3 text-sm sm:gap-x-6">
             <DetailRow label="Intra ID">{detail.intraId ?? "—"}</DetailRow>
             <DetailRow label="Motivo da suspensão">{detail.suspendedReason ?? "—"}</DetailRow>
             <DetailRow label="Suspenso desde">{formatLuanda(detail.suspendedAt)}</DetailRow>
@@ -331,7 +331,7 @@ function DetailRow({ label, children }: { label: string; children: React.ReactNo
   return (
     <>
       <dt className="text-text-muted text-xs font-black uppercase">{label}</dt>
-      <dd className="text-text-primary">{children}</dd>
+      <dd className="text-text-primary min-w-0 break-words">{children}</dd>
     </>
   );
 }

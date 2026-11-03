@@ -33,13 +33,13 @@ export function Table<T>({ columns, data, keyExtractor }: TableProps<T>) {
             {columns.map((col) => (
               <div
                 key={String(col.key)}
-                className="border-border/40 flex items-center justify-between border-b pb-1.5 last:border-0 last:pb-0"
+                className="border-border/40 flex items-center justify-between gap-3 border-b pb-1.5 last:border-0 last:pb-0"
               >
-                <span className="text-text-muted flex items-center gap-0.5 text-xs font-black uppercase">
+                <span className="text-text-muted flex shrink-0 items-center gap-0.5 text-xs font-black uppercase">
                   <span className="text-[#14E8C4]">_</span>
                   {col.header}
                 </span>
-                <span className="text-text-primary text-xs font-medium">
+                <span className="text-text-primary min-w-0 text-right text-xs font-medium break-words">
                   {col.render ? col.render(row) : String(row[col.key as keyof T] ?? "")}
                 </span>
               </div>

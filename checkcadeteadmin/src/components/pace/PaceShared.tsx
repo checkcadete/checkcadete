@@ -157,7 +157,7 @@ interface PaginationProps {
 export function Pagination({ page, totalPages, total, onChange, disabled }: PaginationProps) {
   if (totalPages <= 1) return null;
   return (
-    <div className="border-border/50 flex items-center justify-between gap-4 border-t px-4 py-3 text-xs">
+    <div className="border-border/50 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-3 text-xs">
       <span className="text-text-secondary font-bold uppercase">
         Página {page} de {totalPages} · {total} registo(s)
       </span>

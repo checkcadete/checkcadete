@@ -1511,7 +1511,7 @@ export default function GestaoEventosPage() {
         />
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge variant="brand" icon="ClipboardList">
                 Módulo Operacional
               </Badge>
@@ -1606,7 +1606,7 @@ export default function GestaoEventosPage() {
             className="border-border/60 bg-surface/90 border-l-module-accent border-l-4 shadow-sm"
           >
             <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3.5">
+              <div className="flex min-w-0 items-start gap-3.5">
                 <div className="bg-module-accent/15 ring-module-accent/30 flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ring-1">
                   <Icon name="Calendar" size="md" className="text-module-on-surface" />
                 </div>
@@ -1623,7 +1623,7 @@ export default function GestaoEventosPage() {
                       {selectedEvent.estado}
                     </Badge>
                   </div>
-                  <h2 className="text-text-primary mt-1 text-lg font-black tracking-tight">
+                  <h2 className="text-text-primary mt-1 text-lg font-black tracking-tight break-words">
                     {selectedEvent.nome}
                   </h2>
                   <div className="text-text-secondary mt-1.5 flex flex-wrap items-center gap-3 text-xs">
@@ -1890,7 +1890,7 @@ export default function GestaoEventosPage() {
                   variant="underlined"
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex">
                 <span className="text-text-muted text-[10px] font-black tracking-wider uppercase">
                   De
                 </span>
@@ -2204,7 +2204,7 @@ export default function GestaoEventosPage() {
                 </div>
 
                 {importFailure.tipo === "estrutura" && (
-                  <div className="text-text-secondary mt-3 space-y-1 pl-8 text-xs">
+                  <div className="text-text-secondary mt-3 space-y-1 text-xs break-words sm:pl-8">
                     {importFailure.missingColumns.length > 0 && (
                       <p>
                         <span className="text-text-primary font-bold">Colunas em falta:</span>{" "}
@@ -2228,7 +2228,7 @@ export default function GestaoEventosPage() {
                 )}
 
                 {(importFailure.tipo === "validacao" || importFailure.tipo === "duplicados") && (
-                  <div className="mt-3 max-h-56 overflow-y-auto pl-8">
+                  <div className="mt-3 max-h-56 overflow-auto sm:pl-8">
                     <table className="w-full text-left text-xs">
                       <thead className="text-text-secondary text-[10px] font-black tracking-wider uppercase">
                         <tr>
@@ -2547,9 +2547,9 @@ export default function GestaoEventosPage() {
                     .map((p) => (
                       <div
                         key={p.id}
-                        className="border-border/50 flex items-center justify-between border-b py-2 last:border-b-0"
+                        className="border-border/50 flex items-center justify-between gap-3 border-b py-2 last:border-b-0"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-text-primary text-sm font-bold">{p.name}</p>
                           <p className="text-text-secondary text-xs">{p.category}</p>
                         </div>
@@ -2648,9 +2648,9 @@ export default function GestaoEventosPage() {
                     .map((p) => (
                       <div
                         key={p.id}
-                        className="border-border/50 flex items-center justify-between border-b py-2 last:border-b-0"
+                        className="border-border/50 flex items-center justify-between gap-3 border-b py-2 last:border-b-0"
                       >
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-text-primary text-sm font-bold">{p.name}</p>
                           <p className="text-text-secondary text-xs">{p.category}</p>
                         </div>
@@ -3440,7 +3440,7 @@ export default function GestaoEventosPage() {
         onClose={fecharPreVisualizacao}
         title={invitePreviewMeta?.titulo ?? "Convites do evento"}
         description={invitePreviewMeta?.descricao}
-        className="max-w-5xl"
+        className="sm:max-w-[64rem]"
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={fecharPreVisualizacao}>

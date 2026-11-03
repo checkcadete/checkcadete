@@ -305,7 +305,7 @@ export default function RefeicoesPage() {
         )}
 
         <div className="flex flex-col items-start justify-between gap-4 border-b border-[#3E1C7E] pb-px sm:flex-row sm:items-end">
-          <h2 className="text-text-primary flex items-baseline gap-2 px-1 py-2 text-sm font-black tracking-wider uppercase">
+          <h2 className="text-text-primary flex flex-wrap items-baseline gap-x-2 px-1 py-2 text-sm font-black tracking-wider uppercase">
             Selecionar Curso
             <span className="text-text-muted text-xs font-bold normal-case">
               {isLoadingCourses ? "a carregar..." : `${courses.length} disponíveis no Intra`}
@@ -340,11 +340,11 @@ export default function RefeicoesPage() {
                 onClick={() => setSelectedCourse(course)}
               >
                 <CardHeader className="border-border/50 border-b pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-secondary/20 rounded p-2">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="bg-secondary/20 shrink-0 rounded p-2">
                       <Icon name="BookOpen" size="md" className="text-brand-turquoise" />
                     </div>
-                    <CardTitle className="text-text-primary text-lg font-black uppercase">
+                    <CardTitle className="text-text-primary min-w-0 text-lg font-black break-words uppercase">
                       {course.name}
                     </CardTitle>
                   </div>
@@ -617,7 +617,7 @@ export default function RefeicoesPage() {
 
                         <div className="flex flex-1 flex-col gap-3 p-4">
                           <div>
-                            <div className="text-text-primary font-black" title={meal.name}>
+                            <div className="text-text-primary font-black break-words" title={meal.name}>
                               {meal.name}
                             </div>
                             <div className="text-text-muted mt-0.5 text-xs">

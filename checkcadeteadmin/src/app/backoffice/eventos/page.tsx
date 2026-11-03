@@ -125,7 +125,7 @@ export default function EventosPage() {
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge variant="brand" icon="Calendar">
                 Agenda Oficial
               </Badge>
@@ -315,9 +315,9 @@ export default function EventosPage() {
         </CardHeader>
         <CardContent>
           {error && (
-            <div className="mb-4 flex items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
+            <div className="mb-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
               <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
-              <div className="flex-1">{error}</div>
+              <div className="min-w-0 flex-1 break-words">{error}</div>
               <Button variant="outline" size="sm" onClick={loadEvents}>
                 Tentar novamente
               </Button>
@@ -493,7 +493,7 @@ export default function EventosPage() {
                 </div>
               )}
 
-              <div className="mt-4 flex items-center justify-between">
+              <div className="mt-4 flex items-center justify-between gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -503,7 +503,7 @@ export default function EventosPage() {
                 >
                   Anterior
                 </Button>
-                <span className="text-text-secondary text-sm font-bold">
+                <span className="text-text-secondary text-center text-xs font-bold sm:text-sm">
                   Página {pagination?.page ?? page} de {pagination?.totalPages ?? 1}
                 </span>
                 <Button

@@ -65,7 +65,7 @@ export function WorkstationsReportsTab({
     <div className="space-y-6">
       {/* Top Filter & Export Bar */}
       <Card className="bg-module-card border-border flex flex-wrap items-center justify-between gap-4 p-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <span className="text-text-secondary text-xs font-bold uppercase">
             Filtrar por Cluster:
           </span>
@@ -159,7 +159,7 @@ export function WorkstationsReportsTab({
 
       {/* Top Workstations Table */}
       <Card className="bg-module-card border-border space-y-4 p-5">
-        <div className="border-border/40 flex items-center justify-between border-b pb-3">
+        <div className="border-border/40 flex flex-wrap items-center justify-between gap-2 border-b pb-3">
           <h3 className="text-text-primary flex items-center gap-2 text-xs font-black uppercase">
             <Icon name="BarChart3" size="sm" className="text-module-accent" />
             <span>Top Postos com Mais Avarias</span>

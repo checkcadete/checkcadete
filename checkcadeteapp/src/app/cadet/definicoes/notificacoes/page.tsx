@@ -161,7 +161,7 @@ export default function CadetNotificationSettingsPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/cadet"
-              className="text-gray hover:text-ink transition-colors p-1 rounded-md"
+              className="shrink-0 text-gray hover:text-ink transition-colors p-1 rounded-md"
               aria-label="Voltar"
             >
               <Icon name="ArrowLeft" size="sm" />
@@ -209,7 +209,7 @@ export default function CadetNotificationSettingsPage() {
       ) : (
         <>
           {/* Card 1: Este Dispositivo */}
-          <div className="rounded-sm border border-lavender/30 bg-surface p-6 shadow-sm space-y-4">
+          <div className="rounded-sm border border-lavender/30 bg-surface p-4 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-lavender/20 pb-4">
               <div>
                 <h2 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
@@ -221,7 +221,7 @@ export default function CadetNotificationSettingsPage() {
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
                 {pushState === "enabled" ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700">
                     <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -319,7 +319,7 @@ export default function CadetNotificationSettingsPage() {
           </div>
 
           {/* Card 2: Que avisos receber */}
-          <div className="rounded-sm border border-lavender/30 bg-surface p-6 shadow-sm space-y-4">
+          <div className="rounded-sm border border-lavender/30 bg-surface p-4 sm:p-6 shadow-sm space-y-4">
             <div className="border-b border-lavender/20 pb-3">
               <h2 className="text-sm font-black uppercase tracking-wider text-ink flex items-center gap-2">
                 <Icon name="SlidersHorizontal" size="xs" className="text-purple" />
@@ -366,7 +366,7 @@ export default function CadetNotificationSettingsPage() {
           </div>
 
           {/* Save Action */}
-          <div className="flex items-center justify-end gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
             <button
               type="button"
               onClick={handleSaveSettings}

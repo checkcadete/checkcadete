@@ -36,7 +36,7 @@ export function Tooltip({ content, position = "top", children }: TooltipProps) {
       {visible && (
         <div
           role="tooltip"
-          className={`px-sm py-2xs text-caption-lg animate-fade-in bg-text-primary text-text-inverse pointer-events-none absolute z-[var(--z-tooltip)] rounded-[var(--radius-tooltip)] font-medium whitespace-nowrap shadow-md ${positionClasses[position]} `}
+          className={`px-sm py-2xs text-caption-lg animate-fade-in bg-text-primary text-text-inverse pointer-events-none absolute z-[var(--z-tooltip)] w-max max-w-[calc(100vw-2rem)] rounded-[var(--radius-tooltip)] font-medium whitespace-normal shadow-md sm:w-auto sm:max-w-none sm:whitespace-nowrap ${positionClasses[position]} `}
         >
           {content}
         </div>

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
+import { AccessService } from '../../access/access.service';
 
 import { firstValueFrom } from 'rxjs';
 import { AxiosError } from 'axios';
@@ -26,6 +27,7 @@ export class IntraClient {
   constructor(
     private readonly http: HttpService,
     private readonly config: ConfigService,
+    private readonly accessService: AccessService,
   ) { }
 
   async exchangeCode(code: string): Promise<IntraTokenResponse> {
@@ -212,7 +214,7 @@ export class IntraClient {
     };
   }
 
-  async getCursus(accessToken: string, cursusId: number, role: Role): Promise<IntraCursusDetails[]> {
+  async getCursus(accessToken: string, userLogin: string, cursusId: number, role: Role): Promise<IntraCursusDetails[]> {
 
     const CURSUS_IDS = [
       21, //  42cursus
@@ -222,6 +224,7 @@ export class IntraClient {
     ];
 
     const apiUrl = this.config.getOrThrow<string>('oauth.baseUrl');
+    const isSuperAdmin = this.accessService.isSuperAdmin(userLogin);
 
     const response = await firstValueFrom(
       this.http.get<IntraCursusDetails[]>(`${apiUrl}/v2/cursus`, {
@@ -229,7 +232,7 @@ export class IntraClient {
           Authorization: `Bearer ${accessToken}`,
         },
         params: {
-          'filter[id]': role !== Role.STUDENT ? CURSUS_IDS.join(',') : cursusId.toString(),
+          'filter[id]': role !== Role.STUDENT || isSuperAdmin ? CURSUS_IDS.join(',') : cursusId.toString(),
           'page[number]': 1,
           'page[size]': 100,
         },

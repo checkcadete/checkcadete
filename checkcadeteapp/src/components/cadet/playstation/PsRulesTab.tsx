@@ -188,7 +188,7 @@ export function PsRulesTab({
                 key={rep.id}
                 className="p-3 border border-lavender/20 rounded-sm flex items-start justify-between gap-3 text-xs"
               >
-                <div>
+                <div className="min-w-0 break-words">
                   <span className="font-mono text-[10px] text-gray uppercase block">
                     {formatLuanda(rep.createdAt)} • {t(REPORT_CATEGORY_LABEL[rep.category] || rep.category)}
                   </span>
@@ -231,8 +231,8 @@ export function PsRulesTab({
                 key={sanc.id}
                 className="p-3 bg-surface border border-coral/30 rounded-sm flex items-start justify-between gap-3 text-xs"
               >
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 break-words">
+                  <div className="flex flex-wrap items-center gap-x-2">
                     <span className="font-bold text-coral uppercase">
                       {t(SANCTION_TYPE_LABEL[sanc.type] || sanc.type)}
                     </span>
@@ -284,13 +284,13 @@ export function PsRulesTab({
           <iframe
             src={`${PS_POLICY_PDF_URL}#view=FitH`}
             title={t("Política de Utilização da PlayStation 42 Luanda")}
-            className="w-full h-[42vh] bg-white rounded-sm border border-lavender/20"
+            className="w-full h-[42dvh] bg-white rounded-sm border border-lavender/20"
           />
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <p className="text-[11px] text-lavender/70">
               {t("Não consegues ver o documento? Abre-o numa nova aba.")}
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <a
                 href={PS_POLICY_PDF_URL}
                 target="_blank"
@@ -404,7 +404,7 @@ export function PsRulesTab({
                 </p>
               </div>
 
-              <div className="pt-2 flex justify-end gap-3 border-t border-lavender/20">
+              <div className="pt-2 flex flex-wrap justify-end gap-3 border-t border-lavender/20">
                 <button
                   type="button"
                   onClick={() => setReportModalOpen(false)}

@@ -335,7 +335,7 @@ export default function CadetEventsPage() {
     pagination: PaginationResponseDto | undefined,
     setPage: React.Dispatch<React.SetStateAction<number>>,
   ) => (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-4">
       <button
         type="button"
         disabled={!pagination?.hasPreviousPage}
@@ -372,7 +372,7 @@ export default function CadetEventsPage() {
         <div className="bg-42-stripe h-1.5 w-full shrink-0" />
         <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-turquoise" />
 
-        <header className="shrink-0 flex items-start justify-between gap-4 border-b border-lavender/30 px-6 py-4">
+        <header className="shrink-0 flex items-start justify-between gap-4 border-b border-lavender/30 px-4 sm:px-6 py-4">
           <div className="min-w-0">
             <span className="text-[10px] font-bold uppercase tracking-widest text-purple bg-lavender/20 inline-block px-2.5 py-1 rounded-sm">
               {selectedEvent.kind || t("Evento")}
@@ -398,7 +398,7 @@ export default function CadetEventsPage() {
         <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] divide-y lg:divide-y-0 lg:divide-x divide-lavender/30">
           {/* Secção 1: detalhes do evento e feedback */}
           <section className="flex flex-col lg:min-h-0" aria-label={t("Detalhes do evento")}>
-            <div className="flex-1 lg:overflow-y-auto p-6 space-y-5">
+            <div className="flex-1 lg:overflow-y-auto p-4 sm:p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono text-gray-dark border-b border-lavender/20 pb-4">
                 <div className="flex items-center gap-2">
                   <Icon name="MapPin" size="sm" className="text-purple/70 shrink-0" />
@@ -557,7 +557,7 @@ export default function CadetEventsPage() {
 
           {/* Secção 2: comentários */}
           <section className="flex flex-col lg:min-h-0" aria-labelledby="event-comments-title">
-            <div className="shrink-0 flex items-center justify-between px-6 pt-6 pb-3">
+            <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-6 pb-3">
               <h4
                 id="event-comments-title"
                 className="text-[11px] font-bold uppercase tracking-widest text-purple"
@@ -569,7 +569,7 @@ export default function CadetEventsPage() {
               </span>
             </div>
 
-            <div className="flex-1 lg:overflow-y-auto px-6 pb-4">
+            <div className="flex-1 lg:overflow-y-auto px-4 sm:px-6 pb-4">
               {commentsQuery.isLoading ? (
                 <div className="space-y-2">
                   <div className="h-16 rounded-sm bg-lavender/10 animate-pulse" />
@@ -608,7 +608,7 @@ export default function CadetEventsPage() {
             </div>
 
             {(commentsPagination?.totalPages ?? 0) > 1 && (
-              <div className="shrink-0 border-t border-lavender/30 px-6 py-3">
+              <div className="shrink-0 border-t border-lavender/30 px-4 sm:px-6 py-3">
                 {paginationControls(commentsPagination, setCommentsPage)}
               </div>
             )}
@@ -616,7 +616,7 @@ export default function CadetEventsPage() {
 
           {/* Secção 3: participantes */}
           <section className="flex flex-col lg:min-h-0 bg-lavender/5" aria-labelledby="event-users-title">
-            <div className="shrink-0 flex items-center justify-between px-6 pt-6 pb-3">
+            <div className="shrink-0 flex items-center justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-6 pb-3">
               <h4
                 id="event-users-title"
                 className="text-[11px] font-bold uppercase tracking-widest text-purple"
@@ -628,7 +628,7 @@ export default function CadetEventsPage() {
               </span>
             </div>
 
-            <div className="flex-1 lg:overflow-y-auto px-6 pb-4">
+            <div className="flex-1 lg:overflow-y-auto px-4 sm:px-6 pb-4">
               {eventUsersQuery.isLoading ? (
                 <div className="space-y-2">
                   <div className="h-12 rounded-sm bg-lavender/10 animate-pulse" />
@@ -682,7 +682,7 @@ export default function CadetEventsPage() {
             </div>
 
             {(usersPagination?.totalPages ?? 0) > 1 && (
-              <div className="shrink-0 border-t border-lavender/30 px-6 py-3">
+              <div className="shrink-0 border-t border-lavender/30 px-4 sm:px-6 py-3">
                 {paginationControls(usersPagination, setStudentsPage)}
               </div>
             )}
@@ -728,32 +728,32 @@ export default function CadetEventsPage() {
               key={event.id}
               className="bg-surface border border-lavender/30 shadow-sm hover:shadow-md transition-all flex flex-col rounded-sm overflow-hidden group"
             >
-              <div className="p-6 space-y-4 flex flex-col h-full">
+              <div className="p-4 sm:p-6 space-y-4 flex flex-col h-full">
                 <div>
                   <span className="text-[10px] font-bold uppercase px-2.5 py-1 bg-lavender/20 text-purple tracking-widest rounded-sm mb-3 inline-block">
                     {event.kind || t("Evento Comum")}
                   </span>
-                  <h3 className="font-heading font-black text-xl leading-tight text-ink">
+                  <h3 className="font-heading font-black text-xl leading-tight text-ink break-words">
                     {event.name}
                   </h3>
                   <p className="text-sm text-gray mt-2 line-clamp-2">{stripMarkdown(event.description)}</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 text-xs font-mono text-gray-dark border-t border-b border-lavender/20 py-4">
-                  <div className="flex items-center gap-2">
-                    <Icon name="MapPin" size="sm" className="text-purple/70" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon name="MapPin" size="sm" className="text-purple/70 shrink-0" />
                     <span className="truncate">{event.location || t("Campus 42")}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Icon name="Calendar" size="sm" className="text-purple/70" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon name="Calendar" size="sm" className="text-purple/70 shrink-0" />
                     <span>{formatDate(event.beginAt, locale)}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Icon name="Clock" size="sm" className="text-purple/70" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon name="Clock" size="sm" className="text-purple/70 shrink-0" />
                     <span>{formatTimeRange(event.beginAt, event.endAt, locale)}</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Icon name="Users" size="sm" className="text-purple/70" />
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Icon name="Users" size="sm" className="text-purple/70 shrink-0" />
                     <span>
                       {event.subscribers ?? 0} / {event.maxPeople || "∞"}
                     </span>

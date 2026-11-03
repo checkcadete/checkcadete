@@ -10,8 +10,8 @@ export class CoursesService {
   constructor(
     private readonly intraService: IntraService,
   ) { }
-  async findAll(userId: string, cursusId: number, role: Role) {
-    const courses = await this.intraService.getCursus(userId, cursusId, role);
+  async findAll(userId: string, userLogin: string, cursusId: number, role: Role) {
+    const courses = await this.intraService.getCursus(userId, userLogin, cursusId, role);
     return {
       success: true,
       data: courses.map((course: IntraCursusDetails) => ({

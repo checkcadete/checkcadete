@@ -97,7 +97,7 @@ export default function ComoUsarAdminPage() {
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge variant="brand" icon="BookOpen">
                 Manual Operacional & Guia de Acesso Rápido
               </Badge>
@@ -197,7 +197,7 @@ export default function ComoUsarAdminPage() {
 
       {/* QUICK ACCESS GRID (13 Modules) */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-text-primary flex items-center gap-2 text-sm font-black tracking-wider uppercase">
             <Icon name="Compass" size="xs" className="text-module-accent" />
             Acesso Rápido às Sessões do Sistema ({filteredGuides.length})
@@ -260,7 +260,7 @@ export default function ComoUsarAdminPage() {
       <div id="active-guide-detail" className="space-y-6 pt-2">
         <Card elevation="md" radius="lg" cutCorner className="border-border/60 overflow-hidden">
           {/* Header of Active Guide */}
-          <CardHeader className="border-border/50 bg-surface/80 border-b p-6">
+          <CardHeader className="border-border/50 bg-surface/80 border-b p-4 sm:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
                 <div
@@ -269,7 +269,7 @@ export default function ComoUsarAdminPage() {
                 >
                   <Icon name={activeGuide.icon} size="lg" style={{ color: activeGuide.color }} />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase"
@@ -287,7 +287,7 @@ export default function ComoUsarAdminPage() {
                       Frequência: {activeGuide.frequency}
                     </span>
                   </div>
-                  <h2 className="text-text-primary mt-1 text-2xl font-black tracking-tight">
+                  <h2 className="text-text-primary mt-1 text-xl font-black tracking-tight break-words sm:text-2xl">
                     {activeGuide.title}
                   </h2>
                   <p className="text-text-secondary mt-1 text-sm">{activeGuide.subtitle}</p>
@@ -346,7 +346,7 @@ export default function ComoUsarAdminPage() {
           </div>
 
           {/* Interactive Navigation Tabs for Active Guide */}
-          <div className="border-border/50 bg-surface/40 flex flex-wrap border-b px-6">
+          <div className="border-border/50 bg-surface/40 flex flex-wrap border-b px-2 sm:px-6">
             <button
               onClick={() => setActiveTab("passos")}
               className={`flex items-center gap-2 border-b-2 px-4 py-3 text-xs font-black tracking-wider uppercase transition-colors ${
@@ -393,7 +393,7 @@ export default function ComoUsarAdminPage() {
             </button>
           </div>
 
-          <CardContent className="p-6">
+          <CardContent className="p-4 sm:p-6">
             {/* TAB 1: PASSO A PASSO OPERACIONAL */}
             {activeTab === "passos" && (
               <div className="space-y-4">

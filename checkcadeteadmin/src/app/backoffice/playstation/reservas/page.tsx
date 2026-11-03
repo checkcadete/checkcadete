@@ -380,7 +380,7 @@ export default function ReservationsPage() {
 
       {/* Paginação */}
       {pagination && pagination.totalPages > 1 && (
-        <div className="text-text-muted flex items-center justify-between pt-2 text-xs">
+        <div className="text-text-muted flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
           <div>
             A mostrar página <strong>{pagination.page}</strong> de{" "}
             <strong>{pagination.totalPages}</strong> (total de {pagination.total} reservas)
@@ -514,8 +514,8 @@ function ReservationDetailModal({
           </div>
         ) : (
           <>
-            <div className="border-border flex items-center justify-between border-b pb-3">
-              <div className="flex items-center gap-3">
+            <div className="border-border flex items-center justify-between gap-2 border-b pb-3">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-sm bg-neutral-200 dark:bg-neutral-800">
                   {detail.user?.imageUrl ? (
                     <Image
@@ -531,8 +531,8 @@ function ReservationDetailModal({
                     </div>
                   )}
                 </div>
-                <div>
-                  <span className="text-text-primary block text-sm font-black uppercase">
+                <div className="min-w-0">
+                  <span className="text-text-primary block text-sm font-black break-words uppercase">
                     {detail.user?.displayName || detail.user?.login}
                   </span>
                   <span className="text-text-muted font-mono text-[11px]">
@@ -609,7 +609,7 @@ function ReservationDetailModal({
             {/* Devolução */}
             {detail.returnCondition && (
               <div className="bg-surface border-border space-y-1 border p-3">
-                <div className="flex justify-between">
+                <div className="flex justify-between gap-2">
                   <span className="text-text-muted text-[10px] font-bold uppercase">
                     Condição na Devolução:
                   </span>
@@ -624,7 +624,7 @@ function ReservationDetailModal({
             )}
 
             {/* Link para Histórico de Auditoria */}
-            <div className="border-border flex items-center justify-between border-t pt-2">
+            <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-2">
               <Link
                 href={`/backoffice/playstation/historico?entityType=PsReservation&entityId=${detail.id}`}
                 className="flex items-center gap-1 text-xs font-bold text-[#2E75FF] hover:underline"

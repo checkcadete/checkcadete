@@ -318,8 +318,13 @@ export default function PaceRuleReportPage() {
 
       {notice && (
         <div className="flex items-start justify-between gap-3 border border-amber-500/50 bg-amber-500/10 p-4 text-sm font-bold text-amber-700 dark:text-amber-400">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Fechar aviso">
+          <span className="min-w-0">{notice}</span>
+          <button
+            type="button"
+            className="shrink-0"
+            onClick={() => setNotice(null)}
+            aria-label="Fechar aviso"
+          >
             <Icon name="X" size="sm" />
           </button>
         </div>
@@ -335,7 +340,7 @@ export default function PaceRuleReportPage() {
         <>
           {/* Cabeçalho da regra */}
           <Card elevation="sm" radius="lg">
-            <CardContent className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-5">
+            <CardContent className="grid gap-4 p-4 sm:grid-cols-2 sm:p-6 lg:grid-cols-5">
               <Info label="Estado">
                 <RuleStateBadge rule={rule} />
               </Info>
@@ -400,7 +405,7 @@ export default function PaceRuleReportPage() {
           {/* A suspender */}
           <Card elevation="md" radius="lg" cutCorner>
             <CardHeader className="border-border/50 flex flex-col justify-between gap-4 border-b sm:flex-row sm:items-center">
-              <div>
+              <div className="min-w-0">
                 <CardTitle className="flex items-center gap-2 text-red-500">
                   <Icon name="ShieldBan" size="md" /> A suspender
                 </CardTitle>
@@ -726,7 +731,7 @@ function Info({ label, children }: { label: string; children: React.ReactNode })
       <span className="text-text-muted text-[11px] font-black tracking-wider uppercase">
         {label}
       </span>
-      <span className="text-text-primary text-sm font-bold">{children}</span>
+      <span className="text-text-primary text-sm font-bold break-words">{children}</span>
     </div>
   );
 }

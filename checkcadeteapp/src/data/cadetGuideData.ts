@@ -83,18 +83,18 @@ export const CADET_GUIDES: CadetSessionGuide[] = [
     id: "meals",
     title: "Cantina & Copa 42 (Refeições, Horários & Regras)",
     shortTitle: "Refeições & Copa",
-    subtitle: "Pequeno-almoço, Almoço e Jantar (7h30 às 18h00). Regras de armazenamento, uso da copa e responsabilidade individual.",
+    subtitle: "Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar (7h30 às 18h00). Regras de armazenamento, uso da copa e responsabilidade individual.",
     icon: "UtensilsCrossed",
     color: "#F4763C",
     badge: "Alimentação, Copa & Higiene",
     route: "/cadet/meals",
     objective:
-      "A 42 Luanda disponibiliza 3 tipos de refeições diárias: Pequeno-almoço, Almoço e Jantar, com período de funcionamento das 7h30 às 18h00. ATENÇÃO: A partir do momento em que as refeições entram no campus, a sua guarda, conservação e acondicionamento são da inteira responsabilidade do cadete. A copa e o refeitório são espaços comuns regidos por normas sanitárias rigorosas, sob pena de TIGs, suspensões e dedução de pontos coletivos.",
+      "A 42 Luanda disponibiliza 5 tipos de refeições diárias: Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar, com período de funcionamento das 7h30 às 18h00. ATENÇÃO: A partir do momento em que as refeições entram no campus, a sua guarda, conservação e acondicionamento são da inteira responsabilidade do cadete. A copa e o refeitório são espaços comuns regidos por normas sanitárias rigorosas, sob pena de TIGs, suspensões e dedução de pontos coletivos.",
     howItWorks: [
       {
         step: 1,
-        title: "Os 3 Tipos de Refeição & Horários",
-        desc: "O serviço contempla Pequeno-almoço, Almoço e Jantar, operando no período contínuo das 7h30 às 18h00. Consulta a ementa matinal no app para conferir os pratos do dia.",
+        title: "Os 5 Tipos de Refeição & Horários",
+        desc: "O serviço contempla Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar, operando no período contínuo das 7h30 às 18h00. Consulta a ementa matinal no app para conferir os pratos do dia.",
         tip: "A pontualidade é essencial: planeia as tuas pausas de código respeitando o intervalo das 7h30 às 18h00.",
       },
       {
@@ -120,7 +120,7 @@ export const CADET_GUIDES: CadetSessionGuide[] = [
       },
     ],
     rules: [
-      "Horário Operacional: O período de refeições decorre a partir das 7h30 até às 18h00 (Pequeno-almoço, Almoço e Jantar).",
+      "Horário Operacional: O período de refeições decorre a partir das 7h30 até às 18h00 (Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar).",
       "Responsabilidade: Depois de entrar a refeição, a guarda e conservação é da inteira responsabilidade do cadete.",
       "Marmitas na Copa: Obrigatoriamente dentro do frigorífico, identificadas com NOME e DATA. Marmitas deixadas fora do frigorífico são descartadas sem aviso prévio.",
       "Lancheiras: Devem estar obrigatoriamente identificadas com o NOME do(a) cadete. Lancheiras sem identificação serão descartadas.",
@@ -142,8 +142,8 @@ export const CADET_GUIDES: CadetSessionGuide[] = [
         a: "Não. A copa é um espaço exclusivamente destinado a refeições. Atividades como jogos ou utilização de computadores pessoais devem ser realizadas exclusivamente na zona de descompressão ou na biblioteca.",
       },
       {
-        q: "Quais são os 3 tipos de refeições e o horário?",
-        a: "A 42 Luanda disponibiliza Pequeno-almoço, Almoço e Jantar, num período das 7h30 às 18h00. Lembra-te: após a entrada da refeição, a responsabilidade é tua.",
+        q: "Quais são os 5 tipos de refeições e o horário?",
+        a: "A 42 Luanda disponibiliza Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar, num período das 7h30 às 18h00. Lembra-te: após a entrada da refeição, a responsabilidade é tua.",
       },
       {
         q: "O que acontece se alguém deixar louça suja ou comida estragada na copa?",

@@ -108,7 +108,7 @@ function ExemptionForm({
 
       {error && <ErrorBox>{error}</ErrorBox>}
 
-      <div className="border-border flex justify-end gap-3 border-t pt-4">
+      <div className="border-border flex flex-wrap justify-end gap-3 border-t pt-4">
         <Button variant="ghost" size="sm" onClick={onClose} disabled={isSaving}>
           Cancelar
         </Button>

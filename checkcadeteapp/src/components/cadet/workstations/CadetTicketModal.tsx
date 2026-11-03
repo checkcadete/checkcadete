@@ -79,18 +79,18 @@ export function CadetTicketModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-      <div className="relative w-full max-w-lg bg-surface border border-purple-dark rounded-sm shadow-2xl p-6 text-ink overflow-y-auto max-h-[90vh]">
+      <div className="relative w-full max-w-lg bg-surface border border-purple-dark rounded-sm shadow-2xl p-4 sm:p-6 text-ink overflow-y-auto max-h-[90dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lavender/30 pb-3 mb-4">
-          <div className="flex items-center gap-2">
-            <h3 className="font-heading font-black text-lg uppercase tracking-tight text-purple-deep font-mono">
+        <div className="flex items-center justify-between gap-2 border-b border-lavender/30 pb-3 mb-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h3 className="min-w-0 break-all font-heading font-black text-lg uppercase tracking-tight text-purple-deep font-mono">
               #{ticket?.number || "..."}
             </h3>
             {ticket && getStatusBadge(ticket.status)}
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-gray hover:text-purple-deep rounded-sm transition-colors"
+            className="shrink-0 p-1 text-gray hover:text-purple-deep rounded-sm transition-colors"
           >
             <Icon name="X" size="sm" />
           </button>
@@ -112,7 +112,7 @@ export function CadetTicketModal({
             <div className="p-3 bg-lavender/15 rounded-sm border border-lavender/30 space-y-1">
               <div className="flex justify-between items-center">
                 <span className="text-gray text-[11px] font-bold uppercase">{t("Posto:")}</span>
-                <span className="font-mono font-bold text-purple-deep">{ticket.workstation?.host}</span>
+                <span className="min-w-0 break-all text-right font-mono font-bold text-purple-deep">{ticket.workstation?.host}</span>
               </div>
               <div className="flex justify-between items-center">
                 <span className="text-gray text-[11px] font-bold uppercase">{t("Categoria:")}</span>
@@ -161,7 +161,7 @@ export function CadetTicketModal({
                   className="w-full bg-surface border border-lavender/40 px-3 py-1.5 text-xs rounded-sm text-ink outline-hidden"
                 />
 
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                   <button
                     onClick={() => handleVerify(false)}
                     disabled={isVerifying}

@@ -98,7 +98,7 @@ export function PsReservationsTab({
 
       {/* Lembrete de Levantamento */}
       <div className="bg-lavender/10 border-l-4 border-l-turquoise p-4 rounded-r-sm flex items-start gap-3">
-        <Icon name="QrCode" size="sm" className="text-purple mt-0.5" />
+        <Icon name="QrCode" size="sm" className="text-purple mt-0.5 shrink-0" />
         <div className="text-xs text-ink">
           <span className="font-bold uppercase tracking-wider block mb-0.5">
             {t("Procedimento de Levantamento (Art. 4.º-g)")}
@@ -119,7 +119,7 @@ export function PsReservationsTab({
           </div>
         </div>
       ) : reservations.length === 0 ? (
-        <div className="bg-surface border border-lavender/30 rounded-sm p-8 text-center space-y-3">
+        <div className="bg-surface border border-lavender/30 rounded-sm p-6 sm:p-8 text-center space-y-3">
           <Icon name="CalendarCheck2" size="xl" className="text-gray mx-auto" />
           <h3 className="font-heading font-black text-ink uppercase text-lg">
             {t("Nenhuma Reserva Encontrada")}
@@ -145,7 +145,7 @@ export function PsReservationsTab({
                 className="bg-surface border border-lavender/30 rounded-sm p-5 shadow-sm space-y-4 relative overflow-hidden"
               >
                 <div className="flex items-start justify-between gap-2 border-b border-lavender/20 pb-3">
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-mono text-[10px] text-gray uppercase block">
                       {formatLuanda(res.startsAt)}
                     </span>
@@ -155,7 +155,7 @@ export function PsReservationsTab({
                   </div>
 
                   <span
-                    className={`font-mono text-[10px] font-black uppercase px-2.5 py-1 rounded-sm border ${statusColor.bg} ${statusColor.text} ${statusColor.border}`}
+                    className={`shrink-0 font-mono text-[10px] font-black uppercase px-2.5 py-1 rounded-sm border ${statusColor.bg} ${statusColor.text} ${statusColor.border}`}
                   >
                     {t(RESERVATION_STATUS_LABEL[res.status] || res.status)}
                   </span>
@@ -275,7 +275,7 @@ export function PsReservationsTab({
             />
           </div>
 
-          <div className="pt-2 flex justify-end gap-3 border-t border-lavender/20">
+          <div className="pt-2 flex flex-wrap justify-end gap-3 border-t border-lavender/20">
             <button
               onClick={() => setCancelModalId(null)}
               className="px-4 py-2 text-xs font-bold uppercase text-lavender hover:text-white"

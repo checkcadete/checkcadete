@@ -719,7 +719,7 @@ export default function CursosPage() {
 
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div>
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge variant="brand" icon="BookOpen">
                 {selectedCourse ? selectedCourse.name : "Currículo"}
               </Badge>
@@ -737,7 +737,7 @@ export default function CursosPage() {
                 : "Gestão de currículos, piscinas e programas educacionais da 42 Luanda."}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             {selectedCourse ? (
               <>
                 <Button variant="brand" iconLeft="Download" size="sm" onClick={openQrConfig}>
@@ -858,18 +858,18 @@ export default function CursosPage() {
                 >
                   <CardHeader className="border-border/50 border-b pb-3">
                     <div className="flex items-center gap-3">
-                      <div className="bg-secondary/20 rounded p-2">
+                      <div className="bg-secondary/20 shrink-0 rounded p-2">
                         <Icon name="BookOpen" size="md" className="text-[#14E8C4]" />
                       </div>
-                      <div>
-                        <CardTitle className="text-text-primary text-lg font-black uppercase">
+                      <div className="min-w-0">
+                        <CardTitle className="text-text-primary text-lg font-black break-words uppercase">
                           {course.name}
                         </CardTitle>
                       </div>
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4 pt-4">
-                    <p className="text-text-secondary font-mono text-sm">{course.slug}</p>
+                    <p className="text-text-secondary font-mono text-sm break-all">{course.slug}</p>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div>
@@ -989,7 +989,7 @@ export default function CursosPage() {
           </Grid>
 
           <div className="flex flex-col justify-between gap-4 border-b border-[#3E1C7E] pb-2 sm:flex-row sm:items-end">
-            <div className="flex items-center gap-2">
+            <div className="flex max-w-full items-center gap-2 overflow-x-auto">
               {STUDENT_TABS.map((tab) => (
                 <button
                   key={tab.value}
@@ -997,7 +997,7 @@ export default function CursosPage() {
                     setStudentStatus(tab.value);
                     setCurrentPage(1);
                   }}
-                  className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                  className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                     studentStatus === tab.value
                       ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                       : "text-text-secondary hover:text-text-primary"
@@ -1124,7 +1124,7 @@ export default function CursosPage() {
           )}
 
           {isShowingSearchResult && (
-            <div className="flex items-center gap-2 border border-[#14E8C4]/40 bg-[#14E8C4]/10 p-3 text-sm font-bold text-[#0F766E] dark:text-[#14E8C4]">
+            <div className="flex flex-wrap items-center gap-2 border border-[#14E8C4]/40 bg-[#14E8C4]/10 p-3 text-sm font-bold text-[#0F766E] dark:text-[#14E8C4]">
               <Icon name="Search" size="sm" className="shrink-0" />
               <span>
                 Resultado da pesquisa por <span className="font-black">{debouncedSearch}</span> em
@@ -1471,7 +1471,7 @@ export default function CursosPage() {
               {/* O resultado da pesquisa é um único cadete resolvido fora da
                   paginação — navegar entre páginas aqui não faria sentido. */}
               {!isShowingSearchResult && (
-                <div className="border-border/50 flex items-center justify-between border-t p-4">
+                <div className="border-border/50 flex items-center justify-between gap-2 border-t p-4">
                   <Button
                     variant="outline"
                     size="sm"
@@ -1481,7 +1481,7 @@ export default function CursosPage() {
                   >
                     Anterior
                   </Button>
-                  <span className="text-text-secondary text-sm font-bold">
+                  <span className="text-text-secondary text-center text-sm font-bold">
                     Página {currentPage} de {totalStudentPages}
                   </span>
                   <Button
@@ -1543,7 +1543,7 @@ export default function CursosPage() {
         {qrCadet && (
           <div className="flex flex-col items-center">
             <div
-              className="relative flex h-[264px] w-[264px] items-center justify-center border border-[#3E1C7E] bg-white p-5 shadow-[0_0_30px_rgba(20,232,196,0.15)]"
+              className="relative flex h-[264px] w-[264px] max-w-full items-center justify-center border border-[#3E1C7E] bg-white p-5 shadow-[0_0_30px_rgba(20,232,196,0.15)]"
               style={{
                 clipPath: "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%)",
               }}
@@ -1569,8 +1569,8 @@ export default function CursosPage() {
                 </span>
               )}
             </div>
-            <div className="mt-5 flex items-center gap-2">
-              <div className="bg-secondary/30 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[#3E1C7E]">
+            <div className="mt-5 flex max-w-full items-center gap-2">
+              <div className="bg-secondary/30 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#3E1C7E]">
                 {qrCadet.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -1584,8 +1584,10 @@ export default function CursosPage() {
                   </span>
                 )}
               </div>
-              <div className="text-left">
-                <div className="text-text-primary text-sm font-black">{qrCadet.login}</div>
+              <div className="min-w-0 text-left">
+                <div className="text-text-primary text-sm font-black break-all">
+                  {qrCadet.login}
+                </div>
                 <div className="text-text-secondary text-xs">{qrCadet.displayName}</div>
               </div>
             </div>

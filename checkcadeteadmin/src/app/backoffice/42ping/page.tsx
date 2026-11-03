@@ -189,7 +189,7 @@ export default function PingPage() {
         />
         <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge variant="brand" icon="Globe">
                 Site de Parcerias
               </Badge>
@@ -257,13 +257,13 @@ export default function PingPage() {
 
       {(syncResult || syncError) && (
         <div
-          className={`flex items-start justify-between gap-3 rounded-xl border p-4 shadow-sm backdrop-blur-md ${
+          className={`flex flex-wrap items-start justify-between gap-3 rounded-xl border p-4 shadow-sm backdrop-blur-md ${
             syncError || (syncResult && syncResult.failed > 0)
               ? "border-red-500/30 bg-red-500/10 text-red-300"
               : "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
           }`}
         >
-          <div className="flex items-start gap-3">
+          <div className="flex min-w-0 items-start gap-3">
             <Icon
               name={syncError ? "XCircle" : "CheckCircle2"}
               size="md"
@@ -295,6 +295,7 @@ export default function PingPage() {
               setSyncResult(null);
               setSyncError(null);
             }}
+            className="shrink-0"
           >
             Fechar
           </Button>
@@ -329,8 +330,8 @@ export default function PingPage() {
       </div>
 
       {eventosError && (
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
-          <div className="flex items-start gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+          <div className="flex min-w-0 items-start gap-3">
             <Icon name="XCircle" size="sm" className="mt-0.5 shrink-0 text-red-500" />
             <p className="text-text-primary text-sm">
               <span className="font-bold">{eventosError}</span>
@@ -361,7 +362,7 @@ export default function PingPage() {
               className="border-border/60 bg-surface/90 border-l-module-accent border-l-4 shadow-sm"
             >
               <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3">
                   <div className="bg-module-accent/15 ring-module-accent/30 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1">
                     <Icon name="Calendar" size="sm" className="text-module-on-surface" />
                   </div>
@@ -390,8 +391,8 @@ export default function PingPage() {
           <ResumoDosLinks stats={eventoAberto === null ? convites : convitesDoEvento} />
 
           {avaliacoesError ? (
-            <div className="flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
-              <div className="flex items-start gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
+              <div className="flex min-w-0 items-start gap-3">
                 <Icon name="XCircle" size="sm" className="mt-0.5 shrink-0 text-red-500" />
                 <p className="text-text-primary text-sm font-bold">{avaliacoesError}</p>
               </div>

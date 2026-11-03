@@ -230,7 +230,7 @@ export const PaceStatusCard: React.FC = () => {
         <>
           {pacePercent != null && (
             <div className="space-y-1.5">
-              <div className="flex justify-between font-mono text-[10px] text-gray">
+              <div className="flex flex-wrap justify-between gap-x-2 font-mono text-[10px] text-gray">
                 <span>{t("Pace actual: {pace}", { pace: status.pace })}</span>
                 <span>{t("Máximo: {max}", { max: maxPace })}</span>
               </div>

@@ -100,7 +100,7 @@ export function WorkstationsTicketsTab({
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             {/* Cluster */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-text-secondary text-[10px] font-bold uppercase">Cluster:</span>
               <select
                 value={clusterFilter}
@@ -120,7 +120,7 @@ export function WorkstationsTicketsTab({
             </div>
 
             {/* Impact */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-text-secondary text-[10px] font-bold uppercase">Impacto:</span>
               <select
                 value={impactFilter}
@@ -137,7 +137,7 @@ export function WorkstationsTicketsTab({
             </div>
 
             {/* Assigned */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-text-secondary text-[10px] font-bold uppercase">
                 Atribuição:
               </span>
@@ -157,14 +157,14 @@ export function WorkstationsTicketsTab({
           </div>
 
           {/* Sort Order */}
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="text-text-secondary text-[10px] font-bold uppercase">
               Ordenar por:
             </span>
             <select
               value={sortOption}
               onChange={(e) => setSortOption(e.target.value as any)}
-              className="bg-background border-border text-text-primary rounded-sm border px-2.5 py-1 text-xs"
+              className="bg-background border-border text-text-primary max-w-full rounded-sm border px-2.5 py-1 text-xs"
             >
               <option value="priority">Prioridade (Bloqueantes Primeiro)</option>
               <option value="oldest">Mais Antigos</option>
@@ -254,7 +254,7 @@ export function WorkstationsTicketsTab({
 
       {/* Pagination Bar */}
       {pagination && pagination.totalPages > 1 && (
-        <div className="text-text-secondary flex items-center justify-between pt-2 text-xs">
+        <div className="text-text-secondary flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
           <span>
             A mostrar página {pagination.page} de {pagination.totalPages} ({pagination.total}{" "}
             tickets)

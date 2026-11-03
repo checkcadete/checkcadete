@@ -83,7 +83,7 @@ export default function CadetCursusPage() {
             <span className="text-xs font-extrabold tracking-[0.2em] text-turquoise uppercase">
               {String(studentInfo.cursusName || `Cursus #${user.cursusId}`)}
             </span>
-            <h2 className="font-heading font-black text-4xl text-white uppercase">
+            <h2 className="font-heading font-black text-3xl sm:text-4xl text-white uppercase">
               {t("Nível {level}", { level: studentInfo.level?.toFixed(2) || "0.00" })}
             </h2>
             <p className="text-xs text-lavender">{t("Nível actual no percurso na 42 Luanda.")}</p>

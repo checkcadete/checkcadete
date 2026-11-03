@@ -218,7 +218,7 @@ export default function CadetHelpdeskPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-lavender/30 pb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-heading font-black text-2xl uppercase tracking-tight text-purple-deep flex items-center gap-2.5">
               <Icon name="LifeBuoy" size="lg" className="text-purple" />
               <span>{t("Helpdesk dos Postos")}</span>
@@ -447,7 +447,7 @@ export default function CadetHelpdeskPage() {
           <p className="text-xs text-gray max-w-md mx-auto mt-1 mb-4">
             {t("Se encontrares algum problema com teclado, rato, ecrã ou computador num cluster, reporta logo para que o staff possa reparar.")}
           </p>
-          <div className="flex justify-center gap-3">
+          <div className="flex flex-wrap justify-center gap-3">
             <button
               onClick={() => setIsReportOpen(true)}
               className="px-4 py-2 bg-purple text-white text-xs font-black uppercase rounded-sm hover:bg-purple-deep transition-all"
@@ -480,13 +480,13 @@ export default function CadetHelpdeskPage() {
               >
                 <div>
                   {/* Top line: ticket number, host, status */}
-                  <div className="flex items-center justify-between gap-2 border-b border-lavender/20 pb-2.5 mb-3">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-lavender/20 pb-2.5 mb-3">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className="font-mono font-black text-xs text-purple-deep">
                         #{ticket.number.toString().padStart(4, "0")}
                       </span>
                       <span className="text-gray">•</span>
-                      <span className="font-mono font-bold text-xs bg-lavender/30 px-2 py-0.5 rounded-xs text-purple-deep">
+                      <span className="font-mono font-bold text-xs bg-lavender/30 px-2 py-0.5 rounded-xs text-purple-deep break-all">
                         {ticket.workstation?.host}
                       </span>
                       {ticket.workstation?.cluster?.name && (
@@ -530,8 +530,8 @@ export default function CadetHelpdeskPage() {
                 </div>
 
                 {/* Footer line */}
-                <div className="pt-2 border-t border-lavender/20 flex items-center justify-between text-[11px] text-gray mt-2">
-                  <div className="flex items-center gap-3">
+                <div className="pt-2 border-t border-lavender/20 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray mt-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>
                       {new Date(ticket.createdAt).toLocaleDateString("pt-PT", {
                         day: "2-digit",

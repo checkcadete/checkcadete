@@ -186,10 +186,10 @@ export function TicketDetailModal({
       ) : (
         <div className="space-y-6">
           {actionError && (
-            <div className="flex items-center justify-between rounded-sm border border-red-500/30 bg-red-500/10 p-3 text-xs font-bold text-red-500">
-              <div className="flex items-center gap-2">
-                <Icon name="AlertTriangle" size="xs" />
-                <span>{actionError}</span>
+            <div className="flex items-center justify-between gap-2 rounded-sm border border-red-500/30 bg-red-500/10 p-3 text-xs font-bold text-red-500">
+              <div className="flex min-w-0 items-center gap-2">
+                <Icon name="AlertTriangle" size="xs" className="shrink-0" />
+                <span className="break-words">{actionError}</span>
               </div>
               <button
                 type="button"
@@ -203,7 +203,7 @@ export function TicketDetailModal({
 
           {/* Top Bar with Tags */}
           <div className="border-border/40 flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-module-accent font-mono text-xl font-black">
                   #{ticket.number}
@@ -217,7 +217,7 @@ export function TicketDetailModal({
                   </Badge>
                 )}
               </div>
-              <div className="text-text-secondary flex items-center gap-2 text-xs">
+              <div className="text-text-secondary flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                 <span>Criado por @{ticket.reporter?.login || "desconhecido"}</span>
                 <span>•</span>
                 <span>{formatDateTime(ticket.createdAt)}</span>
@@ -342,7 +342,7 @@ export function TicketDetailModal({
                   placeholder="Login do staff (ex: jdoe)"
                   value={assignLogin}
                   onChange={(e) => setAssignLogin(e.target.value)}
-                  className="bg-background border-border text-text-primary flex-1 rounded-sm border px-3 py-1.5 text-xs"
+                  className="bg-background border-border text-text-primary min-w-0 flex-1 rounded-sm border px-3 py-1.5 text-xs"
                 />
                 <Button
                   size="sm"
@@ -530,8 +530,8 @@ export function TicketDetailModal({
                       : "bg-module-card border-border"
                   }`}
                 >
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-text-primary font-bold">
                         @{ev.actor?.login || "sistema"}
                       </span>
@@ -571,7 +571,7 @@ export function TicketDetailModal({
                 rows={2}
                 className="bg-background border-border text-text-primary w-full rounded-sm border p-2.5 text-xs"
               />
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-text-secondary flex cursor-pointer items-center gap-2 text-xs">
                   <input
                     type="checkbox"

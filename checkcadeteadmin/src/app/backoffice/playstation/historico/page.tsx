@@ -240,7 +240,7 @@ export default function HistoricoAuditPage() {
 
       {/* Paginação */}
       {pagination && pagination.totalPages > 1 && (
-        <div className="text-text-muted flex items-center justify-between pt-2 text-xs">
+        <div className="text-text-muted flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
           <div>
             A mostrar página <strong>{pagination.page}</strong> de{" "}
             <strong>{pagination.totalPages}</strong> (total: {pagination.total})
@@ -294,7 +294,7 @@ export default function HistoricoAuditPage() {
                 <span className="text-text-muted block text-[10px] font-bold uppercase">
                   Entidade
                 </span>
-                <span className="text-text-primary font-bold">
+                <span className="text-text-primary font-bold break-all">
                   {activeLogDetail.entityType} ({activeLogDetail.entityId || "N/A"})
                 </span>
               </div>

@@ -236,11 +236,11 @@ export function WorkstationQrScannerModal({
       role="dialog"
       aria-modal="true"
     >
-      <div className="relative w-full max-w-md bg-surface border border-lavender/40 rounded-sm shadow-2xl overflow-hidden flex flex-col text-ink max-h-[95vh]">
+      <div className="relative w-full max-w-md bg-surface border border-lavender/40 rounded-sm shadow-2xl overflow-y-auto flex flex-col text-ink max-h-[95dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lavender/30 px-5 py-4 bg-purple text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-turquoise">
+        <div className="flex items-center justify-between gap-2 border-b border-lavender/30 px-4 sm:px-5 py-4 bg-purple text-white">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="w-8 h-8 shrink-0 rounded-full bg-white/10 flex items-center justify-center text-turquoise">
               <Icon name="Camera" size="sm" />
             </div>
             <div>
@@ -255,7 +255,7 @@ export function WorkstationQrScannerModal({
 
           <button
             onClick={onClose}
-            className="p-1.5 text-lavender hover:text-white rounded-xs hover:bg-white/10 transition-colors cursor-pointer"
+            className="shrink-0 p-1.5 text-lavender hover:text-white rounded-xs hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Fechar"
           >
             <Icon name="X" size="sm" />
@@ -263,7 +263,7 @@ export function WorkstationQrScannerModal({
         </div>
 
         {/* Camera Scanner Viewport */}
-        <div className="relative bg-black aspect-square w-full overflow-hidden flex items-center justify-center">
+        <div className="relative shrink-0 bg-black aspect-square w-full overflow-hidden flex items-center justify-center">
           <video
             ref={videoRef}
             className={`w-full h-full object-cover transition-opacity duration-300 ${
@@ -300,7 +300,7 @@ export function WorkstationQrScannerModal({
           {isScanning && !scannedResult && (
             <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
               {/* Dimmed backdrop borders */}
-              <div className="relative w-64 h-64 border-2 border-turquoise/80 rounded-lg shadow-[0_0_20px_rgba(45,212,191,0.3)]">
+              <div className="relative w-56 h-56 sm:w-64 sm:h-64 border-2 border-turquoise/80 rounded-lg shadow-[0_0_20px_rgba(45,212,191,0.3)]">
                 {/* 4 Corner Markers */}
                 <div className="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-turquoise" />
                 <div className="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-turquoise" />
@@ -389,7 +389,7 @@ export function WorkstationQrScannerModal({
                     value={manualCode}
                     onChange={(e) => setManualCode(e.target.value)}
                     placeholder="Ex: c1r1p1 ou cole o link do posto"
-                    className="flex-1 px-3 py-2 text-xs bg-background border border-lavender/40 rounded-sm font-mono text-ink focus:outline-none focus:border-purple"
+                    className="min-w-0 flex-1 px-3 py-2 text-xs bg-background border border-lavender/40 rounded-sm font-mono text-ink focus:outline-none focus:border-purple"
                     autoFocus
                   />
                   <button

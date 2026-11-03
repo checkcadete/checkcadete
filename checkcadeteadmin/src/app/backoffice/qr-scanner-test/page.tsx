@@ -147,7 +147,7 @@ export default function QrScannerTestPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Badge variant={getPayloadTypeColor(scannedPayload.type)} size="sm">
                   {getPayloadTypeLabel(scannedPayload.type)}
                 </Badge>
@@ -168,7 +168,7 @@ export default function QrScannerTestPage() {
                     <p className="text-text-muted text-xs font-black tracking-wider uppercase">
                       Login
                     </p>
-                    <p className="text-text-primary font-bold">@{scannedPayload.login}</p>
+                    <p className="text-text-primary font-bold break-all">@{scannedPayload.login}</p>
                   </div>
                   <div>
                     <p className="text-text-muted text-xs font-black tracking-wider uppercase">
@@ -188,7 +188,7 @@ export default function QrScannerTestPage() {
                     </p>
                     <p className="text-text-primary font-bold">{scannedPayload.campusId}</p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-text-muted text-xs font-black tracking-wider uppercase">
                       URL da Imagem
                     </p>
@@ -249,9 +249,9 @@ export default function QrScannerTestPage() {
               {scanHistory.map((entry, index) => (
                 <div
                   key={index}
-                  className="border-border flex items-center justify-between border-b p-3 last:border-b-0"
+                  className="border-border flex items-center justify-between gap-3 border-b p-3 last:border-b-0"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex shrink-0 items-center gap-3">
                     <Badge
                       variant={entry.payload ? getPayloadTypeColor(entry.payload.type) : "error"}
                       size="sm"
@@ -262,7 +262,7 @@ export default function QrScannerTestPage() {
                       {entry.timestamp.toLocaleTimeString("pt-BR")}
                     </span>
                   </div>
-                  <span className="text-text-muted max-w-[200px] truncate font-mono text-xs">
+                  <span className="text-text-muted max-w-[200px] min-w-0 truncate font-mono text-xs">
                     {entry.raw.substring(0, 30)}...
                   </span>
                 </div>

@@ -377,7 +377,7 @@ export default function AnalisesPage() {
               campus.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Button
               variant="outline"
               iconLeft="Download"
@@ -474,13 +474,13 @@ export default function AnalisesPage() {
         <div className="animate-fade-in space-y-6">
           {/* Custom Tabs */}
           <div className="flex flex-col items-start justify-between gap-4 border-b border-[#3E1C7E] pb-px sm:flex-row sm:items-end">
-            <div className="flex items-center gap-2">
+            <div className="flex max-w-full items-center gap-2 overflow-x-auto">
               <button
                 onClick={() => {
                   setActiveTab("overview");
                   setAiAnalysisType("overview");
                 }}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "overview"
                     ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                     : "text-text-secondary hover:text-text-primary"
@@ -490,7 +490,7 @@ export default function AnalisesPage() {
               </button>
               <button
                 onClick={() => setActiveTab("events")}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "events"
                     ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                     : "text-text-secondary hover:text-text-primary"
@@ -500,7 +500,7 @@ export default function AnalisesPage() {
               </button>
               <button
                 onClick={() => setActiveTab("meals")}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "meals"
                     ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                     : "text-text-secondary hover:text-text-primary"
@@ -510,7 +510,7 @@ export default function AnalisesPage() {
               </button>
               <button
                 onClick={() => setActiveTab("users")}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "users"
                     ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
                     : "text-text-secondary hover:text-text-primary"
@@ -617,7 +617,7 @@ export default function AnalisesPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
-                    <div className="bg-background/80 rounded-md border border-[#3E1C7E] p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap text-[#14E8C4]">
+                    <div className="bg-background/80 rounded-md border border-[#3E1C7E] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-[#14E8C4]">
                       {getAIAnalysisText()}
                     </div>
                   </CardContent>
@@ -637,18 +637,20 @@ export default function AnalisesPage() {
                     {metrics.topMeals.map((meal, index) => (
                       <div
                         key={meal.id}
-                        className="bg-secondary/10 border-border/50 flex items-center justify-between rounded-md border p-3"
+                        className="bg-secondary/10 border-border/50 flex items-center justify-between gap-3 rounded-md border p-3"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <Badge variant="outline" className="border-[#14E8C4] text-[#14E8C4]">
                             #{index + 1}
                           </Badge>
-                          <div>
-                            <p className="text-text-primary text-sm font-bold">{meal.name}</p>
+                          <div className="min-w-0">
+                            <p className="text-text-primary text-sm font-bold break-words">
+                              {meal.name}
+                            </p>
                             <p className="text-text-secondary text-xs">{meal.type}</p>
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="shrink-0 text-right">
                           <p className="text-sm font-bold text-[#5B21C4]">
                             {meal.subscriptions} insc.
                           </p>
@@ -675,20 +677,22 @@ export default function AnalisesPage() {
                     {metrics.activeUsersList.map((user, index) => (
                       <div
                         key={user.id}
-                        className="bg-secondary/10 border-border/50 flex items-center justify-between rounded-md border p-3"
+                        className="bg-secondary/10 border-border/50 flex items-center justify-between gap-3 rounded-md border p-3"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                           <Badge variant="outline" className="border-[#5B21C4] text-[#5B21C4]">
                             #{index + 1}
                           </Badge>
-                          <div>
-                            <p className="text-text-primary text-sm font-bold">{user.name}</p>
+                          <div className="min-w-0">
+                            <p className="text-text-primary text-sm font-bold break-words">
+                              {user.name}
+                            </p>
                             <p className="text-text-secondary text-xs">
                               {user.activities} atividades totais
                             </p>
                           </div>
                         </div>
-                        <div className="text-text-muted text-right text-xs">
+                        <div className="text-text-muted shrink-0 text-right text-xs">
                           <p>{user.ratings} avaliações</p>
                           <p>{user.subscriptions} inscrições</p>
                         </div>
@@ -749,7 +753,7 @@ export default function AnalisesPage() {
                     </Button>
 
                     {aiAnalysisType === "events" && (
-                      <div className="rounded-md border border-[#14E8C4]/30 bg-[#1B0B3F] p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap text-[#14E8C4] shadow-[0_0_10px_rgba(20,232,196,0.1)]">
+                      <div className="rounded-md border border-[#14E8C4]/30 bg-[#1B0B3F] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-[#14E8C4] shadow-[0_0_10px_rgba(20,232,196,0.1)]">
                         {getAIAnalysisText()}
                       </div>
                     )}
@@ -817,7 +821,7 @@ export default function AnalisesPage() {
                     </Button>
 
                     {aiAnalysisType === "meals" && (
-                      <div className="rounded-md border border-[#14E8C4]/30 bg-[#1B0B3F] p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap text-[#14E8C4] shadow-[0_0_10px_rgba(20,232,196,0.1)]">
+                      <div className="rounded-md border border-[#14E8C4]/30 bg-[#1B0B3F] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-[#14E8C4] shadow-[0_0_10px_rgba(20,232,196,0.1)]">
                         {getAIAnalysisText()}
                       </div>
                     )}
@@ -877,7 +881,7 @@ export default function AnalisesPage() {
                     </Button>
 
                     {aiAnalysisType === "users" && (
-                      <div className="rounded-md border border-[#14E8C4]/30 bg-[#1B0B3F] p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap text-[#14E8C4] shadow-[0_0_10px_rgba(20,232,196,0.1)]">
+                      <div className="rounded-md border border-[#14E8C4]/30 bg-[#1B0B3F] p-4 font-mono text-sm leading-relaxed break-words whitespace-pre-wrap text-[#14E8C4] shadow-[0_0_10px_rgba(20,232,196,0.1)]">
                         {getAIAnalysisText()}
                       </div>
                     )}

@@ -86,7 +86,7 @@ export function PsEligibilityTab({
 
   if (!eligibility) {
     return (
-      <div className="bg-surface border border-lavender/30 rounded-sm p-8 text-center">
+      <div className="bg-surface border border-lavender/30 rounded-sm p-6 sm:p-8 text-center">
         <Icon name="AlertCircle" size="xl" className="text-coral mx-auto mb-3" />
         <h3 className="font-heading font-black text-ink uppercase text-lg">
           {t("Dados de elegibilidade indisponíveis")}
@@ -121,7 +121,7 @@ export function PsEligibilityTab({
   return (
     <div className="space-y-6">
       {/* Banner Principal de Elegibilidade */}
-      <div className="relative overflow-hidden rounded-sm p-6 text-white shadow-xl bg-purple clip-42-corner-lg lg:clip-none">
+      <div className="relative overflow-hidden rounded-sm p-4 sm:p-6 text-white shadow-xl bg-purple clip-42-corner-lg lg:clip-none">
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
         <div
           className={`absolute top-0 bottom-0 left-0 w-1.5 ${
@@ -138,7 +138,7 @@ export function PsEligibilityTab({
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 pl-2">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span
                 className={`font-mono text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-sm ${
                   eligible
@@ -232,8 +232,8 @@ export function PsEligibilityTab({
       </div>
 
       {/* Lista detalhada dos 8 critérios (Art. 3.º-a a h) */}
-      <div className="bg-surface border border-lavender/30 rounded-sm p-6 shadow-sm">
-        <div className="border-b border-lavender/20 pb-3 mb-4 flex items-center justify-between">
+      <div className="bg-surface border border-lavender/30 rounded-sm p-4 sm:p-6 shadow-sm">
+        <div className="border-b border-lavender/20 pb-3 mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-heading font-black text-sm text-ink uppercase flex items-center gap-2">
             <span className="text-turquoise">_</span>{t("Critérios Obrigatórios de Utilização (Art. 3.º)")}
           </h3>
@@ -264,7 +264,7 @@ export function PsEligibilityTab({
                     <Icon name={criterion.passed ? "Check" : "X"} size="xs" />
                   </div>
 
-                  <div className="space-y-1.5 flex-1">
+                  <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[10px] font-black uppercase text-purple">
                         {criterion.article}

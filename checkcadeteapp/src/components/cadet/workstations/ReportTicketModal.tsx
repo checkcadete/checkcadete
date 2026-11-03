@@ -206,16 +206,16 @@ export function ReportTicketModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-      <div className="relative w-full max-w-lg bg-surface border border-purple-dark rounded-sm shadow-2xl p-6 text-ink overflow-y-auto max-h-[90vh]">
+      <div className="relative w-full max-w-lg bg-surface border border-purple-dark rounded-sm shadow-2xl p-4 sm:p-6 text-ink overflow-y-auto max-h-[90dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lavender/30 pb-3 mb-4">
-          <div>
+        <div className="flex items-start justify-between gap-2 border-b border-lavender/30 pb-3 mb-4">
+          <div className="min-w-0">
             <h3 className="font-heading font-black text-lg uppercase tracking-tight text-purple-deep flex items-center gap-2">
               <Icon name="AlertTriangle" size="sm" className="text-turquoise" />
               <span>{t("Reportar Problema")}</span>
             </h3>
             {activeWs ? (
-              <p className="text-xs text-gray mt-0.5 font-mono">
+              <p className="text-xs text-gray mt-0.5 font-mono break-words">
                 Posto: <strong className="text-purple-deep">{activeWs.host}</strong>
                 {activeWs.cluster?.name && ` • ${activeWs.cluster.name}`}
                 {!workstation && (
@@ -236,7 +236,7 @@ export function ReportTicketModal({
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-gray hover:text-purple-deep rounded-sm transition-colors"
+            className="shrink-0 p-1 text-gray hover:text-purple-deep rounded-sm transition-colors"
           >
             <Icon name="X" size="sm" />
           </button>
@@ -333,7 +333,7 @@ export function ReportTicketModal({
               <label className="block text-[11px] font-black uppercase text-gray mb-1.5">
                 {t("Consegues usar a máquina para estudar?")}
               </label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setImpact("BLOCKING")}
@@ -344,7 +344,7 @@ export function ReportTicketModal({
                   }`}
                 >
                   <div className="font-black text-xs uppercase flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-red-500" />
+                    <span className="w-2 h-2 shrink-0 rounded-full bg-red-500" />
                     {t("Não (Bloqueante)")}
                   </div>
                   <p className="text-[10px] text-gray mt-1 font-normal">
@@ -362,7 +362,7 @@ export function ReportTicketModal({
                   }`}
                 >
                   <div className="font-black text-xs uppercase flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    <span className="w-2 h-2 shrink-0 rounded-full bg-amber-500" />
                     {t("Sim, com limitação")}
                   </div>
                   <p className="text-[10px] text-gray mt-1 font-normal">
@@ -450,7 +450,7 @@ export function ReportTicketModal({
             </div>
 
             {/* Actions */}
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-lavender/30">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-lavender/30">
               <button
                 type="button"
                 onClick={onClose}

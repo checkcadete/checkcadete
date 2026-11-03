@@ -239,9 +239,9 @@ export function WorkstationDetailModal({
         <div className="space-y-6">
           {/* Header info */}
           <div className="border-border/40 flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-text-primary font-mono text-xl font-black tracking-tight uppercase">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-text-primary font-mono text-xl font-black tracking-tight break-all uppercase">
                   {data.host}
                 </h2>
                 <HealthBadge health={data.health} />
@@ -346,7 +346,7 @@ export function WorkstationDetailModal({
 
           {/* QR Code regenerated banner */}
           {qrCodeData && (
-            <div className="flex items-center justify-between rounded-sm border border-emerald-500/30 bg-emerald-500/10 p-3 font-mono text-xs text-emerald-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-emerald-500/30 bg-emerald-500/10 p-3 font-mono text-xs text-emerald-400">
               <span>Novo QR Token gerado e aplicado com sucesso!</span>
               <button
                 onClick={() => setActiveTab("qrcode")}
@@ -414,10 +414,10 @@ export function WorkstationDetailModal({
                   {data.issues.map((issue) => (
                     <div
                       key={issue.id}
-                      className="bg-module-card border-border flex items-center justify-between rounded-sm border p-3 text-xs"
+                      className="bg-module-card border-border flex items-center justify-between gap-2 rounded-sm border p-3 text-xs"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <TicketStatusBadge status={issue.status} />
                           <TicketImpactBadge impact={issue.impact} />
                           <span className="text-text-primary font-bold uppercase">
@@ -623,7 +623,7 @@ export function WorkstationDetailModal({
           )}
 
           {activeTab === "sessoes" && (
-            <div className="max-h-60 space-y-2 overflow-y-auto">
+            <div className="max-h-60 space-y-2 overflow-auto">
               {sessions.length === 0 ? (
                 <p className="text-text-secondary py-4 text-center text-xs">
                   Nenhuma sessão recente encontrada.
@@ -667,10 +667,10 @@ export function WorkstationDetailModal({
                 history.map((t) => (
                   <div
                     key={t.id}
-                    className="bg-module-card border-border flex items-center justify-between rounded-sm border p-2.5 text-xs"
+                    className="bg-module-card border-border flex items-center justify-between gap-2 rounded-sm border p-2.5 text-xs"
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-text-primary font-mono font-bold">#{t.number}</span>
                         <TicketStatusBadge status={t.status} />
                         <span className="text-text-primary font-bold">{t.category}</span>

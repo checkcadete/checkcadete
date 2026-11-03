@@ -3,11 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "npm run api:build",
     "dev": "next dev -p 3001",
+    "prebuild": "npm run api:build",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "api:generate": "rm -rf ./src/shared/api/generated && node ./scripts/filter-app-openapi.mjs && orval --config ./orval.config.ts"
+    "api:build": "rm -rf ./src/shared/api/generated && orval --config ./orval.config.ts",
+    "api:generate": "node ./scripts/filter-app-openapi.mjs && npm run api:build"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.101.4",

@@ -22,7 +22,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // A carregar — spinner centralizado
   if (loading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center bg-lavender/10">
+      <div className="flex h-dvh w-full items-center justify-center bg-lavender/10">
         <div className="flex flex-col items-center gap-4">
           <div className="w-10 h-10 rounded-full border-2 border-lavender border-t-purple animate-spin" />
           <p className="text-xs font-bold uppercase tracking-widest text-gray/70">

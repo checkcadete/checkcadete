@@ -1048,7 +1048,7 @@ export default function RefeicaoDetalhePage() {
                     </div>
                   </div>
                   {review.comment && (
-                    <p className="text-text-secondary mt-3 text-sm">{review.comment}</p>
+                    <p className="text-text-secondary mt-3 text-sm break-words">{review.comment}</p>
                   )}
                 </div>
               ))

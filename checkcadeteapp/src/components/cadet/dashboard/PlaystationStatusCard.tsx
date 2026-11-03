@@ -23,15 +23,15 @@ export function PlaystationStatusCard() {
   const isEligible = eligibility?.eligible ?? false;
 
   return (
-    <section className="bg-surface border-l-4 border-l-purple border-t border-r border-b border-lavender/30 rounded-sm p-6 shadow-sm relative overflow-hidden group">
+    <section className="bg-surface border-l-4 border-l-purple border-t border-r border-b border-lavender/30 rounded-sm p-4 sm:p-6 shadow-sm relative overflow-hidden group">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
           <div className="p-3 bg-purple/10 text-purple rounded-sm shrink-0 mt-0.5">
             <Icon name="Gamepad2" size="md" />
           </div>
 
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-[10px] font-black uppercase text-purple tracking-widest">
                 {t("Espaço Recreativo • Art. 3.º")}
               </span>

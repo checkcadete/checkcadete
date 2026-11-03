@@ -76,18 +76,18 @@ export function WorkstationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fade-in">
-      <div className="relative w-full max-w-md bg-surface border border-purple-dark rounded-sm shadow-2xl p-6 text-ink overflow-y-auto max-h-[90vh]">
+      <div className="relative w-full max-w-md bg-surface border border-purple-dark rounded-sm shadow-2xl p-4 sm:p-6 text-ink overflow-y-auto max-h-[90dvh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-lavender/30 pb-3 mb-4">
-          <div className="flex items-center gap-2">
-            <h3 className="font-heading font-black text-lg uppercase tracking-tight text-purple-deep font-mono">
+        <div className="flex items-center justify-between gap-2 border-b border-lavender/30 pb-3 mb-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h3 className="min-w-0 break-all font-heading font-black text-lg uppercase tracking-tight text-purple-deep font-mono">
               {data?.host || "..."}
             </h3>
             {data && getHealthBadge(data.health)}
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-gray hover:text-purple-deep rounded-sm transition-colors"
+            className="shrink-0 p-1 text-gray hover:text-purple-deep rounded-sm transition-colors"
           >
             <Icon name="X" size="sm" />
           </button>
@@ -148,22 +148,22 @@ export function WorkstationModal({
                       key={issue.id}
                       className="p-3 rounded-sm bg-surface border border-lavender/40 space-y-2"
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-purple uppercase text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 break-words font-black text-purple uppercase text-[11px]">
                           {issue.category} {issue.subcategory ? `• ${issue.subcategory}` : ""}
                         </span>
                         {issue.impact === "BLOCKING" ? (
-                          <span className="px-1.5 py-0.2 rounded-xs text-[9px] font-black uppercase bg-red-500/10 text-red-600">
+                          <span className="shrink-0 px-1.5 py-0.2 rounded-xs text-[9px] font-black uppercase bg-red-500/10 text-red-600">
                             Bloqueante
                           </span>
                         ) : (
-                          <span className="px-1.5 py-0.2 rounded-xs text-[9px] font-black uppercase bg-amber-500/10 text-amber-700">
+                          <span className="shrink-0 px-1.5 py-0.2 rounded-xs text-[9px] font-black uppercase bg-amber-500/10 text-amber-700">
                             Parcial
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-gray pt-1 border-t border-lavender/20">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray pt-1 border-t border-lavender/20">
                         <span>{issue._count?.confirmations || 0} colegas confirmaram</span>
                         <button
                           onClick={() => handleConfirmTicket(issue.id)}
@@ -181,7 +181,7 @@ export function WorkstationModal({
             </div>
 
             {/* Action button */}
-            <div className="pt-2 border-t border-lavender/30 flex justify-end gap-2">
+            <div className="pt-2 border-t border-lavender/30 flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={onClose}

@@ -205,11 +205,11 @@ function AttendeeListSection({
       ) : (
         <div className="divide-border/50 divide-y">
           {visible.map((attendee, idx) => (
-            <div key={idx} className="flex items-center justify-between py-2.5">
-              <div className="flex items-center gap-3">
+            <div key={idx} className="flex items-center justify-between gap-3 py-2.5">
+              <div className="flex min-w-0 items-center gap-3">
                 <Avatar fallback={attendee.name} size="sm" className={avatarClassName} />
-                <div>
-                  <p className="text-text-primary text-sm font-bold">{attendee.name}</p>
+                <div className="min-w-0">
+                  <p className="text-text-primary text-sm font-bold break-words">{attendee.name}</p>
                   <p className="text-text-secondary text-xs">{renderMeta(attendee)}</p>
                 </div>
               </div>
@@ -1262,7 +1262,7 @@ export default function RelatoriosPage() {
               refeições.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Button
               variant="brand"
               iconLeft="Download"
@@ -1288,7 +1288,7 @@ export default function RelatoriosPage() {
 
       {/* Control Panel */}
       <Card elevation="md" radius="lg" cutCorner accentBar>
-        <CardContent className="p-6">
+        <CardContent className="p-4 sm:p-6">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end">
             <div className="grid w-full gap-2 lg:w-64">
               <label className="text-text-primary text-sm font-black uppercase">
@@ -1399,10 +1399,10 @@ export default function RelatoriosPage() {
       {selectedCategory === "events" && (
         <>
           <div className="mt-4 flex flex-col items-start justify-between gap-4 border-b border-[#3E1C7E] pb-px sm:flex-row sm:items-end">
-            <div className="flex items-center gap-2">
+            <div className="flex max-w-full items-center gap-2 overflow-x-auto">
               <button
                 onClick={() => setActiveTab("dashboard")}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "dashboard"
                     ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                     : "text-text-secondary hover:text-text-primary"
@@ -1412,7 +1412,7 @@ export default function RelatoriosPage() {
               </button>
               <button
                 onClick={() => setActiveTab("participation")}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "participation"
                     ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                     : "text-text-secondary hover:text-text-primary"
@@ -1422,7 +1422,7 @@ export default function RelatoriosPage() {
               </button>
               <button
                 onClick={() => setActiveTab("attendance")}
-                className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
+                className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "attendance"
                     ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                     : "text-text-secondary hover:text-text-primary"
@@ -1585,7 +1585,7 @@ export default function RelatoriosPage() {
                                 : "border-border/50 bg-secondary/10 text-text-secondary"
                           }`}
                         >
-                          <Icon name={insight.icon} size="sm" />
+                          <Icon name={insight.icon} size="sm" className="shrink-0" />
                           {insight.message}
                         </div>
                       ))}
@@ -1609,14 +1609,14 @@ export default function RelatoriosPage() {
                             executiveSummary.topEvents.map((event, idx) => (
                               <div
                                 key={event.id}
-                                className="flex items-center justify-between border border-emerald-500/20 bg-emerald-500/5 p-3"
+                                className="flex items-center justify-between gap-3 border border-emerald-500/20 bg-emerald-500/5 p-3"
                               >
-                                <div className="flex items-center gap-3">
+                                <div className="flex min-w-0 items-center gap-3">
                                   <span className="text-text-muted text-xs font-black">
                                     #{idx + 1}
                                   </span>
-                                  <div>
-                                    <p className="text-text-primary text-sm font-bold">
+                                  <div className="min-w-0">
+                                    <p className="text-text-primary text-sm font-bold break-words">
                                       {event.name}
                                     </p>
                                     <p className="text-text-secondary text-xs">
@@ -1624,7 +1624,7 @@ export default function RelatoriosPage() {
                                     </p>
                                   </div>
                                 </div>
-                                <span className="text-sm font-black text-emerald-500">
+                                <span className="shrink-0 text-right text-sm font-black text-emerald-500">
                                   {event.rate}% ocupação
                                 </span>
                               </div>
@@ -1649,17 +1649,17 @@ export default function RelatoriosPage() {
                             executiveSummary.attentionEvents.map((event) => (
                               <div
                                 key={event.id}
-                                className="flex items-center justify-between border border-amber-500/20 bg-amber-500/5 p-3"
+                                className="flex items-center justify-between gap-3 border border-amber-500/20 bg-amber-500/5 p-3"
                               >
-                                <div>
-                                  <p className="text-text-primary text-sm font-bold">
+                                <div className="min-w-0">
+                                  <p className="text-text-primary text-sm font-bold break-words">
                                     {event.name}
                                   </p>
                                   <p className="text-text-secondary text-xs">
                                     {event.participants} participantes
                                   </p>
                                 </div>
-                                <span className="text-sm font-black text-amber-500">
+                                <span className="shrink-0 text-right text-sm font-black text-amber-500">
                                   {event.capacity > 0 ? `${event.rate}%` : "N/A"} ocupação
                                 </span>
                               </div>
@@ -2517,25 +2517,25 @@ export default function RelatoriosPage() {
                               return (
                                 <div
                                   key={meal.id}
-                                  className="border-border/50 flex items-center justify-between border p-3"
+                                  className="border-border/50 flex items-center justify-between gap-3 border p-3"
                                 >
-                                  <div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-text-primary text-sm font-bold">
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="text-text-primary text-sm font-bold break-words">
                                         #{idx + 1} {meal.name}
                                       </span>
                                       <Badge variant="secondary" size="sm" showPrefix={false}>
                                         {meal.type}
                                       </Badge>
                                     </div>
-                                    <p className="text-text-secondary mt-1 flex items-center gap-1 text-xs">
+                                    <p className="text-text-secondary mt-1 flex flex-wrap items-center gap-1 text-xs">
                                       {meal.subscriptions} inscrições
                                       <span className="mx-1">•</span>
                                       <Icon name="Star" size="xs" className="text-amber-400" />
                                       {meal.ratingCount > 0 ? meal.avgRating.toFixed(1) : 0}
                                     </p>
                                   </div>
-                                  <div className="flex flex-col items-end gap-1">
+                                  <div className="flex shrink-0 flex-col items-end gap-1">
                                     <span className="text-text-primary text-sm font-black">
                                       {meal.rate}%
                                     </span>
@@ -2670,8 +2670,8 @@ export default function RelatoriosPage() {
                         return (
                           <div key={meal.id} className="border-border/50 border p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="text-text-primary text-sm font-black">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                <span className="text-text-primary text-sm font-black break-words">
                                   {meal.name}
                                 </span>
                                 <Badge variant="secondary" size="sm" showPrefix={false}>
@@ -2688,7 +2688,7 @@ export default function RelatoriosPage() {
                                 <p className="text-text-muted text-[11px] uppercase">consumo</p>
                               </div>
                             </div>
-                            <p className="text-text-secondary mt-1 flex items-center gap-3 text-xs">
+                            <p className="text-text-secondary mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                               <span className="flex items-center gap-1">
                                 <Icon name="Calendar" size="xs" /> {meal.dateLabel}
                               </span>
@@ -2890,7 +2890,7 @@ export default function RelatoriosPage() {
                           mealsRatings?.ranking.map((meal, idx) => (
                             <div
                               key={meal.id}
-                              className="border-border/50 flex items-center justify-between border p-3"
+                              className="border-border/50 flex items-center justify-between gap-3 border p-3"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">

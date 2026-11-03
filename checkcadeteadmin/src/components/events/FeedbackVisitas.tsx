@@ -1336,7 +1336,7 @@ export function FeedbackVisitas({
                             <p className="text-text-secondary mt-0.5 text-xs">
                               {l.nomeRepresentante} · {l.cargo}
                             </p>
-                            <p className="text-text-muted mt-1 text-xs">
+                            <p className="text-text-muted mt-1 text-xs [overflow-wrap:anywhere]">
                               {l.email} · {l.telefone}
                             </p>
                             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1405,6 +1405,7 @@ export function FeedbackVisitas({
                                   : INTERESSE_VARIANT[p.interessadoParceria]
                               }
                               size="sm"
+                              className="shrink-0"
                             >
                               {rotuloResposta(p.interessadoParceria)}
                             </Badge>
@@ -1437,10 +1438,10 @@ export function FeedbackVisitas({
                             className="border-border/50 hover:border-module-accent/50 w-full border p-3 text-left transition-colors"
                           >
                             <span className="flex items-center justify-between gap-2">
-                              <span className="text-text-primary text-xs font-black">
+                              <span className="text-text-primary min-w-0 text-xs font-black">
                                 {r.nomeEmpresa}
                               </span>
-                              <Badge variant="error" size="sm">
+                              <Badge variant="error" size="sm" className="shrink-0">
                                 NPS {r.recomendacaoNps >= 0 ? r.recomendacaoNps : "—"}
                               </Badge>
                             </span>
@@ -1683,7 +1684,9 @@ export function FeedbackVisitas({
 const Campo = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div>
     <p className="text-text-muted text-[10px] font-black tracking-wider uppercase">{label}</p>
-    <div className="text-text-secondary mt-0.5 text-sm">{children || "—"}</div>
+    <div className="text-text-secondary mt-0.5 text-sm [overflow-wrap:anywhere]">
+      {children || "—"}
+    </div>
   </div>
 );
 

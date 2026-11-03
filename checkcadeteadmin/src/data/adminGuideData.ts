@@ -285,18 +285,18 @@ export const ADMIN_GUIDES: AdminModuleGuide[] = [
     moduleId: "refeicoes",
     title: "Cantina 42 & Controlo de Refeições",
     subtitle:
-      "Pequeno-almoço, Almoço e Jantar (7h30 às 18h00). Validação de consumo, ementas e fiscalização das regras da copa.",
+      "Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar (7h30 às 18h00). Validação de consumo, ementas e fiscalização das regras da copa.",
     badge: "Operação Crítica & Copa",
     category: "Operação Diária",
     color: "#F4763C",
     icon: "Coffee",
     route: "/backoffice/refeicoes",
     roleRequired: "Staff da Cantina / Bocal / Auditoria",
-    frequency: "Diária (Período: 7h30 às 18h00 - Pequeno-almoço, Almoço, Jantar)",
+    frequency: "Diária (Período: 7h30 às 18h00 - Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde, Jantar)",
     objective:
-      "Garante a gestão dos 3 tipos de refeições do campus (Pequeno-almoço, Almoço e Jantar) no período contínuo das 7h30 às 18h00. Regula a distribuição justa e rápida via QR Code. IMPORTANTE: Após a entrada das refeições no refeitório/copa, a sua guarda, conservação e integridade são da inteira responsabilidade do cadete. O staff audita também o cumprimento rigoroso das regras da copa (frigorífico, marmitas identificadas, proibição de jogos/PCs e cumprimento de TIGs).",
+      "Garante a gestão dos 5 tipos de refeições do campus (Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar) no período contínuo das 7h30 às 18h00. Regula a distribuição justa e rápida via QR Code. IMPORTANTE: Após a entrada das refeições no refeitório/copa, a sua guarda, conservação e integridade são da inteira responsabilidade do cadete. O staff audita também o cumprimento rigoroso das regras da copa (frigorífico, marmitas identificadas, proibição de jogos/PCs e cumprimento de TIGs).",
     keyFeatures: [
-      "Suporte aos 3 turnos: Pequeno-almoço, Almoço e Jantar (7h30 às 18h00)",
+      "Suporte aos 5 turnos: Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar (7h30 às 18h00)",
       "Scanner contínuo de alta velocidade para quiosque com controlo de dose única",
       "Auditoria de armazenamento na copa: marmitas com Nome+Data e lancheiras identificadas",
       "Fiscalização sanitária: descarte imediato de alimentos deteriorados ou fora do frigorífico",
@@ -313,7 +313,7 @@ export const ADMIN_GUIDES: AdminModuleGuide[] = [
       {
         name: "Editor da Ementa Diária",
         description:
-          "Registo dos 3 tipos de refeição (Pequeno-almoço, Almoço e Jantar), pratos de carne/peixe, vegetariano, sopa e sobremesas.",
+          "Registo dos 5 tipos de refeição (Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar), pratos de carne/peixe, vegetariano, sopa e sobremesas.",
         tag: "Gestão",
       },
       {
@@ -325,7 +325,7 @@ export const ADMIN_GUIDES: AdminModuleGuide[] = [
       {
         name: "Contador de Refeições por Turno",
         description:
-          "Mostrador com total consumido hoje no Pequeno-almoço, Almoço e Jantar vs. estimativas de catering.",
+          "Mostrador com total consumido hoje no Pequeno-almoço, Lanche da manhã, Almoço, Lanche da tarde e Jantar vs. estimativas de catering.",
         tag: "Métricas",
       },
       {
@@ -341,7 +341,7 @@ export const ADMIN_GUIDES: AdminModuleGuide[] = [
         title: "Abertura do serviço às 7h30",
         detail:
           "Ativar o quiosque de validação para o Pequeno-almoço a partir das 7h30 e publicar a ementa do dia com fotografias de referência.",
-        tip: "O serviço de refeições funciona no período contínuo das 7h30 às 18h00 para os 3 turnos.",
+        tip: "O serviço de refeições funciona no período contínuo das 7h30 às 18h00 para os 5 turnos.",
       },
       {
         stepNumber: 2,

@@ -220,7 +220,7 @@ export function NotificationBell() {
 
       {/* Dropdown Popover */}
       {isOpen && (
-        <div className="animate-slide-down border-border bg-surface absolute top-[calc(100%+12px)] right-0 z-[var(--z-dropdown)] w-80 overflow-hidden rounded-xl border shadow-2xl sm:w-96">
+        <div className="animate-slide-down border-border bg-surface fixed inset-x-3 top-[80px] z-[var(--z-dropdown)] overflow-hidden rounded-xl border shadow-2xl sm:absolute sm:inset-x-auto sm:top-[calc(100%+12px)] sm:right-0 sm:w-96">
           {/* Header */}
           <div className="border-border bg-surface-muted/60 flex items-center justify-between border-b px-4 py-3">
             <div className="flex items-center gap-2">

@@ -36,7 +36,7 @@ export const IndoorMap: React.FC<IndoorMapProps> = ({
     <div className="relative w-full bg-purple-deep border border-purple-dark rounded-sm shadow-xl overflow-hidden flex flex-col">
       {/* Top Filter Bar */}
       <div className="bg-purple p-3 border-b border-purple-dark flex flex-wrap items-center justify-between gap-3 z-10">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full min-w-0">
           {[
             { id: "all", label: "Todos", icon: "LayoutGrid" },
             { id: "clusters", label: "Clusters", icon: "Monitor" },
@@ -47,7 +47,7 @@ export const IndoorMap: React.FC<IndoorMapProps> = ({
             <button
               key={item.id}
               onClick={() => setActiveFilter(item.id as MapFilterCategory)}
-              className={`px-3 py-1.5 text-xs font-bold uppercase rounded-sm flex items-center gap-1.5 transition-all ${activeFilter === item.id
+              className={`px-3 py-1.5 text-xs font-bold uppercase rounded-sm flex shrink-0 items-center gap-1.5 whitespace-nowrap transition-all ${activeFilter === item.id
                   ? "bg-turquoise text-purple shadow-sm"
                   : "bg-purple-dark/60 text-lavender hover:bg-purple-dark hover:text-white"
                 }`}
@@ -59,7 +59,7 @@ export const IndoorMap: React.FC<IndoorMapProps> = ({
         </div>
 
         {/* Legend */}
-        <div className="flex items-center gap-3 text-[11px] font-mono text-lavender">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-lavender">
           <span className="flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-white border border-gray-400" /> Livre
           </span>
@@ -73,7 +73,7 @@ export const IndoorMap: React.FC<IndoorMapProps> = ({
       </div>
 
       {/* Main Interactive Map Surface with Zoom/Pan */}
-      <div className="relative w-full h-[520px] sm:h-[600px] bg-slate-900 cursor-grab active:cursor-grabbing">
+      <div className="relative w-full h-[min(520px,65dvh)] sm:h-[600px] bg-slate-900 cursor-grab active:cursor-grabbing">
         <TransformWrapper
           initialScale={1}
           minScale={0.6}
@@ -130,14 +130,14 @@ export const IndoorMap: React.FC<IndoorMapProps> = ({
 
         {/* Selected Room Popup Modal */}
         {selectedRoom && (
-          <div className="absolute bottom-4 left-4 z-20 max-w-xs bg-purple/95 border border-turquoise p-4 rounded-sm shadow-2xl backdrop-blur-md text-white animate-fade-in">
-            <div className="flex items-center justify-between border-b border-lavender/20 pb-2 mb-2">
-              <h3 className="font-heading font-black text-sm text-turquoise uppercase">
+          <div className="absolute bottom-4 left-4 right-20 sm:right-auto z-20 sm:max-w-xs max-h-[calc(100%-2rem)] overflow-y-auto bg-purple/95 border border-turquoise p-4 rounded-sm shadow-2xl backdrop-blur-md text-white animate-fade-in">
+            <div className="flex items-center justify-between gap-2 border-b border-lavender/20 pb-2 mb-2">
+              <h3 className="font-heading font-black text-sm text-turquoise uppercase min-w-0 break-words">
                 _{selectedRoom.name}
               </h3>
               <button
                 onClick={() => setSelectedRoom(null)}
-                className="text-lavender hover:text-white"
+                className="text-lavender hover:text-white shrink-0"
               >
                 <Icon name="X" size="xs" />
               </button>
@@ -156,13 +156,13 @@ export const IndoorMap: React.FC<IndoorMapProps> = ({
       {selectedDesk && (
         <div className="bg-purple p-3 border-t border-purple-dark flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <Icon name="Monitor" size="sm" className="text-turquoise" />
+            <Icon name="Monitor" size="sm" className="text-turquoise shrink-0" />
             <span className="text-white font-mono font-bold">
-              Lugar: <span className="text-turquoise">{selectedDesk.seatCode}</span>
+              Lugar: <span className="text-turquoise break-all">{selectedDesk.seatCode}</span>
             </span>
             {selectedDesk.cadetLogin ? (
               <span className="text-lavender break-words">
-                (Ocupado por @<strong className="text-white">{selectedDesk.cadetLogin}</strong>)
+                (Ocupado por @<strong className="text-white break-all">{selectedDesk.cadetLogin}</strong>)
               </span>
             ) : (
               <span className="text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-sm">

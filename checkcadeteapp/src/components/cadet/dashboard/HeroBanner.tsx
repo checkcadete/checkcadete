@@ -56,17 +56,17 @@ export const HeroBanner: React.FC = () => {
               {profile.role === "STUDENT" ? "Cadet" : profile.role}
             </span>
           </div>
-          <div className="flex flex-col justify-center">
+          <div className="flex min-w-0 flex-col justify-center">
             <div className="flex items-center gap-2 mb-1">
               <span className="text-[10px] sm:text-xs font-extrabold tracking-[0.2em] text-turquoise uppercase">
                 42 Luanda Campus
               </span>
             </div>
-            <h1 className="text-xl sm:text-3xl md:text-4xl font-heading font-black tracking-tight text-white uppercase mt-1">
+            <h1 className="break-words text-xl sm:text-3xl md:text-4xl font-heading font-black tracking-tight text-white uppercase mt-1">
               <span className="text-turquoise">_</span>
               {profile.displayname}
             </h1>
-            <p className="font-mono text-[10px] sm:text-xs md:text-sm text-lavender mt-1 sm:mt-2">
+            <p className="break-all font-mono text-[10px] sm:text-xs md:text-sm text-lavender mt-1 sm:mt-2">
               @{profile.login} <span className="hidden sm:inline">• {profile.campus_name}</span>
             </p>
           </div>

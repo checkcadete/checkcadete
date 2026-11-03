@@ -116,7 +116,7 @@ export function ClusterFloorPlan({
     <div className="space-y-3">
       <div
         ref={containerRef}
-        className="bg-background border-border relative h-[540px] overflow-hidden rounded-sm border md:h-[640px]"
+        className="bg-background border-border relative h-[420px] sm:h-[540px] overflow-hidden rounded-sm border md:h-[640px]"
       >
         <svg
           ref={svgRef}

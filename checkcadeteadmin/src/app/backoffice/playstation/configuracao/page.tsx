@@ -220,7 +220,7 @@ export default function ConfiguracaoPage() {
         title="Configurações do Módulo"
         description="Parâmetros de horários, regras de reserva e critérios pedagógicos definidos na Política PlayStation (Agosto 2025)."
         actions={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {settings && (
               <span className="text-text-muted text-xs">
                 Última actualização: {formatLuanda(settings.updatedAt)}
@@ -556,11 +556,11 @@ export default function ConfiguracaoPage() {
                   return (
                     <div
                       key={proj.slug}
-                      className="hover:bg-secondary/40 flex items-center justify-between p-2.5 transition-colors"
+                      className="hover:bg-secondary/40 flex items-center justify-between gap-2 p-2.5 transition-colors"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <span className="text-text-primary font-bold">{proj.name}</span>
-                        <span className="text-text-muted block font-mono text-[11px]">
+                        <span className="text-text-muted block font-mono text-[11px] break-all">
                           {proj.slug}
                         </span>
                       </div>

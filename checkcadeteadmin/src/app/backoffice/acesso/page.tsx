@@ -337,7 +337,7 @@ export default function AccessControlPage() {
       {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-2xl font-black text-[#E040FB]">_</span>
             <h1 className="text-2xl font-black uppercase tracking-tight text-text-primary">
               Controlo de Acesso
@@ -352,10 +352,10 @@ export default function AccessControlPage() {
         </div>
 
         {/* Tab buttons */}
-        <div className="flex items-center rounded-lg border border-border bg-surface p-1 shadow-xs">
+        <div className="flex max-w-full items-center self-start overflow-x-auto rounded-lg border border-border bg-surface p-1 shadow-xs sm:self-auto">
           <button
             onClick={() => setActiveTab("staff")}
-            className={`flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-black uppercase tracking-wider transition-all ${
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-1.5 text-xs font-black uppercase tracking-wider transition-all ${
               activeTab === "staff"
                 ? "bg-[#E040FB]/20 text-[#E040FB] shadow-xs"
                 : "text-text-muted hover:text-text-primary"
@@ -366,7 +366,7 @@ export default function AccessControlPage() {
           </button>
           <button
             onClick={() => setActiveTab("audit")}
-            className={`flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-black uppercase tracking-wider transition-all ${
+            className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-1.5 text-xs font-black uppercase tracking-wider transition-all ${
               activeTab === "audit"
                 ? "bg-[#E040FB]/20 text-[#E040FB] shadow-xs"
                 : "text-text-muted hover:text-text-primary"
@@ -381,48 +381,48 @@ export default function AccessControlPage() {
       {activeTab === "staff" && (
         <>
           {/* Stats Bar */}
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <Card className="border border-border bg-surface/50">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-text-muted">Total com Acesso</span>
-                  <Icon name="Users" size="sm" className="text-text-muted" />
+              <CardContent className="p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-[11px] leading-tight font-bold break-words uppercase text-text-muted sm:text-xs">Total com Acesso</span>
+                  <Icon name="Users" size="sm" className="shrink-0 text-text-muted" />
                 </div>
-                <div className="mt-2 text-2xl font-black text-text-primary">{stats.total}</div>
-                <p className="text-[10px] text-text-muted">Contas ativas com acesso ao painel</p>
+                <div className="mt-2 text-xl font-black sm:text-2xl text-text-primary">{stats.total}</div>
+                <p className="text-[10px] leading-snug text-text-muted">Contas ativas com acesso ao painel</p>
               </CardContent>
             </Card>
 
             <Card className="border border-border bg-surface/50">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-text-muted">Administradores</span>
-                  <Icon name="ShieldCheck" size="sm" className="text-emerald-400" />
+              <CardContent className="p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-[11px] leading-tight font-bold break-words uppercase text-text-muted sm:text-xs">Administradores</span>
+                  <Icon name="ShieldCheck" size="sm" className="shrink-0 text-emerald-400" />
                 </div>
-                <div className="mt-2 text-2xl font-black text-emerald-400">{stats.admins}</div>
-                <p className="text-[10px] text-text-muted">Acesso total irrestrito a todas as áreas</p>
+                <div className="mt-2 text-xl font-black sm:text-2xl text-emerald-400">{stats.admins}</div>
+                <p className="text-[10px] leading-snug text-text-muted">Acesso total irrestrito a todas as áreas</p>
               </CardContent>
             </Card>
 
             <Card className="border border-border bg-surface/50">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-text-muted">Staff c/ Permissões</span>
-                  <Icon name="Key" size="sm" className="text-brand-turquoise" />
+              <CardContent className="p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-[11px] leading-tight font-bold break-words uppercase text-text-muted sm:text-xs">Staff c/ Permissões</span>
+                  <Icon name="Key" size="sm" className="shrink-0 text-brand-turquoise" />
                 </div>
-                <div className="mt-2 text-2xl font-black text-brand-turquoise">{stats.staffWithPerms}</div>
-                <p className="text-[10px] text-text-muted">Acessos configurados por módulo</p>
+                <div className="mt-2 text-xl font-black sm:text-2xl text-brand-turquoise">{stats.staffWithPerms}</div>
+                <p className="text-[10px] leading-snug text-text-muted">Acessos configurados por módulo</p>
               </CardContent>
             </Card>
 
             <Card className="border border-border bg-surface/50">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-text-muted">Staff sem Acessos</span>
-                  <Icon name="AlertTriangle" size="sm" className="text-amber-400" />
+              <CardContent className="p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-[11px] leading-tight font-bold break-words uppercase text-text-muted sm:text-xs">Staff sem Acessos</span>
+                  <Icon name="AlertTriangle" size="sm" className="shrink-0 text-amber-400" />
                 </div>
-                <div className="mt-2 text-2xl font-black text-amber-400">{stats.staffWithoutPerms}</div>
-                <p className="text-[10px] text-text-muted">Contas novas aguardando atribuição</p>
+                <div className="mt-2 text-xl font-black sm:text-2xl text-amber-400">{stats.staffWithoutPerms}</div>
+                <p className="text-[10px] leading-snug text-text-muted">Contas novas aguardando atribuição</p>
               </CardContent>
             </Card>
           </div>
@@ -746,7 +746,7 @@ export default function AccessControlPage() {
 
             {/* Pagination Controls */}
             {auditPagination.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-text-muted">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-text-muted">
                 <div>
                   A mostrar página <span className="font-bold text-text-primary">{auditPagination.page}</span> de{" "}
                   <span className="font-bold text-text-primary">{auditPagination.totalPages}</span> ({auditPagination.total} registos)
@@ -786,8 +786,8 @@ export default function AccessControlPage() {
           description={`Configurar permissões granulares por área para @${editingStaff.login}. As áreas sem selecção ficarão sem acesso.`}
           size="2xl"
           footer={
-            <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="secondary"
@@ -804,7 +804,7 @@ export default function AccessControlPage() {
                 </Button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
                   onClick={() => setEditingStaff(null)}
@@ -846,7 +846,7 @@ export default function AccessControlPage() {
                     className="p-3.5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between hover:bg-surface-secondary/30 transition-colors"
                   >
                     <div className="min-w-0 pr-2">
-                      <div className="font-bold text-sm text-text-primary flex items-center gap-2">
+                      <div className="font-bold text-sm text-text-primary flex flex-wrap items-center gap-2">
                         <span>{areaItem.label}</span>
                         {!hasManage && (
                           <Badge variant="secondary" size="sm">
@@ -864,7 +864,7 @@ export default function AccessControlPage() {
                     </div>
 
                     {/* Radio Options */}
-                    <div className="flex items-center gap-1.5 shrink-0 bg-surface-secondary p-1 rounded-lg border border-border/80">
+                    <div className="flex items-center gap-1.5 shrink-0 self-start bg-surface-secondary p-1 rounded-lg border border-border/80 sm:self-auto">
                       <button
                         type="button"
                         onClick={() =>
@@ -957,9 +957,9 @@ export default function AccessControlPage() {
                 fallback={roleModalTarget.displayName.slice(0, 2).toUpperCase()}
                 size="md"
               />
-              <div>
-                <div className="font-bold text-text-primary">{roleModalTarget.displayName}</div>
-                <div className="text-xs font-mono text-text-muted">@{roleModalTarget.login}</div>
+              <div className="min-w-0">
+                <div className="font-bold text-text-primary break-words">{roleModalTarget.displayName}</div>
+                <div className="text-xs font-mono text-text-muted break-all">@{roleModalTarget.login}</div>
               </div>
             </div>
 
