@@ -66,7 +66,8 @@ export interface BlockedRejection {
 /**
  * Lê a rejeição por bloqueio devolvida pelo backend ao registar uma recepção
  * de refeição (403 com `reason` e `blockedUntil` no corpo, e `paceSuspended`
- * quando a causa é o pace). Devolve null se o erro não for esse.
+ * quando a causa é o pace). Devolve null se o erro não for esse — um 403 por
+ * falta de permissão do staff não traz `reason` nem `blockedUntil`.
  */
 export function readBlockedRejection(error: unknown): BlockedRejection | null {
   if (!(error instanceof ApiError) || error.status !== 403) return null;
@@ -77,6 +78,7 @@ export function readBlockedRejection(error: unknown): BlockedRejection | null {
     paceSuspended?: unknown;
     frozen?: unknown;
   } | null;
+  if (!payload || !("reason" in payload || "blockedUntil" in payload)) return null;
 
   return {
     reason: typeof payload?.reason === "string" ? payload.reason : null,
@@ -84,13 +86,4 @@ export function readBlockedRejection(error: unknown): BlockedRejection | null {
     paceSuspended: payload?.paceSuspended === true,
     frozen: payload?.frozen === true,
   };
-}
-
-/** Frase pronta a mostrar no scanner quando o estudante está bloqueado. */
-export function describeBlockedRejection(studentName: string, rejection: BlockedRejection): string {
-  const until = rejection.blockedUntil
-    ? `bloqueado até ${new Date(rejection.blockedUntil).toLocaleDateString("pt-BR")}`
-    : "bloqueado permanentemente";
-  const reason = rejection.reason ? ` — ${rejection.reason}` : "";
-  return `${studentName} está ${until} e não pode receber esta refeição${reason}`;
 }

@@ -5,8 +5,9 @@
  * olha para a câmara e para o cadete, não para o ecrã — o som é o retorno que
  * diz se pode deixar avançar a pessoa seguinte.
  *
- * Gerados com a Web Audio API (sem ficheiros de áudio) para não somar pedidos
- * nem depender de assets no bundle.
+ * Os tons de resultado são gerados com a Web Audio API (sem ficheiros). O bip
+ * de leitura vem de /beep.mp3, tocado pelo mesmo contexto de áudio para não
+ * ter o atraso de um <audio> — e, se o ficheiro faltar, cai no tom sintetizado.
  */
 
 let audioContext: AudioContext | null = null;
@@ -77,6 +78,51 @@ function playTones(steps: ToneStep[], volume: number): void {
 /** Bip curto e agudo: leitura aceite. */
 export function playSuccessBeep(): void {
   playTones([{ frequency: 880, durationMs: 120 }], 0.18);
+}
+
+const SCAN_BEEP_URL = "/beep.mp3";
+
+// Descodificado uma vez por sessão. Se o ficheiro não existir fica null e o
+// bip de leitura passa a ser o tom sintetizado, sem voltar a pedi-lo.
+let scanBeepBuffer: Promise<AudioBuffer | null> | null = null;
+
+function loadScanBeep(context: AudioContext): Promise<AudioBuffer | null> {
+  scanBeepBuffer ??= fetch(SCAN_BEEP_URL)
+    .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject()))
+    .then((data) => context.decodeAudioData(data))
+    .catch(() => null);
+  return scanBeepBuffer;
+}
+
+/**
+ * Desbloqueia o áudio e descarrega o bip antes da primeira leitura. Chamar
+ * num gesto do utilizador (abrir o scanner, tocar no ecrã): o iOS só deixa
+ * retomar o contexto de áudio dentro de um gesto.
+ */
+export function primeScanBeep(): void {
+  const context = getAudioContext();
+  if (context) void loadScanBeep(context);
+}
+
+/** Bip de leitura: o QR Code foi lido e está a ser validado. */
+export function playScanBeep(): void {
+  const context = getAudioContext();
+  if (!context) return;
+
+  void loadScanBeep(context).then((buffer) => {
+    if (!buffer) {
+      playSuccessBeep();
+      return;
+    }
+    try {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(context.destination);
+      source.start();
+    } catch {
+      // Som é acessório.
+    }
+  });
 }
 
 /**

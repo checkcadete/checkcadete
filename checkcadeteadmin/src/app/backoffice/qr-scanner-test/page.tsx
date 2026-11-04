@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { QrScannerModal, type QrScanFeedback } from "@/components/ui/QrScannerModal";
+import { QrScannerScreen, type QrScanFeedback } from "@/components/ui/QrScannerScreen";
 import { decodeLegacyQr, type LegacyQrPayload } from "@/lib/legacy-qr";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -34,7 +34,8 @@ export default function QrScannerTestPage() {
     if (!payload) {
       setScanFeedback({
         tone: "error",
-        message: "QR code inválido ou não reconhecido.",
+        title: "QR Code inválido",
+        message: "Código não reconhecido pelo CheckCadete.",
       });
       return;
     }
@@ -54,6 +55,7 @@ export default function QrScannerTestPage() {
 
     setScanFeedback({
       tone: "success",
+      title: "QR Code lido",
       message,
     });
   };
@@ -305,11 +307,11 @@ export default function QrScannerTestPage() {
         </CardContent>
       </Card>
 
-      <QrScannerModal
+      <QrScannerScreen
         isOpen={isScannerOpen}
         onClose={handleCloseScannerModal}
         title="Scanner de QR Code"
-        description="Aponte a câmara para o QR code do CheckCadete"
+        subtitle="Teste de leitura (não regista nada)"
         onScan={handleScan}
         feedback={scanFeedback}
       />

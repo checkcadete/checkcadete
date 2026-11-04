@@ -27,6 +27,7 @@ export interface SidebarProps {
   onCloseMobile: () => void;
 }
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -64,20 +65,19 @@ export function Sidebar({ navItems, onSelect, isOpenMobile, onCloseMobile }: Sid
 
         {/* Brand Header */}
         <div className="flex h-16 items-center justify-between border-b border-[#3E1C7E]/80 bg-[#13072E] px-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <div
-              className="flex h-7 w-7 shrink-0 items-center justify-center p-1 shadow-md"
-              style={{ background: "linear-gradient(135deg, #5B21C4 0%, #14E8C4 100%)" }}
-            >
-              <Icon name="ShieldCheck" size="xs" className="text-white" ariaLabel="Logo" />
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-[12px] leading-tight font-black tracking-tight text-white uppercase">
-                <span className="text-brand-turquoise">_</span>CHECKCADETE
-              </div>
-              <div className="truncate text-[9px] leading-tight font-bold tracking-wide text-brand-turquoise uppercase">
-                42 Luanda Admin
-              </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            {/* Variante do logótipo para fundo escuro: o "Check" original é roxo
+                e desaparecia neste fundo, por isso aqui é branco. */}
+            <Image
+              src="/CheckCadete-logotipo-dark.png"
+              alt="CheckCadete"
+              width={640}
+              height={92}
+              priority
+              className="h-auto w-40"
+            />
+            <div className="truncate text-[9px] leading-tight font-bold tracking-[0.2em] text-brand-turquoise uppercase">
+              42 Luanda Admin
             </div>
           </div>
           <button

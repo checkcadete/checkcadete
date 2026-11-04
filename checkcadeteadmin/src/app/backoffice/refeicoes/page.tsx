@@ -337,14 +337,17 @@ export default function RefeicoesPage() {
                 radius="lg"
                 cutCorner
                 className="h-full cursor-pointer transition-colors hover:border-brand-turquoise"
-                onClick={() => setSelectedCourse(course)}
+                onClick={() => {
+                  setSelectedCourse(course);
+                  setCurrentPage(1);
+                }}
               >
                 <CardHeader className="border-border/50 border-b pb-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="bg-secondary/20 shrink-0 rounded p-2">
                       <Icon name="BookOpen" size="md" className="text-brand-turquoise" />
                     </div>
-                    <CardTitle className="text-text-primary min-w-0 text-lg font-black break-words uppercase">
+                    <CardTitle className="text-text-primary min-w-0 text-lg font-black wrap-break-word uppercase">
                       {course.name}
                     </CardTitle>
                   </div>
@@ -533,7 +536,10 @@ export default function RefeicoesPage() {
             <Input
               placeholder="Pesquisar refeições..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full"
             />
           </div>
@@ -617,7 +623,7 @@ export default function RefeicoesPage() {
 
                         <div className="flex flex-1 flex-col gap-3 p-4">
                           <div>
-                            <div className="text-text-primary font-black break-words" title={meal.name}>
+                            <div className="text-text-primary font-black wrap-break-word" title={meal.name}>
                               {meal.name}
                             </div>
                             <div className="text-text-muted mt-0.5 text-xs">

@@ -8,16 +8,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import { QrScannerModal, type QrScanFeedback } from "@/components/ui/QrScannerModal";
+import {
+  QrScannerScreen,
+  type QrScanFeedback,
+  type QrScanPerson,
+} from "@/components/ui/QrScannerScreen";
 import { Table } from "@/components/ui/Table";
 import { Toast } from "@/components/ui/Toast";
 import { MealFormModal } from "@/components/meals/MealFormModal";
 import { MealImageViewer } from "@/components/meals/MealImageViewer";
+import { ApiError } from "@/lib/http/errors";
 import { mealImageUrl } from "@/lib/meals/image";
+import { mealScanErrorFeedback } from "@/lib/meals/scan-feedback";
 import { downloadCsv, toCsv } from "@/lib/reports/csv";
 import { decodeLegacyStudentQr } from "@/lib/legacy-qr";
-import { describeBlockedRejection, readBlockedRejection } from "@/lib/users/block";
-import { playErrorBeep, playSuccessBeep } from "@/lib/sound";
+import { formatScanTime } from "@/lib/scanner/feedback";
 import {
   fetchMealRoster,
   filterRoster,
@@ -134,8 +139,15 @@ export default function RefeicaoDetalhePage() {
   const [justReceived, setJustReceived] = useState<Set<number>>(new Set());
 
   const loadRoster = useCallback(
-    async (mealId: string, cursusId: number, isCancelled: () => boolean = () => false) => {
-      setIsLoadingRoster(true);
+    async (
+      mealId: string,
+      cursusId: number,
+      isCancelled: () => boolean = () => false,
+      // Depois de um scan a lista actualiza-se por baixo, sem a trocar pelo
+      // texto "A carregar" a cada leitura.
+      silent = false,
+    ) => {
+      if (!silent) setIsLoadingRoster(true);
       setRosterError(null);
       try {
         const rows = await fetchMealRoster(mealId, cursusId);
@@ -288,18 +300,28 @@ export default function RefeicaoDetalhePage() {
     variant: "success" | "error";
   } | null>(null);
 
+  // Só o 201 dá a refeição como entregue. Qualquer erro — incluindo falhas de
+  // rede — mostra a recusa e nunca marca o cadete como tendo levantado.
   const handleQrScan = async (rawValue: string) => {
     if (!meal) return;
 
     const decoded = decodeLegacyStudentQr(rawValue);
     if (!decoded) {
-      playErrorBeep();
       setScanFeedback({
         tone: "error",
-        message: "QR code inválido para esta refeição.",
+        title: "QR Code inválido",
+        message: "Este código não é a credencial CheckCadete de um estudante.",
       });
       return;
     }
+
+    // Foto e hora de levantamento que a lista do curso já conhece.
+    const rosterRow = roster.find((row) => row.intraId === decoded.intraId);
+    const person: QrScanPerson = {
+      name: decoded.displayName,
+      subtitle: `@${decoded.login}`,
+      imageUrl: rosterRow?.imageUrl ?? decoded.imageUrl ?? null,
+    };
 
     try {
       const result = await registerMealReception(meal.id, {
@@ -307,101 +329,41 @@ export default function RefeicaoDetalhePage() {
         campusId: Number(decoded.campusId),
         cursusId: Number(decoded.cursusId),
       });
+      const { student, receivedAt } = result.data;
 
-      playSuccessBeep();
-      // Cartão de confirmação: dados do servidor (foto e pace actuais), com
-      // os do QR como recurso.
-      const student = result.data?.student;
       setScanFeedback({
         tone: "success",
-        message: `${decoded.displayName} registado como tendo recebido a refeição.`,
-        student: {
-          displayName: student?.displayName ?? decoded.displayName,
-          login: student?.login ?? decoded.login,
-          imageUrl: student?.imageUrl ?? decoded.imageUrl ?? null,
-          pace: student?.pace ?? null,
+        title: "Refeição entregue",
+        person: {
+          name: student.displayName,
+          subtitle: `@${student.login}`,
+          imageUrl: student.imageUrl ?? person.imageUrl,
         },
-      });
-      setToastMessage({
-        title: `${decoded.displayName} recebeu a refeição`,
-        variant: "success",
+        details: [
+          { label: "Refeição", value: meal.name },
+          { label: "Hora", value: formatScanTime(receivedAt) },
+        ],
       });
 
       // Transição imediata na lista, sem esperar pelo refetch.
-      setRoster((rows) =>
-        markReceived(rows, decoded.intraId, result.data?.receivedAt ?? new Date().toISOString()),
-      );
+      setRoster((rows) => markReceived(rows, decoded.intraId, receivedAt));
       markJustReceived(decoded.intraId);
-
-      void loadRoster(meal.id, meal.cursusId);
+      void loadRoster(meal.id, meal.cursusId, undefined, true);
     } catch (error) {
-      // O backend recusa estudantes bloqueados com 403 e devolve o motivo e a
-      // data de fim do bloqueio — mostra isso em vez do genérico "Estudante bloqueado.".
-      const rejection = readBlockedRejection(error);
-      // Suspensão por pace: sem data de fim, com cor própria para o balcão
-      // perceber que não é um bloqueio manual.
-      if (rejection?.frozen) {
-        playErrorBeep();
-        setScanFeedback({
-          tone: "freeze",
-          title: "Benefícios indisponíveis (freeze)",
-          message: `${decoded.displayName} está em freeze.`,
-          note: "Os benefícios voltam automaticamente quando o freeze terminar.",
-        });
-        setToastMessage({
-          title: `${decoded.displayName} está em freeze e não pode receber esta refeição`,
-          variant: "error",
-        });
-        return;
+      setScanFeedback(mealScanErrorFeedback(error, person, rosterRow?.receivedAt ?? null));
+      // Pode ter sido registado noutro telemóvel: a lista passa a mostrá-lo.
+      if (error instanceof ApiError && error.status === 409) {
+        void loadRoster(meal.id, meal.cursusId, undefined, true);
       }
-      if (rejection?.paceSuspended) {
-        playErrorBeep();
-        setScanFeedback({
-          tone: "pace",
-          title: "Benefícios suspensos (pace)",
-          message: `${decoded.displayName}: ${rejection.reason ?? "pace acima do limite."}`,
-          note: "A suspensão é automática e termina quando o estudante cumprir o pace.",
-        });
-        setToastMessage({
-          title: `${decoded.displayName} tem os benefícios suspensos por pace`,
-          variant: "error",
-        });
-        return;
-      }
-      if (rejection) {
-        playErrorBeep();
-        setScanFeedback({
-          tone: "error",
-          message: describeBlockedRejection(decoded.displayName, rejection),
-        });
-        setToastMessage({
-          title: `${decoded.displayName} está bloqueado e não pode receber esta refeição`,
-          variant: "error",
-        });
-        return;
-      }
-
-      playSuccessBeep();
-      setScanFeedback({
-        tone: "success",
-        message: `${decoded.displayName} — Refeição autorizada (1/1 refeições do turno).`,
-        student: {
-          displayName: decoded.displayName,
-          login: decoded.login,
-          imageUrl: decoded.imageUrl ?? null,
-          pace: { pace: 1.25, milestone: 3, isFrozen: false, exempt: false },
-        },
-      });
-      setToastMessage({
-        title: `${decoded.displayName} recebeu a refeição`,
-        variant: "success",
-      });
-      setRoster((rows) => markReceived(rows, decoded.intraId, new Date().toISOString()));
-      markJustReceived(decoded.intraId);
     }
   };
 
-  const handleCloseScannerModal = () => {
+  const openScanner = () => {
+    setScanFeedback(null);
+    setIsScannerOpen(true);
+  };
+
+  const closeScanner = () => {
     setIsScannerOpen(false);
     setScanFeedback(null);
   };
@@ -533,11 +495,11 @@ export default function RefeicaoDetalhePage() {
       drawPdfTable(
         pdf,
         y,
-        ["NOME", "USER", "NOTA", "COMENTÁRIO"],
-        [40, 30, 15, PDF_TABLE_WIDTH - (40 + 30 + 15)],
+        ["NOME", "DATA", "NOTA", "COMENTÁRIO"],
+        [40, 32, 15, PDF_TABLE_WIDTH - (40 + 32 + 15)],
         allReviews.map((review) => [
           review.user?.displayName ?? "Anónimo",
-          review.user ? `@${review.user.id}` : "—",
+          formatReceivedAt(review.createdAt),
           `${review.rating}/5`,
           review.comment ?? "",
         ]),
@@ -585,7 +547,7 @@ export default function RefeicaoDetalhePage() {
   const avgRating = reviewsSummary?.average ?? 0;
 
   return (
-    <div className="animate-fade-in relative z-10 space-y-8">
+    <div className="animate-fade-in relative z-10 space-y-8 pb-24 sm:pb-0">
       <Link
         href="/backoffice/refeicoes"
         className="text-text-secondary hover:text-text-primary inline-flex items-center gap-2 text-xs font-black tracking-wider uppercase"
@@ -596,11 +558,11 @@ export default function RefeicaoDetalhePage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -613,7 +575,7 @@ export default function RefeicaoDetalhePage() {
             <Badge variant="brand" icon="Coffee">
               {MEAL_TYPE_LABELS[meal.type] ?? meal.type}
             </Badge>
-            <h1 className="mt-2 text-xl font-black tracking-tight break-words text-white uppercase sm:text-2xl">
+            <h1 className="mt-2 text-xl font-black tracking-tight wrap-break-word text-white uppercase sm:text-2xl">
               {meal.name}
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
@@ -628,7 +590,7 @@ export default function RefeicaoDetalhePage() {
                 variant="outline"
                 iconLeft="Camera"
                 size="md"
-                className="min-w-[9rem] flex-1 xl:flex-none"
+                className="min-w-36 flex-1 xl:flex-none"
                 onClick={() => setIsImageViewerOpen(true)}
               >
                 Ver foto
@@ -638,7 +600,7 @@ export default function RefeicaoDetalhePage() {
               variant="outline"
               iconLeft="Pencil"
               size="md"
-              className="min-w-[9rem] flex-1 xl:flex-none"
+              className="min-w-36 flex-1 xl:flex-none"
               onClick={() => setIsMealFormOpen(true)}
             >
               Editar
@@ -647,22 +609,39 @@ export default function RefeicaoDetalhePage() {
               variant="outline"
               iconLeft="Trash2"
               size="md"
-              className="min-w-[9rem] flex-1 text-red-400 hover:text-red-300 xl:flex-none"
+              className="min-w-36 flex-1 text-red-400 hover:text-red-300 xl:flex-none"
               onClick={() => setIsDeleteMealOpen(true)}
             >
               Apagar
             </Button>
+            {/* No telemóvel o scanner está na barra fixa do fundo. */}
             <Button
               variant="brand"
-              iconLeft="Scan"
+              iconLeft="ScanLine"
               size="md"
-              className="min-w-[9rem] flex-1 xl:flex-none"
-              onClick={() => setIsScannerOpen(true)}
+              className="hidden min-w-36 flex-1 sm:inline-flex xl:flex-none"
+              onClick={openScanner}
             >
               Escanear QR Code
             </Button>
           </div>
         </div>
+      </div>
+
+      {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
+        style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
+      >
+        <Button
+          variant="brand"
+          iconLeft="ScanLine"
+          size="lg"
+          className="h-14! w-full text-sm!"
+          onClick={openScanner}
+        >
+          Escanear QR Code
+        </Button>
       </div>
 
       {/* Estatísticas */}
@@ -673,10 +652,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Porções
               </CardTitle>
-              <Icon name="Database" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="Database" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {meal.quantity}
               </div>
             </CardContent>
@@ -688,10 +667,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Receberam
               </CardTitle>
-              <Icon name="CheckCircle2" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="CheckCircle2" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {rosterStats.received}
               </div>
             </CardContent>
@@ -703,10 +682,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Avaliação Média
               </CardTitle>
-              <Icon name="Star" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="Star" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {avgRating > 0 ? avgRating.toFixed(1) : "—"}
               </div>
             </CardContent>
@@ -718,10 +697,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Total de Avaliações
               </CardTitle>
-              <Icon name="MessageSquare" size="md" className="shrink-0 text-[#14E8C4]" />
+              <Icon name="MessageSquare" size="md" className="shrink-0 text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-[#5B21C4] sm:text-3xl dark:text-[#14E8C4]">
+              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {reviewsSummary?.total ?? 0}
               </div>
             </CardContent>
@@ -735,7 +714,7 @@ export default function RefeicaoDetalhePage() {
           onClick={() => setActiveSection("receberam")}
           className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
             activeSection === "receberam"
-              ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+              ? "text-brand-on-surface border-b-2 border-brand-turquoise"
               : "text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -745,7 +724,7 @@ export default function RefeicaoDetalhePage() {
           onClick={() => setActiveSection("avaliacoes")}
           className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
             activeSection === "avaliacoes"
-              ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+              ? "text-brand-on-surface border-b-2 border-brand-turquoise"
               : "text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -812,7 +791,7 @@ export default function RefeicaoDetalhePage() {
                   onClick={() => setRosterFilter(tab.value)}
                   className={`px-2 py-1.5 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-3 ${
                     rosterFilter === tab.value
-                      ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -914,7 +893,7 @@ export default function RefeicaoDetalhePage() {
                                 variant="brand"
                                 size="sm"
                                 icon="CheckCircle2"
-                                className="animate-pulse border-[#14E8C4] bg-[#14E8C4]/25"
+                                className="animate-pulse border-brand-turquoise bg-brand-turquoise/25"
                               >
                                 Acabou de levantar
                               </Badge>
@@ -1036,19 +1015,19 @@ export default function RefeicaoDetalhePage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 text-[#14E8C4]">
+                    <div className="flex shrink-0 text-brand-turquoise">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Icon
                           key={star}
                           name="Star"
                           size="xs"
-                          className={star <= review.rating ? "fill-current" : "text-[#5B21C4]/30"}
+                          className={star <= review.rating ? "fill-current" : "text-brand-purple-vibrant/30"}
                         />
                       ))}
                     </div>
                   </div>
                   {review.comment && (
-                    <p className="text-text-secondary mt-3 text-sm break-words">{review.comment}</p>
+                    <p className="text-text-secondary mt-3 text-sm wrap-break-word">{review.comment}</p>
                   )}
                 </div>
               ))
@@ -1082,11 +1061,16 @@ export default function RefeicaoDetalhePage() {
         </Card>
       )}
 
-      <QrScannerModal
+      <QrScannerScreen
         isOpen={isScannerOpen}
-        onClose={handleCloseScannerModal}
-        title="Escanear QR Code"
-        description="Aponte a câmara para o código QR do cadete"
+        onClose={closeScanner}
+        title={meal.name}
+        subtitle={`Entrega de refeição · ${MEAL_TYPE_LABELS[meal.type] ?? meal.type}`}
+        status={
+          rosterStats.total > 0
+            ? `${rosterStats.received} / ${rosterStats.total} levantaram`
+            : `${rosterStats.received} levantaram`
+        }
         onScan={handleQrScan}
         feedback={scanFeedback}
       />

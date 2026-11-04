@@ -1,0 +1,37 @@
+# ==============================================================================
+# CHECKCADETE — TESTE NO TELEMÓVEL (override do docker-compose.coolify.yml)
+# ==============================================================================
+# Corre a mesma stack do Coolify no PC e publica o app e o admin no host,
+# para o ngrok os expor por HTTPS (a câmara, o service worker e o push só
+# funcionam em contexto seguro).
+#
+# Uso:
+#   cp .env.mobile.example .env.mobile      # e preencher
+#   docker compose -f docker-compose.coolify.yml -f docker-compose.mobile.yml \
+#     --env-file .env.mobile up -d --build
+#
+#   ngrok http --url=<TEU-DOMINIO>.ngrok-free.dev http://127.0.0.1:3001   # testar o app
+#   ngrok http --url=<TEU-DOMINIO>.ngrok-free.dev http://127.0.0.1:3002   # testar o admin
+#
+# O app e o admin usam a mesma URL do ngrok (só um túnel de cada vez): ambos
+# reencaminham /api/v1 para a API, por isso o callback da Intra e os cookies
+# ficam sempre no mesmo host. Trocar de um para o outro não exige rebuild.
+# ==============================================================================
+
+services:
+  # No coolify.yml, "${COOKIE_DOMAIN:-.42luanda.com}" troca o valor vazio pelo
+  # domínio de produção, e o browser rejeita esse cookie no host do ngrok.
+  # Aqui fica sempre vazio: os cookies ficam só no host do túnel.
+  api:
+    environment:
+      COOKIE_DOMAIN: ''
+
+  app:
+    ports:
+      - '3001:3001'
+
+  admin:
+    ports:
+      - '3002:3002'
+    environment:
+      COOKIE_DOMAIN: ''

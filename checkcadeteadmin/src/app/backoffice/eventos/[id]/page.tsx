@@ -8,10 +8,10 @@ import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { EventDescription } from "@/components/events/EventDescription";
 import {
-  QrScannerModal,
+  QrScannerScreen,
   type QrScanFeedback,
-  type QrScanStudent,
-} from "@/components/ui/QrScannerModal";
+  type QrScanPerson,
+} from "@/components/ui/QrScannerScreen";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Table } from "@/components/ui/Table";
 import {
@@ -28,6 +28,14 @@ import { ApiError } from "@/lib/http/errors";
 import type { PaginatedResponse } from "@/lib/http/pagination";
 import { decodeLegacyQr } from "@/lib/legacy-qr";
 import { useNavigationReady } from "@/lib/navigation-context";
+import {
+  ATTENDANCE_MODES,
+  STUDENT_WITHOUT_ACCOUNT_MESSAGE,
+  attendanceConflictFeedback,
+  attendanceDetails,
+  unexpectedScanFeedback,
+  type AttendanceMode,
+} from "@/lib/scanner/feedback";
 import {
   drawPdfHeader,
   drawPdfSectionTitle,
@@ -116,18 +124,27 @@ function resolveIntraId(raw: string): number | null {
  * Cartão do scanner. Login e foto vêm da resposta do servidor quando os
  * traz, senão da lista de inscritos da Intra que a página já tem.
  */
-function toScanStudent(
+function toScanPerson(
   user: AttendanceResult["user"],
   participants: { intraId: number; login: string; imageUrl: string | null }[],
-): QrScanStudent {
+): QrScanPerson {
   const fromList = participants.find((p) => p.intraId === user.intraId);
+  const login = user.login ?? fromList?.login;
   return {
-    displayName: user.displayName,
-    login: user.login ?? fromList?.login ?? String(user.intraId),
+    name: user.displayName,
+    subtitle: login ? `@${login}` : `Intra #${user.intraId}`,
     imageUrl: user.imageUrl ?? fromList?.imageUrl ?? null,
-    pace: user.pace,
   };
 }
+
+/** Cores da mensagem do registo manual (fora do scanner). */
+const MANUAL_FEEDBACK_STYLE: Record<QrScanFeedback["tone"], { box: string; icon: string }> = {
+  success: { box: "border-emerald-400/40 bg-emerald-400/10 text-emerald-500", icon: "CheckCircle2" },
+  warning: { box: "border-amber-500/40 bg-amber-500/10 text-amber-500", icon: "AlertTriangle" },
+  error: { box: "border-red-500/40 bg-red-500/10 text-red-500", icon: "XCircle" },
+  pace: { box: "border-orange-500/40 bg-orange-500/10 text-orange-500", icon: "Gauge" },
+  freeze: { box: "border-sky-500/40 bg-sky-500/10 text-sky-500", icon: "Clock" },
+};
 
 function normalizeLogin(value: string): string {
   return value.trim().replace(/^@/, "").toLowerCase();
@@ -312,12 +329,14 @@ export default function EventoDetalhePage() {
   const checkoutCount = participants.filter((participant) => participant.checkedOut).length;
 
   // ---------------------------------------------------------------------
-  // Scanner de presença + entrada manual: tenta check-in; se o backend
-  // responder 409 (já fez check-in), tenta check-out a seguir — resolve o
-  // toggle sem precisar de saber de antemão o estado local do participante.
+  // Scanner de presença + entrada manual. O staff escolhe Entrada ou Saída e
+  // só esse endpoint é chamado: um 409 ("já fez check-in", "ainda não fez
+  // check-in", "já fez checkout") é mostrado como recusa, nunca convertido
+  // no registo contrário — ler o QR duas vezes não pode dar saída a ninguém.
   // ---------------------------------------------------------------------
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [scanFeedback, setScanFeedback] = useState<QrScanFeedback | null>(null);
+  const [attendanceMode, setAttendanceMode] = useState<AttendanceMode>("checkin");
   const [manualLogin, setManualLogin] = useState("");
   const [isLoginSuggestionsOpen, setIsLoginSuggestionsOpen] = useState(false);
   const [isRegisteringAttendance, setIsRegisteringAttendance] = useState(false);
@@ -336,16 +355,23 @@ export default function EventoDetalhePage() {
   }, [manualLogin, participants]);
 
   const registerAttendance = useCallback(
-    async (rawValue: string) => {
+    async (rawValue: string, mode: AttendanceMode) => {
       if (!event) return;
       const intraId = resolveIntraId(rawValue);
       if (intraId === null) {
         setScanFeedback({
           tone: "error",
-          message: "QR code inválido.",
+          title: "QR Code inválido",
+          message: "Este código não é a credencial CheckCadete de um estudante.",
         });
         return;
       }
+
+      // Para o cartão de recusa: foto e horas que a lista já conhece.
+      const listed = participants.find((participant) => participant.intraId === intraId);
+      const person: QrScanPerson | undefined = listed
+        ? { name: listed.displayName, subtitle: `@${listed.login}`, imageUrl: listed.imageUrl }
+        : undefined;
 
       setIsRegisteringAttendance(true);
 
@@ -369,40 +395,37 @@ export default function EventoDetalhePage() {
       };
 
       try {
-        const result = await checkInParticipant(event.id, intraId);
+        const result =
+          mode === "checkin"
+            ? await checkInParticipant(event.id, intraId)
+            : await checkOutParticipant(event.id, intraId);
         setScanFeedback({
           tone: "success",
-          message: `Check-in: ${result.user.displayName}`,
-          student: toScanStudent(result.user, participants),
+          title: mode === "checkin" ? "Entrada registada" : "Saída registada",
+          person: toScanPerson(result.user, participants),
+          details: attendanceDetails(result.attendance.checkedInAt, result.attendance.checkedOutAt),
         });
         await reloadParticipants();
-      } catch (checkinError) {
-        if (checkinError instanceof ApiError && checkinError.status === 409) {
-          try {
-            const result = await checkOutParticipant(event.id, intraId);
-            setScanFeedback({
-              tone: "success",
-              message: `Check-out: ${result.user.displayName}`,
-              student: toScanStudent(result.user, participants),
-            });
-            await reloadParticipants();
-          } catch (checkoutError) {
-            setScanFeedback({
-              tone: "error",
-              message:
-                checkoutError instanceof Error
-                  ? checkoutError.message
-                  : "Não foi possível registar a presença.",
-            });
-          }
-        } else {
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) {
+          setScanFeedback(
+            attendanceConflictFeedback(
+              error,
+              person,
+              listed ? attendanceDetails(listed.checkedInAt, listed.checkedOutAt) : undefined,
+            ),
+          );
+          // Pode ter sido registado noutro telemóvel: a lista passa a mostrá-lo.
+          void reloadParticipants();
+        } else if (error instanceof ApiError && error.status === 404) {
           setScanFeedback({
             tone: "error",
-            message:
-              checkinError instanceof Error
-                ? checkinError.message
-                : "Não foi possível registar a presença.",
+            title: "Estudante sem conta",
+            message: STUDENT_WITHOUT_ACCOUNT_MESSAGE,
+            person,
           });
+        } else {
+          setScanFeedback(unexpectedScanFeedback(error, person));
         }
       } finally {
         setIsRegisteringAttendance(false);
@@ -411,10 +434,14 @@ export default function EventoDetalhePage() {
     [event, participantsPage, participants],
   );
 
-  const handleScan = (rawValue: string) => registerAttendance(rawValue);
+  const handleScan = (rawValue: string) => registerAttendance(rawValue, attendanceMode);
 
-  const handleManualSubmit = (formEvent: FormEvent) => {
-    formEvent.preventDefault();
+  const openScanner = () => {
+    setScanFeedback(null);
+    setIsScannerOpen(true);
+  };
+
+  const submitManual = (mode: AttendanceMode) => {
     const login = normalizeLogin(manualLogin);
     if (!login) return;
 
@@ -422,14 +449,21 @@ export default function EventoDetalhePage() {
     if (!participant) {
       setScanFeedback({
         tone: "error",
+        title: "Não encontrado",
         message: "Utilizador não encontrado entre os inscritos deste evento.",
       });
       return;
     }
 
-    void registerAttendance(String(participant.intraId));
+    void registerAttendance(String(participant.intraId), mode);
     setManualLogin("");
     setIsLoginSuggestionsOpen(false);
+  };
+
+  // Enter no campo regista no modo escolhido por último.
+  const handleManualSubmit = (formEvent: FormEvent) => {
+    formEvent.preventDefault();
+    submitManual(attendanceMode);
   };
 
   // ---------------------------------------------------------------------
@@ -536,7 +570,7 @@ export default function EventoDetalhePage() {
   };
 
   return (
-    <div className="animate-fade-in relative z-10 space-y-8">
+    <div className="animate-fade-in relative z-10 space-y-8 pb-24 sm:pb-0">
       <Link
         href="/backoffice/eventos"
         className="text-text-secondary hover:text-text-primary inline-flex items-center gap-2 text-xs font-black tracking-wider uppercase"
@@ -570,11 +604,11 @@ export default function EventoDetalhePage() {
         <>
           {/* Hero Banner 42 Luanda */}
           <div
-            className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+            className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
             style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
           >
             <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-            <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+            <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
             <div
               className="pointer-events-none absolute inset-0 opacity-40"
               style={{
@@ -587,7 +621,7 @@ export default function EventoDetalhePage() {
                 <Badge variant="brand" icon="Calendar">
                   {getKindLabel(event.kind)}
                 </Badge>
-                <h1 className="mt-2 text-xl font-black tracking-tight break-words text-white uppercase sm:text-2xl">
+                <h1 className="mt-2 text-xl font-black tracking-tight wrap-break-word text-white uppercase sm:text-2xl">
                   {event.name}
                 </h1>
                 {event.isSubscribed && (
@@ -596,25 +630,39 @@ export default function EventoDetalhePage() {
                   </Badge>
                 )}
               </div>
+              {/* No telemóvel o scanner está na barra fixa do fundo. */}
               <Button
                 variant="brand"
                 size="md"
-                iconLeft="Camera"
-                onClick={() => {
-                  setScanFeedback(null);
-                  setIsScannerOpen(true);
-                }}
-                className="shrink-0"
+                iconLeft="ScanLine"
+                onClick={openScanner}
+                className="hidden shrink-0 sm:inline-flex"
               >
                 Scanner de Presença
               </Button>
             </div>
           </div>
 
+          {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
+          <div
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
+            style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
+          >
+            <Button
+              variant="brand"
+              iconLeft="ScanLine"
+              size="lg"
+              className="h-14! w-full text-sm!"
+              onClick={openScanner}
+            >
+              Scanner de Presença
+            </Button>
+          </div>
+
           {/* Entrada manual pelo user, para quando não há QR Code ou a câmara falha */}
           <form
             onSubmit={handleManualSubmit}
-            className="flex flex-col gap-3 border border-[#5B21C4]/20 p-4 sm:flex-row sm:items-end"
+            className="flex flex-col gap-3 border border-brand-purple-vibrant/20 p-4 sm:flex-row sm:items-end"
           >
             <div className="relative flex-1">
               <label
@@ -644,7 +692,7 @@ export default function EventoDetalhePage() {
                 <div
                   id="event-participant-logins"
                   role="listbox"
-                  className="border-border bg-surface animate-slide-down absolute z-[var(--z-dropdown)] mt-1 max-h-64 w-full overflow-y-auto border shadow-xl"
+                  className="border-border bg-surface animate-slide-down absolute z-(--z-dropdown) mt-1 max-h-64 w-full overflow-y-auto border shadow-xl"
                 >
                   {matchingParticipants.length > 0 ? (
                     matchingParticipants.map((participant) => (
@@ -655,7 +703,7 @@ export default function EventoDetalhePage() {
                         aria-selected={
                           normalizeLogin(participant.login) === normalizeLogin(manualLogin)
                         }
-                        className="group flex w-full items-center gap-3 border-b border-[#14E8C4]/10 px-3 py-2.5 text-left last:border-b-0 hover:bg-[#14E8C4]/10 focus:bg-[#14E8C4]/10 focus:outline-none"
+                        className="group flex w-full items-center gap-3 border-b border-brand-turquoise/10 px-3 py-2.5 text-left last:border-b-0 hover:bg-brand-turquoise/10 focus:bg-brand-turquoise/10 focus:outline-none"
                         onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
                         onClick={() => {
                           setManualLogin(participant.login);
@@ -679,7 +727,7 @@ export default function EventoDetalhePage() {
                         <Icon
                           name="UserCheck"
                           size="sm"
-                          className="ml-auto text-[#14E8C4] opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                          className="ml-auto text-brand-turquoise opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
                         />
                       </button>
                     ))
@@ -691,38 +739,61 @@ export default function EventoDetalhePage() {
                 </div>
               )}
             </div>
-            <Button
-              type="submit"
-              variant="outline"
-              iconLeft="UserCheck"
-              disabled={isRegisteringAttendance || !manualLogin.trim()}
-              isLoading={isRegisteringAttendance}
-            >
-              Registar
-            </Button>
+            <div className="grid grid-cols-2 gap-2 sm:flex">
+              <Button
+                type="button"
+                variant="outline"
+                iconLeft="LogIn"
+                disabled={isRegisteringAttendance || !manualLogin.trim()}
+                onClick={() => {
+                  setAttendanceMode("checkin");
+                  submitManual("checkin");
+                }}
+              >
+                Entrada
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                iconLeft="LogOut"
+                disabled={isRegisteringAttendance || !manualLogin.trim()}
+                onClick={() => {
+                  setAttendanceMode("checkout");
+                  submitManual("checkout");
+                }}
+              >
+                Saída
+              </Button>
+            </div>
           </form>
 
-          {scanFeedback && (
+          {/* Resultado do registo manual (com o scanner aberto, aparece no cartão dele). */}
+          {scanFeedback && !isScannerOpen && (
             <div
-              className={`flex items-center gap-2 border px-4 py-3 text-sm font-semibold ${
-                scanFeedback.tone === "success"
-                  ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-500"
-                  : "border-[#FCA5A5] bg-[#FEF2F2] text-[#B91C1C]"
-              }`}
+              role="status"
+              className={`flex items-start gap-3 border px-4 py-3 ${MANUAL_FEEDBACK_STYLE[scanFeedback.tone].box}`}
             >
               <Icon
-                name={scanFeedback.tone === "success" ? "CheckCircle2" : "AlertTriangle"}
+                name={MANUAL_FEEDBACK_STYLE[scanFeedback.tone].icon}
                 size="sm"
-                className="shrink-0"
+                className="mt-0.5 shrink-0"
               />
-              {scanFeedback.message}
+              <div className="min-w-0 text-sm">
+                <p className="font-black uppercase">
+                  {scanFeedback.title}
+                  {scanFeedback.person && ` · ${scanFeedback.person.name}`}
+                </p>
+                {scanFeedback.message && (
+                  <p className="text-text-secondary mt-0.5">{scanFeedback.message}</p>
+                )}
+              </div>
             </div>
           )}
 
           {/* Presença */}
           <div className="grid gap-3 sm:grid-cols-2">
             <EventDetailCard icon="LogIn" label="Fizeram Check-in">
-              <p className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">
+              <p className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
                 {checkinCount}
                 <span className="text-text-secondary text-base font-normal">
                   {" "}
@@ -731,7 +802,7 @@ export default function EventoDetalhePage() {
               </p>
             </EventDetailCard>
             <EventDetailCard icon="LogOut" label="Fizeram Check-out">
-              <p className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">
+              <p className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
                 {checkoutCount}
                 <span className="text-text-secondary text-base font-normal">
                   {" "}
@@ -772,9 +843,9 @@ export default function EventoDetalhePage() {
                 )}
               </p>
               {event.maxPeople ? (
-                <div className="mt-3 h-1.5 overflow-hidden bg-[#5B21C4]/15">
+                <div className="mt-3 h-1.5 overflow-hidden bg-brand-purple-vibrant/15">
                   <div
-                    className="h-full bg-[#14E8C4]"
+                    className="h-full bg-brand-turquoise"
                     style={{
                       width: `${Math.min(((event.subscribers ?? 0) / event.maxPeople) * 100, 100)}%`,
                     }}
@@ -784,7 +855,7 @@ export default function EventoDetalhePage() {
             </EventDetailCard>
           </div>
 
-          <section className="border border-[#5B21C4]/20 p-5">
+          <section className="border border-brand-purple-vibrant/20 p-5">
             <p className="text-xs font-black tracking-widest text-[#C4B5FD] uppercase">Descrição</p>
             <EventDescription text={event.description} />
           </section>
@@ -795,7 +866,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("todos")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "todos"
-                  ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -805,7 +876,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("avaliacoes")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "avaliacoes"
-                  ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -815,7 +886,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("presentes")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "presentes"
-                  ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -825,7 +896,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("ausentes")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "ausentes"
-                  ? "text-brand-on-surface border-b-2 border-[#14E8C4]"
+                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -880,7 +951,7 @@ export default function EventoDetalhePage() {
                 {participantsError && (
                   <div className="mb-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
                     <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1 break-words">{participantsError}</div>
+                    <div className="min-w-0 flex-1 wrap-break-word">{participantsError}</div>
                     <Button
                       variant="outline"
                       size="sm"
@@ -1027,11 +1098,11 @@ export default function EventoDetalhePage() {
                   {!isLoadingRating && rating && rating.total > 0 && (
                     <div className="grid gap-6 md:grid-cols-2">
                       <div className="flex items-center gap-4">
-                        <p className="text-3xl font-black text-[#5B21C4] sm:text-4xl dark:text-[#14E8C4]">
+                        <p className="text-3xl font-black text-brand-purple-vibrant sm:text-4xl dark:text-brand-turquoise">
                           {rating.average.toFixed(1)}
                         </p>
                         <div>
-                          <div className="flex text-[#14E8C4]">
+                          <div className="flex text-brand-turquoise">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <Icon
                                 key={star}
@@ -1040,7 +1111,7 @@ export default function EventoDetalhePage() {
                                 className={
                                   star <= Math.round(rating.average)
                                     ? "fill-current"
-                                    : "text-[#5B21C4]/30"
+                                    : "text-brand-purple-vibrant/30"
                                 }
                               />
                             ))}
@@ -1059,9 +1130,9 @@ export default function EventoDetalhePage() {
                               <span className="text-text-secondary w-8 shrink-0 font-bold">
                                 {star} ★
                               </span>
-                              <div className="h-2 flex-1 overflow-hidden bg-[#5B21C4]/15">
+                              <div className="h-2 flex-1 overflow-hidden bg-brand-purple-vibrant/15">
                                 <div
-                                  className="h-full bg-[#14E8C4]"
+                                  className="h-full bg-brand-turquoise"
                                   style={{ width: `${percent}%` }}
                                 />
                               </div>
@@ -1121,7 +1192,7 @@ export default function EventoDetalhePage() {
                   {commentsError && (
                     <div className="m-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
                       <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
-                      <div className="min-w-0 flex-1 break-words">{commentsError}</div>
+                      <div className="min-w-0 flex-1 wrap-break-word">{commentsError}</div>
                       <Button
                         variant="outline"
                         size="sm"
@@ -1190,7 +1261,7 @@ export default function EventoDetalhePage() {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-text-secondary mt-3 text-sm break-words">
+                        <p className="text-text-secondary mt-3 text-sm wrap-break-word">
                           {comment.content}
                         </p>
                       </div>
@@ -1430,11 +1501,18 @@ export default function EventoDetalhePage() {
         </>
       )}
 
-      <QrScannerModal
+      <QrScannerScreen
         isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        title="Scanner de Presença"
-        description="Aponte a câmara ao QR Code do cadete para registar a entrada ou saída."
+        onClose={() => {
+          setIsScannerOpen(false);
+          setScanFeedback(null);
+        }}
+        title={event?.name ?? "Presenças"}
+        subtitle="Presenças do evento"
+        status={`${checkinCount} entradas · ${checkoutCount} saídas`}
+        modes={ATTENDANCE_MODES}
+        mode={attendanceMode}
+        onModeChange={(value) => setAttendanceMode(value as AttendanceMode)}
         onScan={handleScan}
         feedback={scanFeedback}
       />
@@ -1452,9 +1530,9 @@ function EventDetailCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-surface border border-[#5B21C4]/20 p-5 shadow-sm">
+    <section className="bg-surface border border-brand-purple-vibrant/20 p-5 shadow-sm">
       <div className="mb-4 flex items-center gap-2">
-        <Icon name={icon} size="sm" className="text-[#14E8C4]" />
+        <Icon name={icon} size="sm" className="text-brand-turquoise" />
         <p className="text-xs font-black tracking-widest text-[#C4B5FD] uppercase">{label}</p>
       </div>
       {children}

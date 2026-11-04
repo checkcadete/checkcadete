@@ -74,7 +74,39 @@
   }
 }
 
+/* Linha que percorre a moldura do scanner de QR Code. */
+@keyframes scannerLine {
+  0% {
+    top: 4%;
+  }
+  50% {
+    top: 92%;
+  }
+  100% {
+    top: 4%;
+  }
+}
+
+/* Barra que esvazia até o cartão de resultado fechar sozinho. */
+@keyframes scannerCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 /* Motion Utility Classes */
+
+.animate-scanner-line {
+  animation: scannerLine 2.4s var(--ease-in-out) infinite;
+}
+
+.animate-scanner-countdown {
+  transform-origin: left;
+  animation: scannerCountdown linear forwards;
+}
 
 .animate-fade-in {
   animation: fadeIn var(--duration-normal) var(--ease-out) forwards;

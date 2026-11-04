@@ -8,7 +8,7 @@ import { Badge, BadgeVariant } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
-import { QrScannerModal, type QrScanFeedback } from "@/components/ui/QrScannerModal";
+import { QrScannerScreen, type QrScanFeedback } from "@/components/ui/QrScannerScreen";
 import { Grid, Col } from "@/components/layout/Grid";
 import { FeedbackLinks } from "@/components/events/FeedbackLinks";
 import QRCode from "qrcode";
@@ -59,6 +59,13 @@ import {
   STATUS_POR_ESTADO,
 } from "@/lib/managed-events/mapper";
 import { ApiError } from "@/lib/http/errors";
+import {
+  ATTENDANCE_MODES,
+  attendanceConflictFeedback,
+  attendanceDetails,
+  unexpectedScanFeedback,
+  type AttendanceMode,
+} from "@/lib/scanner/feedback";
 
 type ModuleTab =
   | "dashboard"
@@ -916,35 +923,28 @@ export default function GestaoEventosPage() {
   // `participantId`, por isso o antigo selector manual não tinha como chegar
   // ao servidor e foi retirado.
   // -----------------------------------------------------------------------
-  const [isCheckinScannerOpen, setIsCheckinScannerOpen] = useState(false);
-  const [checkinScanFeedback, setCheckinScanFeedback] = useState<QrScanFeedback | null>(null);
-  const [isCheckoutScannerOpen, setIsCheckoutScannerOpen] = useState(false);
-  const [checkoutScanFeedback, setCheckoutScanFeedback] = useState<QrScanFeedback | null>(null);
+  // Um só scanner: abre no modo do separador (Entrada ou Saída) e o staff
+  // pode trocar lá dentro. Cada modo chama apenas o seu endpoint.
+  const [scannerMode, setScannerMode] = useState<AttendanceMode | null>(null);
+  const [scanFeedback, setScanFeedback] = useState<QrScanFeedback | null>(null);
   const [lastCheckin, setLastCheckin] = useState<{ nome: string; quando: string } | null>(null);
   const [lastCheckout, setLastCheckout] = useState<{ nome: string; quando: string } | null>(null);
 
-  useEffect(() => {
-    if (!checkinScanFeedback) return;
-    const timeout = setTimeout(() => setCheckinScanFeedback(null), 3500);
-    return () => clearTimeout(timeout);
-  }, [checkinScanFeedback]);
+  const openScanner = (mode: AttendanceMode) => {
+    setScanFeedback(null);
+    setScannerMode(mode);
+  };
 
-  useEffect(() => {
-    if (!checkoutScanFeedback) return;
-    const timeout = setTimeout(() => setCheckoutScanFeedback(null), 3500);
-    return () => clearTimeout(timeout);
-  }, [checkoutScanFeedback]);
-
-  const registarPresenca = async (
-    raw: string,
-    accao: "checkin" | "checkout",
-    aplicarFeedback: (f: QrScanFeedback) => void,
-  ) => {
+  const registarPresenca = async (raw: string, accao: AttendanceMode) => {
     if (!selectedEventId) return;
 
     const token = extrairTokenDoQr(raw);
     if (!token) {
-      aplicarFeedback({ tone: "error", message: "QR Code inválido ou ilegível." });
+      setScanFeedback({
+        tone: "error",
+        title: "QR Code inválido",
+        message: "Este código não é uma credencial de participante de evento.",
+      });
       return;
     }
 
@@ -953,19 +953,18 @@ export default function GestaoEventosPage() {
         accao === "checkin"
           ? await checkInParticipant(selectedEventId, token)
           : await checkOutParticipant(selectedEventId, token);
+      const { participant } = resultado;
 
-      const quando =
-        accao === "checkin"
-          ? resultado.participant.checkedInAt
-          : resultado.participant.checkedOutAt;
-
-      const registo = { nome: resultado.participant.name, quando: quando ?? "" };
+      const quando = accao === "checkin" ? participant.checkedInAt : participant.checkedOutAt;
+      const registo = { nome: participant.name, quando: quando ?? "" };
       if (accao === "checkin") setLastCheckin(registo);
       else setLastCheckout(registo);
 
-      aplicarFeedback({
+      setScanFeedback({
         tone: "success",
-        message: `${resultado.participant.name} — ${accao === "checkin" ? "entrada" : "saída"} registada.`,
+        title: accao === "checkin" ? "Entrada registada" : "Saída registada",
+        person: { name: participant.name, subtitle: participant.category },
+        details: attendanceDetails(participant.checkedInAt, participant.checkedOutAt),
       });
 
       // A presença mudou no servidor; o que está no ecrã ficou velho.
@@ -975,19 +974,19 @@ export default function GestaoEventosPage() {
       ]);
     } catch (erro) {
       // O backend distingue os casos (404 token errado, 409 já registado,
-      // 409 evento cancelado) com mensagens próprias — vale mais mostrá-las
-      // do que traduzi-las aqui e perder o detalhe.
-      aplicarFeedback({
-        tone: "error",
-        message: mensagemDeErro(erro, "Não foi possível registar a presença."),
-      });
+      // 409 evento cancelado) com mensagens próprias — o cartão mostra-as.
+      if (erro instanceof ApiError && erro.status === 409) {
+        setScanFeedback(attendanceConflictFeedback(erro));
+      } else if (erro instanceof ApiError && erro.status === 404) {
+        setScanFeedback({ tone: "error", title: "Credencial inválida", message: erro.message });
+      } else {
+        setScanFeedback(unexpectedScanFeedback(erro));
+      }
     }
   };
 
-  const handleCheckinScan = (raw: string) =>
-    registarPresenca(raw, "checkin", setCheckinScanFeedback);
-  const handleCheckoutScan = (raw: string) =>
-    registarPresenca(raw, "checkout", setCheckoutScanFeedback);
+  const handleScan = (raw: string) =>
+    scannerMode ? registarPresenca(raw, scannerMode) : undefined;
 
   // -----------------------------------------------------------------------
   // Presença
@@ -1487,7 +1486,7 @@ export default function GestaoEventosPage() {
     <div className="animate-fade-in relative z-10 space-y-8">
       {/* 42 Luanda Watermark */}
       <svg
-        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-[32rem] w-[32rem] opacity-[0.06] sm:-right-16"
+        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-12832rem] opacity-[0.06] sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -1522,7 +1521,7 @@ export default function GestaoEventosPage() {
             <h1 className="text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
               <span className="text-module-deep-accent">_</span>GESTÃO DE EVENTOS
             </h1>
-            <p className="text-module-deep-fg mt-1 max-w-[52rem] text-xs leading-relaxed sm:mt-2 sm:text-sm">
+            <p className="text-module-deep-fg mt-1 max-w-208t-xs leading-relaxed sm:mt-2 sm:text-sm">
               Criação de eventos, participantes, QR Codes, check-in/check-out, presença, convites e
               relatórios — tudo num único módulo operacional.
             </p>
@@ -1623,7 +1622,7 @@ export default function GestaoEventosPage() {
                       {selectedEvent.estado}
                     </Badge>
                   </div>
-                  <h2 className="text-text-primary mt-1 text-lg font-black tracking-tight break-words">
+                  <h2 className="text-text-primary mt-1 text-lg font-black tracking-tight wrap-break-word">
                     {selectedEvent.nome}
                   </h2>
                   <div className="text-text-secondary mt-1.5 flex flex-wrap items-center gap-3 text-xs">
@@ -1857,7 +1856,7 @@ export default function GestaoEventosPage() {
               </Button>
             </div>
             <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-              <div className="min-w-0 flex-1 lg:min-w-[16rem]">
+              <div className="min-w-0 flex-1 lg:min-w-64">
                 <Input
                   iconLeft="Search"
                   placeholder="Pesquisar por nome, organização ou local…"
@@ -1931,7 +1930,7 @@ export default function GestaoEventosPage() {
             )}
           </CardHeader>
           <CardContent className="border-border/50 overflow-x-auto border-t p-0">
-            <table className="w-full min-w-[960px] text-left text-sm">
+            <table className="w-full min-w-240 text-left text-sm">
               <thead className="bg-secondary/30 text-text-secondary border-border/60 border-b text-xs font-black tracking-wider uppercase">
                 <tr>
                   <th className="px-5 py-3.5">Evento</th>
@@ -2204,7 +2203,7 @@ export default function GestaoEventosPage() {
                 </div>
 
                 {importFailure.tipo === "estrutura" && (
-                  <div className="text-text-secondary mt-3 space-y-1 text-xs break-words sm:pl-8">
+                  <div className="text-text-secondary mt-3 space-y-1 text-xs wrap-break-word sm:pl-8">
                     {importFailure.missingColumns.length > 0 && (
                       <p>
                         <span className="text-text-primary font-bold">Colunas em falta:</span>{" "}
@@ -2287,7 +2286,7 @@ export default function GestaoEventosPage() {
             )}
           </CardHeader>
           <CardContent className="border-border/50 overflow-x-auto border-t p-0">
-            <table className="w-full min-w-[900px] text-left text-sm">
+            <table className="w-full min-w-225 text-left text-sm">
               <thead className="bg-secondary/30 text-text-secondary text-[11px] font-black tracking-wider uppercase">
                 <tr>
                   <th className="px-4 py-3.5">Nome</th>
@@ -2401,7 +2400,7 @@ export default function GestaoEventosPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="border-border/50 overflow-x-auto border-t p-0">
-            <table className="w-full min-w-[700px] text-left text-sm">
+            <table className="w-full min-w-175 text-left text-sm">
               <thead className="bg-secondary/30 text-text-secondary text-[11px] font-black tracking-wider uppercase">
                 <tr>
                   <th className="px-4 py-3.5">Participante</th>
@@ -2479,7 +2478,7 @@ export default function GestaoEventosPage() {
                   variant="brand"
                   size="sm"
                   iconLeft="ScanLine"
-                  onClick={() => setIsCheckinScannerOpen(true)}
+                  onClick={() => openScanner("checkin")}
                   disabled={!selectedEventId}
                   className="w-full"
                 >
@@ -2494,25 +2493,6 @@ export default function GestaoEventosPage() {
                   O registo é sempre por leitura do QR. Se um participante não trouxer a credencial,
                   transfira o PNG ou o convite em PDF no separador QR Code.
                 </p>
-
-                {checkinScanFeedback && (
-                  <div
-                    className={`flex items-start gap-3 border p-3 ${
-                      checkinScanFeedback.tone === "success"
-                        ? "border-emerald-500/30 bg-emerald-500/5"
-                        : "border-red-500/30 bg-red-500/5"
-                    }`}
-                  >
-                    <Icon
-                      name={checkinScanFeedback.tone === "success" ? "CheckCircle2" : "XCircle"}
-                      size="sm"
-                      className={`mt-0.5 shrink-0 ${
-                        checkinScanFeedback.tone === "success" ? "text-emerald-500" : "text-red-500"
-                      }`}
-                    />
-                    <p className="text-text-primary text-sm">{checkinScanFeedback.message}</p>
-                  </div>
-                )}
 
                 {lastCheckin && (
                   <div className="flex items-center gap-3 border border-emerald-500/30 bg-emerald-500/5 p-4">
@@ -2587,33 +2567,12 @@ export default function GestaoEventosPage() {
                   variant="brand"
                   size="sm"
                   iconLeft="ScanLine"
-                  onClick={() => setIsCheckoutScannerOpen(true)}
+                  onClick={() => openScanner("checkout")}
                   disabled={!selectedEventId}
                   className="w-full"
                 >
                   Escanear QR Code
                 </Button>
-
-                {checkoutScanFeedback && (
-                  <div
-                    className={`flex items-start gap-3 border p-3 ${
-                      checkoutScanFeedback.tone === "success"
-                        ? "border-emerald-500/30 bg-emerald-500/5"
-                        : "border-red-500/30 bg-red-500/5"
-                    }`}
-                  >
-                    <Icon
-                      name={checkoutScanFeedback.tone === "success" ? "CheckCircle2" : "XCircle"}
-                      size="sm"
-                      className={`mt-0.5 shrink-0 ${
-                        checkoutScanFeedback.tone === "success"
-                          ? "text-emerald-500"
-                          : "text-red-500"
-                      }`}
-                    />
-                    <p className="text-text-primary text-sm">{checkoutScanFeedback.message}</p>
-                  </div>
-                )}
 
                 {lastCheckout && (
                   <div className="flex items-center gap-3 border border-sky-500/30 bg-sky-500/5 p-4">
@@ -2748,7 +2707,7 @@ export default function GestaoEventosPage() {
             </div>
           </CardHeader>
           <CardContent className="border-border/50 overflow-x-auto border-t p-0">
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-215 text-left text-sm">
               <thead className="bg-secondary/30 text-text-secondary text-[11px] font-black tracking-wider uppercase">
                 <tr>
                   <th className="px-4 py-3.5">Nome</th>
@@ -2860,7 +2819,7 @@ export default function GestaoEventosPage() {
             )}
           </CardHeader>
           <CardContent className="border-border/50 overflow-x-auto border-t p-0">
-            <table className="w-full min-w-[820px] text-left text-sm">
+            <table className="w-full min-w-205 text-left text-sm">
               <thead className="bg-secondary/30 text-text-secondary text-[11px] font-black tracking-wider uppercase">
                 <tr>
                   <th className="px-4 py-3.5">Participante</th>
@@ -3003,7 +2962,7 @@ export default function GestaoEventosPage() {
                 {(() => {
                   const { headers, rows } = getReportRows();
                   return (
-                    <table className="w-full min-w-[700px] text-left text-sm">
+                    <table className="w-full min-w-175 text-left text-sm">
                       <thead className="bg-secondary/20 text-text-secondary text-xs font-black tracking-wider uppercase">
                         <tr>
                           {headers.map((header) => (
@@ -3056,7 +3015,7 @@ export default function GestaoEventosPage() {
         onClose={() => setIsEventFormOpen(false)}
         title={editingEventId ? "Editar Evento" : "Novo Evento"}
         description="Preencha as informações do evento."
-        className="sm:max-w-[38rem]"
+        className="sm:max-w-152"
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setIsEventFormOpen(false)}>
@@ -3130,7 +3089,7 @@ export default function GestaoEventosPage() {
             <textarea
               value={eventForm.descricao}
               onChange={(e) => setEventForm((prev) => ({ ...prev, descricao: e.target.value }))}
-              className="bg-secondary/30 border-border/50 text-text-primary focus:border-module-accent min-h-[90px] w-full resize-y rounded-md border p-3 text-sm focus:outline-none"
+              className="bg-secondary/30 border-border/50 text-text-primary focus:border-module-accent min-h-22.5 w-full resize-y rounded-md border p-3 text-sm focus:outline-none"
             />
           </div>
           <div className="grid gap-2 sm:col-span-2">
@@ -3237,7 +3196,7 @@ export default function GestaoEventosPage() {
         onClose={() => setIsParticipantFormOpen(false)}
         title={editingParticipantId ? "Editar Participante" : "Adicionar Participante"}
         description={selectedEvent ? `Evento: ${selectedEvent.nome}` : undefined}
-        className="sm:max-w-[40rem]"
+        className="sm:max-w-160"
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setIsParticipantFormOpen(false)}>
@@ -3440,7 +3399,7 @@ export default function GestaoEventosPage() {
         onClose={fecharPreVisualizacao}
         title={invitePreviewMeta?.titulo ?? "Convites do evento"}
         description={invitePreviewMeta?.descricao}
-        className="sm:max-w-[64rem]"
+        className="sm:max-w-5xl"
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={fecharPreVisualizacao}>
@@ -3485,22 +3444,20 @@ export default function GestaoEventosPage() {
         )}
       </Modal>
 
-      <QrScannerModal
-        isOpen={isCheckinScannerOpen}
-        onClose={() => setIsCheckinScannerOpen(false)}
-        title="Escanear QR Code — Entrada"
-        description="Aponte a câmara para a credencial do participante para registar a entrada."
-        onScan={handleCheckinScan}
-        feedback={checkinScanFeedback}
-      />
-
-      <QrScannerModal
-        isOpen={isCheckoutScannerOpen}
-        onClose={() => setIsCheckoutScannerOpen(false)}
-        title="Escanear QR Code — Saída"
-        description="Aponte a câmara para a credencial do participante para registar a saída."
-        onScan={handleCheckoutScan}
-        feedback={checkoutScanFeedback}
+      <QrScannerScreen
+        isOpen={scannerMode !== null}
+        onClose={() => {
+          setScannerMode(null);
+          setScanFeedback(null);
+        }}
+        title={selectedEvent?.nome ?? "Presenças"}
+        subtitle="Presenças do evento"
+        hint="Centre a credencial do participante na moldura"
+        modes={ATTENDANCE_MODES}
+        mode={scannerMode ?? undefined}
+        onModeChange={(value) => setScannerMode(value as AttendanceMode)}
+        onScan={handleScan}
+        feedback={scanFeedback}
       />
     </div>
   );

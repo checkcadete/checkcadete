@@ -100,7 +100,7 @@ export default function EventosPage() {
     <div className="animate-fade-in relative z-10 space-y-8">
       {/* 42 Luanda Watermark */}
       <svg
-        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-[32rem] w-[32rem] opacity-[0.08] sm:-right-16"
+        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-128 w-128 opacity-[0.08] sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -110,11 +110,11 @@ export default function EventosPage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-[#1B0B3F] p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-[#14E8C4]" />
+        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -129,12 +129,12 @@ export default function EventosPage() {
               <Badge variant="brand" icon="Calendar">
                 Agenda Oficial
               </Badge>
-              <span className="text-xs font-extrabold tracking-widest text-[#14E8C4] uppercase">
+              <span className="text-xs font-extrabold tracking-widest text-brand-turquoise uppercase">
                 42 Network Luanda
               </span>
             </div>
             <h1 className="text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
-              <span className="text-[#14E8C4]">_</span>EVENTOS
+              <span className="text-brand-turquoise">_</span>EVENTOS
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
               Eventos do campus sincronizados diretamente do Intra.
@@ -144,7 +144,7 @@ export default function EventosPage() {
       </div>
 
       <div className="text-text-secondary flex items-center gap-2 text-xs font-bold uppercase">
-        <Icon name="Info" size="xs" className="shrink-0 text-[#14E8C4]" />
+        <Icon name="Info" size="xs" className="shrink-0 text-brand-turquoise" />
         Participação calculada com base nos eventos desta página ({PER_PAGE} por página)
       </div>
 
@@ -155,10 +155,10 @@ export default function EventosPage() {
               <CardTitle className="text-text-primary text-sm font-black uppercase">
                 Eventos Totais
               </CardTitle>
-              <Icon name="Calendar" size="md" className="text-[#14E8C4]" />
+              <Icon name="Calendar" size="md" className="text-brand-turquoise" />
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">
+              <div className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
                 {pagination?.total ?? "—"}
               </div>
             </CardContent>
@@ -171,12 +171,12 @@ export default function EventosPage() {
               <CardTitle className="text-text-primary text-sm font-black uppercase">
                 Maior Participação
               </CardTitle>
-              <Icon name="TrendingUp" size="md" className="text-[#14E8C4]" />
+              <Icon name="TrendingUp" size="md" className="text-brand-turquoise" />
             </CardHeader>
             <CardContent>
               {mostParticipated ? (
                 <>
-                  <div className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">
+                  <div className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
                     {mostParticipated.subscribers ?? 0} inscritos
                   </div>
                   <p className="text-text-secondary mt-1 truncate text-xs font-bold">
@@ -184,7 +184,7 @@ export default function EventosPage() {
                   </p>
                 </>
               ) : (
-                <div className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">—</div>
+                <div className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">—</div>
               )}
             </CardContent>
           </Card>
@@ -196,12 +196,12 @@ export default function EventosPage() {
               <CardTitle className="text-text-primary text-sm font-black uppercase">
                 Menor Participação
               </CardTitle>
-              <Icon name="TrendingDown" size="md" className="text-[#14E8C4]" />
+              <Icon name="TrendingDown" size="md" className="text-brand-turquoise" />
             </CardHeader>
             <CardContent>
               {leastParticipated ? (
                 <>
-                  <div className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">
+                  <div className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
                     {leastParticipated.subscribers ?? 0} inscritos
                   </div>
                   <p className="text-text-secondary mt-1 truncate text-xs font-bold">
@@ -209,7 +209,7 @@ export default function EventosPage() {
                   </p>
                 </>
               ) : (
-                <div className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">—</div>
+                <div className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">—</div>
               )}
             </CardContent>
           </Card>
@@ -317,7 +317,7 @@ export default function EventosPage() {
           {error && (
             <div className="mb-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
               <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
-              <div className="min-w-0 flex-1 break-words">{error}</div>
+              <div className="min-w-0 flex-1 wrap-break-word">{error}</div>
               <Button variant="outline" size="sm" onClick={loadEvents}>
                 Tentar novamente
               </Button>
@@ -356,7 +356,7 @@ export default function EventosPage() {
                     return (
                       <div
                         key={event.id}
-                        className="border-border/60 bg-secondary/10 flex flex-col gap-3 border p-4 transition-colors hover:border-[#14E8C4]"
+                        className="border-border/60 bg-secondary/10 flex flex-col gap-3 border p-4 transition-colors hover:border-brand-turquoise"
                         style={{
                           clipPath:
                             "polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%)",
@@ -378,11 +378,11 @@ export default function EventosPage() {
 
                         <div className="text-text-secondary flex flex-col gap-1 text-xs">
                           <span className="flex items-center gap-2">
-                            <Icon name="Clock" size="xs" className="shrink-0 text-[#14E8C4]" />
+                            <Icon name="Clock" size="xs" className="shrink-0 text-brand-turquoise" />
                             {time}
                           </span>
                           <span className="flex items-center gap-2">
-                            <Icon name="MapPin" size="xs" className="shrink-0 text-[#14E8C4]" />
+                            <Icon name="MapPin" size="xs" className="shrink-0 text-brand-turquoise" />
                             <span className="truncate" title={event.location}>
                               {event.location || "Sem local definido"}
                             </span>
@@ -405,7 +405,7 @@ export default function EventosPage() {
                           {lotacao !== null && (
                             <div className="bg-secondary/30 mt-2 h-1.5 w-full overflow-hidden">
                               <div
-                                className="h-full bg-[#14E8C4] transition-all"
+                                className="h-full bg-brand-turquoise transition-all"
                                 style={{ width: `${lotacao}%` }}
                               />
                             </div>
