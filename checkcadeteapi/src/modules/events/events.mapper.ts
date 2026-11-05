@@ -16,7 +16,9 @@ export class EventMapper {
       kind: event.kind,
       maxPeople: event.max_people,
       subscribers: event.nbr_subscribers,
-      isSubscribed: false,
+      // Não há `isSubscribed`: a listagem de eventos da Intra não diz se o
+      // utilizador está inscrito, e devolver sempre `false` era enganador.
+      // A inscrição real vê-se em GET /events/:eventId/users.
     };
   }
 

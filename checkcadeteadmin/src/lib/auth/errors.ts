@@ -8,25 +8,57 @@
 // ---------------------------------------------------------------------------
 
 export interface AuthErrorDetails {
+  /** Etiqueta curta acima do título ("Acesso negado", "Erro de autenticação"…). */
+  label: string;
   title: string;
   message: string;
   /** O que a pessoa pode fazer a seguir, mostrado na página de erro. */
   hint?: string;
 }
 
+/**
+ * Um código por desfecho do callback OAuth da API (`auth.errors.ts` → LoginErrorCode),
+ * mais os que o próprio painel usa (`session_expired`). A API só manda o código: o motivo
+ * técnico fica nos logs dela.
+ */
 export const AUTH_ERRORS: Record<string, AuthErrorDetails> = {
   forbidden: {
+    label: "Acesso negado",
     title: "Esta conta não tem acesso ao painel",
     message:
       "O painel administrativo é exclusivo para membros staff. Entre com uma conta staff/admin da 42. Se a conta de estudante continuar selecionada, saia do Intra ou use uma janela anónima.",
     hint: "Se acha que devia ter acesso, peça a um administrador para rever o seu papel na plataforma.",
   },
+  blocked: {
+    label: "Conta bloqueada",
+    title: "Esta conta está bloqueada",
+    message:
+      "O acesso ao CheckCadete foi suspenso para esta conta, por isso não foi possível iniciar sessão.",
+    hint: "Se acha que se trata de um engano, contacte a equipa staff do campus.",
+  },
   auth: {
+    label: "Erro de autenticação",
     title: "Não foi possível concluir a autenticação",
-    message: "Tente novamente. Se o problema persistir, contacte um administrador.",
+    message:
+      "O pedido de login expirou, já tinha sido usado ou não foi aceite pelo Intra. Tente novamente.",
     hint: "Ligações de login expiram depois de alguns minutos — voltar a começar costuma resolver.",
   },
+  cancelled: {
+    label: "Login cancelado",
+    title: "A autorização no Intra foi recusada",
+    message:
+      "Para entrar no painel é preciso autorizar o CheckCadete na página do Intra da 42.",
+    hint: "Volte ao login e escolha “Authorize” quando o Intra pedir confirmação.",
+  },
+  server: {
+    label: "Erro do servidor",
+    title: "Ocorreu um erro inesperado",
+    message:
+      "Não conseguimos concluir o login por um problema do nosso lado. Tente novamente dentro de alguns instantes.",
+    hint: "Se o problema persistir, contacte um administrador — o erro ficou registado no servidor.",
+  },
   session_expired: {
+    label: "Sessão terminada",
     title: "Sessão expirada",
     message:
       "A sua sessão expirou por tempo limite. Por favor, autentique-se novamente com a sua conta da 42.",
@@ -37,26 +69,5 @@ export const AUTH_ERRORS: Record<string, AuthErrorDetails> = {
 /** Código desconhecido cai no erro genérico, em vez de num ecrã vazio. */
 export function authErrorDetails(code: string | string[] | undefined): AuthErrorDetails {
   const chave = Array.isArray(code) ? code[0] : code;
-  return (chave && AUTH_ERRORS[chave]) || AUTH_ERRORS.auth;
-}
-
-/**
- * Limpa o `message` que o backend anexa ao URL antes de o mostrar.
- *
- * Qualquer pessoa pode montar um link para `/auth/error?message=...`, por isso
- * este texto é tratado como não confiável: aparece só como detalhe técnico
- * secundário, nunca como a explicação principal, e é limitado em tamanho e
- * despido de caracteres de controlo. O React já escapa o HTML.
- */
-export function sanitizeBackendMessage(raw: string | string[] | undefined): string | null {
-  const valor = Array.isArray(raw) ? raw[0] : raw;
-  if (!valor) return null;
-
-  const limpo = valor
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!limpo) return null;
-  return limpo.length > 200 ? `${limpo.slice(0, 200)}…` : limpo;
+  return (chave && Object.hasOwn(AUTH_ERRORS, chave) ? AUTH_ERRORS[chave] : undefined) ?? AUTH_ERRORS.auth;
 }

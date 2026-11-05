@@ -8,6 +8,7 @@ import {
   formatOpenWeekdays,
   todayLuanda,
   WEEKDAY_LABEL,
+  toApiDateTime,
 } from "@/shared/utils/playstation.utils";
 import type {
   PsAvailabilityData,
@@ -191,9 +192,8 @@ function PsBookingForm({
     setFormError(null);
     setFailingCriteria([]);
     try {
-      // startsAt deve ter fuso horário +01:00 (WAT Luanda)
-      const cleanTime = selectedTime.length === 5 ? `${selectedTime}:00` : selectedTime;
-      const startsAt = `${selectedDate}T${cleanTime}+01:00`;
+      // startsAt com o desvio do fuso configurado na PlayStation (rules.timezone; Africa/Luanda por omissão)
+      const startsAt = toApiDateTime(selectedDate, selectedTime, rules.timezone);
 
       await onCreateReservation({
         startsAt,

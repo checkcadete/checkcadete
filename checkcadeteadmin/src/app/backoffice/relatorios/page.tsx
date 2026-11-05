@@ -25,6 +25,7 @@ import type {
   MealsReport,
   MealsReportFilters,
   MealsTimeline,
+  ReportRange,
   TimelineGroupBy,
 } from "@/lib/reports/types";
 import { MEAL_TYPE_LABELS, type MealType } from "@/lib/meals/types";
@@ -32,6 +33,15 @@ import { fetchCourses } from "@/lib/courses/client";
 import { downloadCsv, toCsv } from "@/lib/reports/csv";
 import type { Course } from "@/lib/courses/types";
 import type { jsPDF } from "jspdf";
+import {
+  drawPdfSectionTitle,
+  ensureSpace as ensurePdfSpace,
+  loadPdfLogo,
+  PDF_MARGIN,
+  PDF_PAGE_HEIGHT,
+  PDF_PAGE_WIDTH,
+  PDF_TABLE_WIDTH,
+} from "@/lib/reports/pdf-kit";
 import { MealsRecipientsSection } from "@/components/reports/MealsRecipientsSection";
 import {
   Bar,
@@ -297,29 +307,11 @@ const getConsumptionStatus = (rate: number): { label: string; variant: BadgeVari
 
 // ---------------------------------------------------------------------------
 // Geração do PDF de "Exportar Relatório" — layout partilhado por Eventos e
-// Refeições, seguindo a mesma linguagem visual dos outros exports em PDF do
-// backoffice (cabeçalho claro com o logótipo 42 Luanda, cartões de estatística
-// e tabelas com cabeçalho cinzento).
+// Refeições. Medidas, logótipo, títulos de secção e quebra de página vêm de
+// `@/lib/reports/pdf-kit`. O cabeçalho com a faixa escura, os cartões com
+// barra de destaque, as tabelas de altura variável e o rodapé são próprios
+// deste relatório e ficam aqui para não mudar o seu aspecto.
 // ---------------------------------------------------------------------------
-
-const PDF_PAGE_WIDTH = 210;
-const PDF_PAGE_HEIGHT = 297;
-const PDF_MARGIN = 15;
-const PDF_TABLE_WIDTH = PDF_PAGE_WIDTH - PDF_MARGIN * 2;
-
-const loadPdfLogo = () =>
-  new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext("2d")?.drawImage(image, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    image.onerror = () => reject(new Error("Não foi possível carregar o logótipo 42 Luanda."));
-    image.src = "/42logo.png";
-  });
 
 const drawPdfHeader = (pdf: jsPDF, logo: string, title: string, periodLabel: string): number => {
   pdf.setFillColor(27, 11, 63);
@@ -345,17 +337,6 @@ const drawPdfHeader = (pdf: jsPDF, logo: string, title: string, periodLabel: str
     { align: "right" },
   );
   return 46;
-};
-
-const drawPdfSectionTitle = (pdf: jsPDF, y: number, text: string): number => {
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text(text, PDF_MARGIN, y);
-  pdf.setDrawColor(20, 232, 196);
-  pdf.setLineWidth(0.6);
-  pdf.line(PDF_MARGIN, y + 2, PDF_MARGIN + 30, y + 2);
-  return y + 9;
 };
 
 const drawPdfStatBoxes = (
@@ -484,17 +465,6 @@ const drawPdfFooters = (pdf: jsPDF) => {
   }
 };
 
-const ensurePdfSpace = (
-  pdf: jsPDF,
-  y: number,
-  needed: number,
-  redrawHeader: () => number,
-): number => {
-  if (y + needed <= PDF_PAGE_HEIGHT - PDF_MARGIN) return y;
-  pdf.addPage();
-  return redrawHeader();
-};
-
 type MealPoint = {
   id: string;
   name: string;
@@ -576,7 +546,7 @@ function MealTypePieTooltip({
     >
       <div style={{ fontWeight: 900, fontSize: 13 }}>{data.type}</div>
       <div style={{ fontSize: 12, color: "#E2D9F3" }}>
-        {data.subscriptions} inscrições ({data.percentage}%)
+        {data.subscriptions} levantamentos ({data.percentage}%)
       </div>
     </div>
   );
@@ -620,7 +590,9 @@ export default function RelatoriosPage() {
   const [period, setPeriod] = useState<ReportPeriod>("last30days");
 
   const [expandedEvents, setExpandedEvents] = useState<Record<string, boolean>>({});
-  const [now] = useState(() => Date.now());
+  // Período efectivamente pedido na última geração: a troca de agrupamento da
+  // tendência reutiliza-o, em vez de recalcular "hoje" a partir do carregamento da página.
+  const [generatedRange, setGeneratedRange] = useState<ReportRange | null>(null);
 
   const [eventsReport, setEventsReport] = useState<EventsReport | null>(null);
   const [mealsData, setMealsData] = useState<MealsReport | null>(null);
@@ -888,7 +860,13 @@ export default function RelatoriosPage() {
     setTimelineGroupBy(groupBy);
     setIsTimelineLoading(true);
     try {
-      setMealsTimeline(await fetchMealsTimeline(toReportRange(period, now), groupBy, mealFilters));
+      setMealsTimeline(
+        await fetchMealsTimeline(
+          generatedRange ?? toReportRange(period, Date.now()),
+          groupBy,
+          mealFilters,
+        ),
+      );
     } catch (error) {
       setReportError(errorMessage(error, "Não foi possível carregar a tendência de consumo."));
     } finally {
@@ -926,7 +904,17 @@ export default function RelatoriosPage() {
 
     setIsGenerating(true);
     setReportError(null);
-    const range = toReportRange(period, now);
+    const range = toReportRange(period, Date.now());
+    setGeneratedRange(range);
+    // Se o pedido falhar não pode ficar no ecrã (nem nos exports) o relatório
+    // de um período ou filtro anterior.
+    if (selectedCategory === "meals") {
+      setMealsData(null);
+      setMealsTimeline(null);
+      setMealsRatings(null);
+    } else {
+      setEventsReport(null);
+    }
 
     try {
       if (selectedCategory === "meals") {
@@ -1059,7 +1047,7 @@ export default function RelatoriosPage() {
         y = drawPdfSectionTitle(pdf, y, "Estatísticas Gerais");
         y = drawPdfStatBoxes(pdf, y, [
           { label: "TOTAL DE REFEIÇÕES", value: String(mealsReport.totalMeals) },
-          { label: "TOTAL DE INSCRIÇÕES", value: String(mealsReport.totalSubscriptions) },
+          { label: "TOTAL DE LEVANTAMENTOS", value: String(mealsReport.totalSubscriptions) },
           { label: "TAXA DE CONSUMO MÉDIA", value: `${mealsReport.avgConsumptionRate}%` },
           {
             label: "AVALIAÇÃO MÉDIA",
@@ -1093,7 +1081,7 @@ export default function RelatoriosPage() {
         y = drawPdfTable(
           pdf,
           y,
-          ["CATEGORIA", "REFEIÇÕES", "PORÇÕES", "INSCRIÇÕES", "ADESÃO", "% DO TOTAL", "AVALIAÇÃO"],
+          ["CATEGORIA", "REFEIÇÕES", "PORÇÕES", "LEVANTAM.", "ADESÃO", "% DO TOTAL", "AVALIAÇÃO"],
           [40, 22, 22, 24, 20, 24, PDF_TABLE_WIDTH - (40 + 22 + 22 + 24 + 20 + 24)],
           mealsReport.byType.map((t) => [
             t.type,
@@ -1112,7 +1100,7 @@ export default function RelatoriosPage() {
         drawPdfTable(
           pdf,
           y,
-          ["REFEIÇÃO", "CATEGORIA", "DATA", "PORÇÕES", "INSCR.", "SOBRAS", "TAXA", "STATUS"],
+          ["REFEIÇÃO", "CATEGORIA", "DATA", "PORÇÕES", "LEVANT.", "SOBRAS", "TAXA", "STATUS"],
           [30, 22, 18, 16, 14, 15, 14, PDF_TABLE_WIDTH - (30 + 22 + 18 + 16 + 14 + 15 + 14)],
           mealsReport.detailed.map((meal) => [
             meal.name,
@@ -2294,12 +2282,12 @@ export default function RelatoriosPage() {
                     <CardContent className="flex items-start justify-between p-5">
                       <div>
                         <p className="text-text-secondary text-xs font-bold tracking-wide uppercase">
-                          Total de Inscrições
+                          Total de Levantamentos
                         </p>
                         <div className="text-text-primary mt-2 text-3xl font-black">
                           {mealsReport.totalSubscriptions}
                         </div>
-                        <p className="text-text-muted mt-1 text-xs">Usuários inscritos</p>
+                        <p className="text-text-muted mt-1 text-xs">Refeições levantadas</p>
                       </div>
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-500">
                         <Icon name="Users" size="sm" />
@@ -2464,7 +2452,7 @@ export default function RelatoriosPage() {
                                   {mealsReport.topByReceived.name}
                                 </p>
                                 <p className="text-text-secondary mt-1 text-xs">
-                                  {mealsReport.topByReceived.received} inscrições
+                                  {mealsReport.topByReceived.received} levantamentos
                                 </p>
                               </>
                             ) : (
@@ -2529,10 +2517,10 @@ export default function RelatoriosPage() {
                                       </Badge>
                                     </div>
                                     <p className="text-text-secondary mt-1 flex flex-wrap items-center gap-1 text-xs">
-                                      {meal.subscriptions} inscrições
+                                      {meal.subscriptions} levantamentos
                                       <span className="mx-1">•</span>
                                       <Icon name="Star" size="xs" className="text-amber-400" />
-                                      {meal.ratingCount > 0 ? meal.avgRating.toFixed(1) : 0}
+                                      {meal.ratingCount > 0 ? meal.avgRating.toFixed(1) : "—"}
                                     </p>
                                   </div>
                                   <div className="flex shrink-0 flex-col items-end gap-1">
@@ -2620,7 +2608,7 @@ export default function RelatoriosPage() {
                                 Porções: <strong className="text-text-primary">{t.quantity}</strong>
                               </span>
                               <span>
-                                Inscrições:{" "}
+                                Levantamentos:{" "}
                                 <strong className="text-text-primary">{t.subscriptions}</strong>
                               </span>
                               <span>
@@ -2694,14 +2682,14 @@ export default function RelatoriosPage() {
                               </span>
                               <span className="flex items-center gap-1">
                                 <Icon name="Users" size="xs" /> {meal.subscriptions}/{meal.quantity}{" "}
-                                inscrições
+                                levantamentos
                               </span>
                               <span className="flex items-center gap-1">
                                 <Icon name="Inbox" size="xs" /> {meal.remaining} sobras
                               </span>
                               <span className="flex items-center gap-1">
                                 <Icon name="Star" size="xs" className="text-amber-400" />
-                                {meal.ratingCount > 0 ? meal.avgRating.toFixed(1) : 0} (
+                                {meal.ratingCount > 0 ? meal.avgRating.toFixed(1) : "—"} (
                                 {meal.ratingCount} avaliações)
                               </span>
                             </p>

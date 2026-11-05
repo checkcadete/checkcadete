@@ -115,3 +115,84 @@ export const WEEKDAY_LABEL: Record<number, string> = {
   6: "Sáb",
   7: "Dom",
 };
+
+/* Datas para a API — igual a checkcadeteadmin/src/lib/playstation/format.ts (toApiDateTime). */
+
+export const DEFAULT_PS_TIME_ZONE = "Africa/Luanda";
+
+// Africa/Luanda é UTC+1 todo o ano (sem horário de Verão)
+const DEFAULT_OFFSET_MIN = 60;
+
+/**
+ * Diferença (em minutos) entre a hora local do fuso e UTC no instante indicado.
+ * Lança RangeError se o fuso for inválido.
+ */
+function zoneOffsetMinutes(utcMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(utcMs));
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const localAsUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+    get("second"),
+  );
+  return Math.round((localAsUtc - utcMs) / 60_000);
+}
+
+function formatOffset(offsetMin: number): string {
+  const sign = offsetMin < 0 ? "-" : "+";
+  const abs = Math.abs(offsetMin);
+  const hh = String(Math.floor(abs / 60)).padStart(2, "0");
+  const mm = String(abs % 60).padStart(2, "0");
+  return `${sign}${hh}:${mm}`;
+}
+
+/**
+ * Junta uma data (YYYY-MM-DD) e hora (HH:mm[:ss]) de parede no fuso indicado (por omissão,
+ * Africa/Luanda) e devolve-as em ISO 8601 com o desvio correcto, como a API exige
+ * (ex.: "2026-10-12T08:00:00+01:00"). O desvio é calculado com Intl para essa data concreta,
+ * pelo que respeita fusos com horário de Verão. Um fuso inválido recai em Africa/Luanda.
+ */
+export function toApiDateTime(
+  date: string,
+  time: string,
+  timeZone: string = DEFAULT_PS_TIME_ZONE,
+): string {
+  const cleanTime = time.length === 5 ? `${time}:00` : time;
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute, second] = cleanTime.split(":").map(Number);
+  // A hora de parede lida como se fosse UTC; o desvio converte-a no instante real
+  const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute, second || 0);
+
+  const offsetFor = (zone: string) => {
+    // Duas passagens: o desvio no instante aproximado e, depois, no instante corrigido
+    // (só difere perto de uma mudança de hora)
+    const first = zoneOffsetMinutes(wallAsUtc, zone);
+    return zoneOffsetMinutes(wallAsUtc - first * 60_000, zone);
+  };
+
+  let offsetMin = DEFAULT_OFFSET_MIN;
+  try {
+    offsetMin = offsetFor(timeZone || DEFAULT_PS_TIME_ZONE);
+  } catch {
+    try {
+      offsetMin = offsetFor(DEFAULT_PS_TIME_ZONE);
+    } catch {
+      offsetMin = DEFAULT_OFFSET_MIN;
+    }
+  }
+
+  return `${date}T${cleanTime}${formatOffset(offsetMin)}`;
+}

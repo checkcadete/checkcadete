@@ -63,18 +63,53 @@ export function formatLuandaDate(isoStringOrDate?: string | null): string {
   }
 }
 
-export function formatMonthLabel(yearMonth: string): string {
-  try {
-    const [year, month] = yearMonth.split("-").map(Number);
-    const date = new Date(year, month - 1, 1);
-    return date.toLocaleDateString("pt-AO", { month: "long" });
-  } catch {
-    return yearMonth;
-  }
+/**
+ * Rótulo de um mês (YYYY-MM). O período pode ir até 366 dias, por isso o mesmo
+ * mês pode aparecer em dois anos: passe `withYear` quando os meses do
+ * relatório atravessam anos, para as colunas não ficarem repetidas.
+ */
+export function formatMonthLabel(
+  yearMonth: string,
+  { withYear = false, short = false }: { withYear?: boolean; short?: boolean } = {},
+): string {
+  const [year, month] = yearMonth.split("-").map(Number);
+  if (!year || !month) return yearMonth;
+  const date = new Date(year, month - 1, 1);
+  return date.toLocaleDateString("pt-AO", {
+    month: short ? "short" : "long",
+    ...(withYear ? { year: short ? "2-digit" : "numeric" } : {}),
+  });
+}
+
+/** Os meses do relatório atravessam mais de um ano? */
+export function monthsSpanYears(months: string[]): boolean {
+  return new Set(months.map((m) => m.slice(0, 4))).size > 1;
+}
+
+/**
+ * Data YYYY-MM-DD no fuso de Luanda. O backend devolve o período em UTC
+ * (`toISOString`), por isso o início 00:00+01:00 chega como 23:00Z do dia
+ * anterior: cortar a string ISO dava o dia errado no nome do ficheiro.
+ */
+function luandaIsoDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10).replace(/[^0-9-]/g, "");
+  // en-CA formata como YYYY-MM-DD
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Luanda",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
 }
 
 function sanitizeFilePart(str: string): string {
-  return str.slice(0, 10).replace(/[^0-9-]/g, "");
+  return luandaIsoDate(str);
+}
+
+/** Parte do nome do ficheiro com o cursus filtrado; sem filtro são todos. */
+function cursusFilePart(cursusId: number | null): string {
+  return cursusId ? `cursus${cursusId}` : "todos-cursus";
 }
 
 /**
@@ -83,8 +118,7 @@ function sanitizeFilePart(str: string): string {
 export function exportMealsRecipientsSummaryCsv(report: MealsRecipientsReport): void {
   const fromPart = sanitizeFilePart(report.period.from);
   const toPart = sanitizeFilePart(report.period.to);
-  const cursusId = report.filters.cursusId || 21;
-  const filename = `refeicoes_cursus${cursusId}_${fromPart}_${toPart}.csv`;
+  const filename = `refeicoes_${cursusFilePart(report.filters.cursusId)}_${fromPart}_${toPart}.csv`;
 
   // Colunas de tipo
   const mealTypeHeaders = report.mealTypes.map(
@@ -92,7 +126,8 @@ export function exportMealsRecipientsSummaryCsv(report: MealsRecipientsReport): 
   );
 
   // Colunas de mês
-  const monthHeaders = report.months.map(formatMonthLabel);
+  const withYear = monthsSpanYears(report.months);
+  const monthHeaders = report.months.map((m) => formatMonthLabel(m, { withYear }));
 
   const headers = [
     "Nº",
@@ -119,7 +154,8 @@ export function exportMealsRecipientsSummaryCsv(report: MealsRecipientsReport): 
       student.login,
       student.displayName,
       student.email,
-      student.level != null ? student.level.toFixed(2) : "",
+      // Vírgula decimal, como nos restantes CSV do backoffice
+      student.level != null ? student.level.toFixed(2).replace(".", ",") : "",
       formatSituation(student.situation),
       ...mealCounts,
       ...monthCounts,
@@ -139,8 +175,7 @@ export function exportMealsRecipientsSummaryCsv(report: MealsRecipientsReport): 
 export function exportMealsReceptionsDetailCsv(data: MealsReceptionsResponse): void {
   const fromPart = sanitizeFilePart(data.period.from);
   const toPart = sanitizeFilePart(data.period.to);
-  const cursusId = data.filters.cursusId || 21;
-  const filename = `refeicoes_cursus${cursusId}_${fromPart}_${toPart}_detalhe.csv`;
+  const filename = `refeicoes_${cursusFilePart(data.filters.cursusId)}_${fromPart}_${toPart}_detalhe.csv`;
 
   const headers = [
     "Data",
@@ -192,8 +227,8 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
 
   const fromPart = sanitizeFilePart(report.period.from);
   const toPart = sanitizeFilePart(report.period.to);
-  const cursusId = report.filters.cursusId || 21;
-  const filename = `refeicoes_cursus${cursusId}_${fromPart}_${toPart}.pdf`;
+  const cursusId = report.filters.cursusId;
+  const filename = `refeicoes_${cursusFilePart(cursusId)}_${fromPart}_${toPart}.pdf`;
 
   const redrawHeader = (): number => {
     pdf.setFillColor(250, 250, 250);
@@ -218,7 +253,7 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(7.5);
     pdf.setTextColor(80, 80, 80);
-    const subtitle = `Estudantes do cursus ${cursusId}  •  Período: ${formatLuandaDate(fromPart)} até ${formatLuandaDate(toPart)}`;
+    const subtitle = `${cursusId ? `Estudantes do cursus ${cursusId}` : "Estudantes de todos os cursus"}  •  Período: ${formatLuandaDate(fromPart)} até ${formatLuandaDate(toPart)}`;
     pdf.text(subtitle, PAGE_WIDTH - MARGIN, 17, { align: "right" });
 
     return 34;
@@ -236,9 +271,10 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
   ];
 
   // Adicionar meses
+  const withYear = monthsSpanYears(report.months);
   report.months.forEach((m) => {
     const monthRec = report.totals.byMonth[m] ?? 0;
-    stats.push({ label: formatMonthLabel(m), value: String(monthRec) });
+    stats.push({ label: formatMonthLabel(m, { withYear }), value: String(monthRec) });
   });
 
   const gap = 3;
@@ -268,7 +304,7 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
   // Table Columns
   // Nº · Login · Nome completo · Email · Situação · [Meal types] · [Months] · Total
   const typeHeaders = report.mealTypes.map((t) => MEALS_RECIPIENT_TYPE_LABELS[t]?.pdf || t);
-  const monthCols = report.months.map(formatMonthLabel);
+  const monthCols = report.months.map((m) => formatMonthLabel(m, { withYear, short: true }));
 
   const baseHeaders = ["Nº", "Login", "Nome completo", "Email", "Situação"];
   const endHeaders = ["Total"];
@@ -281,7 +317,9 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
   const totalColWidth = 14;
   const remainingWidth = USABLE_WIDTH - 151 - totalColWidth; // ~108mm
   const variableColsCount = typeHeaders.length + monthCols.length;
-  const varColWidth = Math.max(10, remainingWidth / (variableColsCount || 1));
+  // Sem mínimo fixo: com 5 tipos e 13 meses um mínimo de 10mm empurrava a
+  // tabela para fora da página. Os cabeçalhos estreitos são cortados por clip().
+  const varColWidth = remainingWidth / (variableColsCount || 1);
 
   const colWidths = [
     ...fixedBaseWidths,

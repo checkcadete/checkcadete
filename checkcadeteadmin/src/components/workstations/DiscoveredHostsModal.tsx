@@ -7,7 +7,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Badge } from "@/components/ui/Badge";
 import { fetchDiscoveredHosts, importDiscovered, syncLocations } from "@/lib/workstations/client";
 import type { WsCluster, WsDiscoveredHost } from "@/lib/workstations/types";
-import { formatDateTime } from "./WorkstationsShared";
+import { errorMessage, formatDateTime, useCanManageWorkstations } from "./WorkstationsShared";
 
 interface DiscoveredHostsModalProps {
   isOpen: boolean;
@@ -26,13 +26,22 @@ export function DiscoveredHostsModal({
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [importingClusterId, setImportingClusterId] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{
+    text: string;
+    variant: "success" | "error";
+  } | null>(null);
+  const canManage = useCanManageWorkstations();
 
   const loadHosts = () => {
     setIsLoading(true);
     fetchDiscoveredHosts()
       .then(setHosts)
-      .catch(console.error)
+      .catch((err) =>
+        setStatusMessage({
+          text: errorMessage(err, "Erro ao carregar os hosts descobertos."),
+          variant: "error",
+        }),
+      )
       .finally(() => setIsLoading(false));
   };
 
@@ -41,15 +50,17 @@ export function DiscoveredHostsModal({
     setStatusMessage(null);
     try {
       const res = await syncLocations();
-      const loggedIn = res.loggedIn ?? res.active ?? 0;
-      const newSessions = res.newSessions ?? res.created ?? 0;
-      setStatusMessage(
-        `Intra sincronizada: ${loggedIn} utilizadores com sessão, ${newSessions} novos logins.`,
-      );
+      setStatusMessage({
+        text: `Intra sincronizada: ${res.active} sessões activas, ${res.created} novas, ${res.ended} terminadas, ${res.newSuspects} postos novos suspeitos.`,
+        variant: "success",
+      });
       loadHosts();
       onImportSuccess();
-    } catch (err: any) {
-      setStatusMessage(`Erro ao sincronizar: ${err?.message || "Intra indisponível"}`);
+    } catch (err) {
+      setStatusMessage({
+        text: `Erro ao sincronizar: ${errorMessage(err, "Intra indisponível")}`,
+        variant: "error",
+      });
     } finally {
       setIsSyncing(false);
     }
@@ -67,15 +78,14 @@ export function DiscoveredHostsModal({
     setStatusMessage(null);
     try {
       const res = await importDiscovered(clusterId);
-      setStatusMessage(
-        res.created > 0
-          ? `${res.created} postos importados com sucesso!`
-          : "Nenhum novo posto para importar.",
-      );
+      setStatusMessage({
+        text: res.message || `${res.data.created} posto(s) importado(s).`,
+        variant: "success",
+      });
       loadHosts();
       onImportSuccess();
-    } catch (err: any) {
-      setStatusMessage(`Erro: ${err?.message || "Falha ao importar"}`);
+    } catch (err) {
+      setStatusMessage({ text: errorMessage(err, "Falha ao importar."), variant: "error" });
     } finally {
       setImportingClusterId(null);
     }
@@ -96,12 +106,19 @@ export function DiscoveredHostsModal({
         </p>
 
         {statusMessage && (
-          <div className="bg-module-accent/10 border-module-accent/30 text-module-accent rounded-sm border p-3 text-xs font-bold">
-            {statusMessage}
+          <div
+            className={`rounded-sm border p-3 text-xs font-bold ${
+              statusMessage.variant === "error"
+                ? "border-red-500/30 bg-red-500/10 text-red-400"
+                : "bg-module-accent/10 border-module-accent/30 text-module-accent"
+            }`}
+          >
+            {statusMessage.text}
           </div>
         )}
 
-        {/* Cluster 1-click import actions */}
+        {/* Cluster 1-click import actions (exige WORKSTATIONS/MANAGE) */}
+        {canManage && (
         <div className="bg-module-card border-border space-y-2 rounded-sm border p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-text-secondary text-[11px] font-bold uppercase">
@@ -125,6 +142,8 @@ export function DiscoveredHostsModal({
                 variant="outline"
                 iconLeft="Download"
                 isLoading={importingClusterId === c.id}
+                disabled={!c.hostPrefix}
+                title={c.hostPrefix ? undefined : "Defina primeiro o prefixo dos hosts do cluster"}
                 onClick={() => handleImport(c.id)}
               >
                 Importar para {c.name} ({c.hostPrefix || "sem prefixo"})
@@ -132,6 +151,7 @@ export function DiscoveredHostsModal({
             ))}
           </div>
         </div>
+        )}
 
         {/* List of hosts */}
         {isLoading ? (
@@ -161,7 +181,7 @@ export function DiscoveredHostsModal({
                     <td className="text-text-primary py-2 font-bold">{h.host}</td>
                     <td className="text-module-accent py-2">{h.prefix || "—"}</td>
                     <td className="text-text-secondary py-2">
-                      {h.row && h.seat ? `R${h.row} S${h.seat}` : "—"}
+                      {h.row != null && h.seat != null ? `Fila ${h.row}, Lugar ${h.seat}` : "—"}
                     </td>
                     <td className="text-text-secondary py-2">{h.sessions}</td>
                     <td className="text-text-secondary py-2">{formatDateTime(h.lastSeenAt)}</td>

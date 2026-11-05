@@ -18,6 +18,7 @@ import {
   blockPayloadFromStudent,
   blockStudent,
   fetchCourseStudents,
+  fetchStudentQr,
   fetchStudentsQrPdf,
   findCourseStudentByLogin,
   studentRouteId,
@@ -31,17 +32,15 @@ import {
   type StudentStatus,
 } from "@/lib/users/types";
 import {
+  isBlockActive,
   todayInputValue,
   toBlockedUntilIso,
   validateBlockInput,
   type BlockKind,
 } from "@/lib/users/block";
+import { can } from "@/lib/auth/permissions";
+import { useAuthStore } from "@/store/auth-store";
 import { generateQrCodeDataUrl, useQrCodeImage } from "@/lib/qrcode";
-import {
-  describeStudentQrProblem,
-  encodeLegacyStudentQr,
-  STUDENT_QR_PROBLEM_LABELS,
-} from "@/lib/legacy-qr";
 import { INTRA_REQUEST_DELAY_MS, mapSequential } from "@/lib/http/throttle";
 
 const STUDENTS_PER_PAGE = 10;
@@ -49,7 +48,8 @@ const SEARCH_DEBOUNCE_MS = 400;
 
 const STUDENT_TABS: { value: StudentStatus; label: string }[] = [
   { value: "all", label: "Todos" },
-  { value: "active", label: "Ativos" },
+  // Lista local: estudantes que já entraram no CheckCadete e não têm bloqueio em vigor.
+  { value: "active", label: "Com conta" },
   { value: "blocked", label: "Bloqueados" },
 ];
 
@@ -62,23 +62,32 @@ const downloadBlob = (blob: Blob, filename: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
-// Payload do QR Code de credencial do cadete, no mesmo formato cifrado que a
-// aplicação móvel emite — é o único que o scanner de refeições sabe ler
-// (src/lib/legacy-qr.ts). A imagem, com o logótipo da 42 Luanda, sai de
-// src/lib/qrcode.ts.
-const buildCadetQrPayload = (student: Student): string | null =>
-  encodeLegacyStudentQr({
-    intraId: student.intraId,
-    login: student.login,
-    displayName: student.displayName,
-    cursusId: student.cursusId,
-    imageUrl: student.imageUrl,
-  });
+// O QR Code de credencial do cadete é cifrado pelo backend
+// (GET /users/courses/:cursusId/students/:login/qr — a chave nunca vem para o
+// browser). Aqui só se desenha a imagem, com o logótipo da 42 Luanda
+// (src/lib/qrcode.ts).
+type StudentQrProblem = "missing-identity" | "missing-cursus";
+
+const STUDENT_QR_PROBLEM_LABELS: Record<StudentQrProblem, string> = {
+  "missing-identity": "Faltam dados de identidade do estudante no Intra.",
+  "missing-cursus": "O estudante não tem curso associado no Intra.",
+};
+
+/** Explica porque é que um estudante não pode ter QR Code, ou null se puder. */
+const describeStudentQrProblem = (student: Student): StudentQrProblem | null => {
+  if (!Number.isSafeInteger(student.intraId) || student.intraId <= 0) return "missing-identity";
+  if (!student.login?.trim() || !student.displayName?.trim()) return "missing-identity";
+  if (!student.cursusId) return "missing-cursus";
+  return null;
+};
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
 export default function CursosPage() {
+  // PATCH /users/:userId/block | /unblock exigem STUDENTS/MANAGE no backend;
+  // com STUDENTS/VIEW só se consulta (lista e QR Codes).
+  const canManageStudents = useAuthStore((state) => can(state.user, "STUDENTS", "MANAGE"));
   // ---------------------------------------------------------------------
   // Cursos reais (GET /courses)
   // ---------------------------------------------------------------------
@@ -193,7 +202,7 @@ export default function CursosPage() {
   /**
    * Resultado de GET /users/courses/:id/students/find — a pesquisa por login em
    * todo o curso, não apenas na página carregada. Só se aplica ao separador
-   * "Todos": em "Ativos"/"Bloqueados" a lista é local e o backend já filtra
+   * "Todos": em "Com conta"/"Bloqueados" a lista é local e o backend já filtra
    * por `search`.
    */
   const [foundStudent, setFoundStudent] = useState<StudentProfile | null>(null);
@@ -434,26 +443,76 @@ export default function CursosPage() {
   const [qrExportFormat, setQrExportFormat] = useState<"png" | "pdf" | null>(null);
   const [isQrBatchExporting, setIsQrBatchExporting] = useState(false);
 
-  const qrProblem = qrCadet ? describeStudentQrProblem(qrCadet) : null;
-
-  const { dataUrl: qrCadetImage, isLoading: isQrCadetLoading } = useQrCodeImage(
-    qrCadet && !qrProblem ? buildCadetQrPayload(qrCadet) : null,
+  // Valor cifrado devolvido pelo backend, guardado com o cadete a que pertence.
+  const [qrValue, setQrValue] = useState<{ intraId: number; qrCode: string } | null>(null);
+  const [qrFetchError, setQrFetchError] = useState<{ intraId: number; message: string } | null>(
+    null,
   );
+  const [isQrFetching, setIsQrFetching] = useState(false);
+
+  useEffect(() => {
+    if (!qrCadet || describeStudentQrProblem(qrCadet) !== null) return;
+    let cancelled = false;
+    // Adiado para um microtask (react-hooks/set-state-in-effect), como os outros carregamentos.
+    void Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setIsQrFetching(true);
+      try {
+        const qr = await fetchStudentQr(qrCadet.cursusId as number, qrCadet.login);
+        if (!cancelled) setQrValue({ intraId: qrCadet.intraId, qrCode: qr.qrCode });
+      } catch (error) {
+        if (!cancelled) {
+          setQrFetchError({
+            intraId: qrCadet.intraId,
+            message: errorMessage(error, "Não foi possível obter o QR Code do cadete."),
+          });
+        }
+      } finally {
+        if (!cancelled) setIsQrFetching(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrCadet]);
+
+  const qrCadetCode =
+    qrCadet && qrValue?.intraId === qrCadet.intraId ? qrValue.qrCode : null;
+
+  const qrProblem: string | null = qrCadet
+    ? (() => {
+        const problem = describeStudentQrProblem(qrCadet);
+        if (problem) return STUDENT_QR_PROBLEM_LABELS[problem];
+        return qrFetchError?.intraId === qrCadet.intraId ? qrFetchError.message : null;
+      })()
+    : null;
+
+  const { dataUrl: qrCadetImage, isLoading: isQrImageLoading } = useQrCodeImage(
+    qrProblem ? null : qrCadetCode,
+  );
+  const isQrCadetLoading = isQrFetching || isQrImageLoading;
 
   const closeQrModal = () => {
     setQrCadet(null);
     setQrExportFormat(null);
+    setQrValue(null);
+    setQrFetchError(null);
   };
 
   const handleDownloadQrPng = async () => {
     if (!qrCadet) return;
     setQrExportFormat("png");
     try {
-      const payload = buildCadetQrPayload(qrCadet);
+      const payload = qrCadetCode;
       if (!payload) return;
       const pngDataUrl = await generateQrCodeDataUrl(payload);
       const blob = await (await fetch(pngDataUrl)).blob();
       downloadBlob(blob, `qr-${qrCadet.login}.png`);
+    } catch (error) {
+      setToastMessage({
+        title: errorMessage(error, "Não foi possível gerar o PNG do QR Code."),
+        variant: "error",
+      });
     } finally {
       setQrExportFormat(null);
     }
@@ -463,7 +522,7 @@ export default function CursosPage() {
     if (!qrCadet) return;
     setQrExportFormat("pdf");
     try {
-      const payload = buildCadetQrPayload(qrCadet);
+      const payload = qrCadetCode;
       if (!payload) return;
       const { jsPDF } = await import("jspdf");
       const pngDataUrl = await generateQrCodeDataUrl(payload);
@@ -501,6 +560,11 @@ export default function CursosPage() {
       });
 
       pdf.save(`qr-${qrCadet.login}.pdf`);
+    } catch (error) {
+      setToastMessage({
+        title: errorMessage(error, "Não foi possível gerar o PDF do QR Code."),
+        variant: "error",
+      });
     } finally {
       setQrExportFormat(null);
     }
@@ -948,7 +1012,9 @@ export default function CursosPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="text-3xl font-black text-red-400">{studentStats.blocked}</div>
-                  <p className="text-text-secondary mt-1 text-xs">Restrições ativas no curso</p>
+                  <p className="text-text-secondary mt-1 text-xs">
+                    Bloqueios registados no curso (inclui temporários já expirados)
+                  </p>
                 </CardContent>
               </Card>
             </Col>
@@ -1199,21 +1265,31 @@ export default function CursosPage() {
                       header: "Grade / Status",
                       render: (student) => (
                         <div className="flex flex-col items-start gap-1">
-                          <Badge
-                            variant={student.grade === "Cadet" ? "brand" : "outline"}
-                            size="sm"
-                          >
-                            {student.grade || "Member"}
-                          </Badge>
-                          {student.isBlocked && (
+                          {/* As listas locais ("Com conta"/"Bloqueados") não trazem a grade. */}
+                          {student.grade ? (
                             <Badge
-                              variant="destructive"
+                              variant={student.grade === "Cadet" ? "brand" : "outline"}
                               size="sm"
-                              className="border-red-500/50 bg-red-500/20 text-red-400"
                             >
-                              Bloqueado
+                              {student.grade}
                             </Badge>
+                          ) : (
+                            <span className="text-text-muted text-xs">—</span>
                           )}
+                          {student.isBlocked &&
+                            (isBlockActive(student) ? (
+                              <Badge
+                                variant="destructive"
+                                size="sm"
+                                className="border-red-500/50 bg-red-500/20 text-red-400"
+                              >
+                                Bloqueado
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline" size="sm">
+                                Bloqueio expirado
+                              </Badge>
+                            ))}
                         </div>
                       ),
                     },
@@ -1251,7 +1327,9 @@ export default function CursosPage() {
                               {student.blockedReason || "—"}
                             </div>
                             <div>
-                              <span className="text-text-muted font-bold">Até:</span>{" "}
+                              <span className="text-text-muted font-bold">
+                                {isBlockActive(student) ? "Até:" : "Expirou em:"}
+                              </span>{" "}
                               {student.blockedUntil
                                 ? new Date(student.blockedUntil).toLocaleDateString("pt-BR")
                                 : "Permanente"}
@@ -1273,17 +1351,14 @@ export default function CursosPage() {
                             className="h-8 border-[#14E8C4]/40 text-[#14E8C4] hover:bg-[#14E8C4]/10 disabled:opacity-40"
                             onClick={() => setQrCadet(student)}
                             disabled={describeStudentQrProblem(student) !== null}
-                            title={
-                              STUDENT_QR_PROBLEM_LABELS[
-                                describeStudentQrProblem(
-                                  student,
-                                ) as keyof typeof STUDENT_QR_PROBLEM_LABELS
-                              ] ?? "Gerar QR Code"
-                            }
+                            title={(() => {
+                              const problem = describeStudentQrProblem(student);
+                              return problem ? STUDENT_QR_PROBLEM_LABELS[problem] : "Gerar QR Code";
+                            })()}
                           >
                             QR
                           </Button>
-                          {student.isBlocked ? (
+                          {!canManageStudents ? null : student.isBlocked ? (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -1369,13 +1444,23 @@ export default function CursosPage() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant={student.grade === "Cadet" ? "brand" : "outline"}
-                            size="sm"
-                          >
-                            {student.grade || "Member"}
-                          </Badge>
-                          {student.isBlocked ? (
+                          {student.grade && (
+                            <Badge
+                              variant={student.grade === "Cadet" ? "brand" : "outline"}
+                              size="sm"
+                            >
+                              {student.grade}
+                            </Badge>
+                          )}
+                          {student.isBlocked && !isBlockActive(student) ? (
+                            <Badge
+                              variant="outline"
+                              size="sm"
+                              title={student.blockedReason ?? undefined}
+                            >
+                              {`Bloqueio expirou em ${new Date(student.blockedUntil ?? "").toLocaleDateString("pt-BR")}`}
+                            </Badge>
+                          ) : student.isBlocked ? (
                             <Badge
                               variant="destructive"
                               size="sm"
@@ -1440,7 +1525,7 @@ export default function CursosPage() {
                           >
                             QR
                           </Button>
-                          {student.isBlocked ? (
+                          {!canManageStudents ? null : student.isBlocked ? (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -1516,7 +1601,8 @@ export default function CursosPage() {
         description={qrCadet ? `QR Code criptografado para o usuário ${qrCadet.login}` : undefined}
         footer={
           qrCadet &&
-          !qrProblem && (
+          !qrProblem &&
+          qrCadetCode && (
             <>
               <Button
                 variant="outline"
@@ -1553,7 +1639,7 @@ export default function CursosPage() {
                 <div className="flex flex-col items-center gap-2 px-4 text-center">
                   <Icon name="ImageOff" size="lg" className="text-[#1B0B3F]/50" />
                   <span className="text-xs font-bold text-[#1B0B3F]/70">
-                    {STUDENT_QR_PROBLEM_LABELS[qrProblem]}
+                    {qrProblem}
                   </span>
                 </div>
               ) : qrCadetImage ? (
@@ -1601,7 +1687,7 @@ export default function CursosPage() {
         title="Bloquear utilizador"
         description={
           cadetToBlock
-            ? `Ao bloquear o utilizador ${cadetToBlock.login}, ele deixará de ter acesso a eventos e refeições.`
+            ? `Ao bloquear o utilizador ${cadetToBlock.login}, ele deixa de conseguir entrar no CheckCadete e de levantar refeições.`
             : undefined
         }
         footer={
@@ -1701,8 +1787,9 @@ export default function CursosPage() {
           <div className="flex items-start gap-3 border border-[#5B21C4]/30 bg-[#5B21C4]/[0.04] p-3">
             <Icon name="Info" size="sm" className="mt-0.5 shrink-0 text-[#14E8C4]" />
             <p className="text-text-secondary text-xs">
-              O bloqueio impede apenas o levantamento de refeições. O cadete continua a poder
-              inscrever-se e fazer check-in em eventos.
+              Enquanto o bloqueio estiver activo, o cadete não consegue iniciar sessão no
+              CheckCadete, levantar refeições, ser inscrito em eventos geridos nem usar o
+              PlayStation.
             </p>
           </div>
 

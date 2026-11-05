@@ -225,11 +225,13 @@ export interface MealsRecipientsTotals {
 
 export interface MealsRecipientsReport {
   period: { from: string; to: string; timezone: string };
-  filters: { cursusId: number; type: MealType | null };
+  /** `cursusId` null = todos os cursus. */
+  filters: { cursusId: number | null; type: MealType | null };
   generatedAt: string;
   months: string[];
   mealTypes: MealType[];
-  intra: { available: boolean; message: string | null };
+  /** `cursusId`: cursus usado para o nível e a situação (21 quando não há filtro). */
+  intra: { available: boolean; message: string | null; cursusId: number };
   totals: MealsRecipientsTotals;
   students: MealsRecipientStudent[];
 }
@@ -265,9 +267,47 @@ export interface MealsReceptionsQuery extends MealsRecipientsQuery {
 
 export interface MealsReceptionsResponse {
   period: { from: string; to: string; timezone: string };
-  filters: { cursusId: number; type: MealType | null; login: string | null };
+  /** `cursusId` null = todos os cursus. */
+  filters: { cursusId: number | null; type: MealType | null; login: string | null };
   generatedAt: string;
   total: number;
   receptions: MealsReceptionItem[];
 }
 
+// ---------------------------------------------------------------------------
+// GET /reports/users/activity
+// ---------------------------------------------------------------------------
+
+export interface UserActivityRow {
+  userId: string;
+  intraId: number;
+  login: string;
+  displayName: string;
+  role: string;
+  /** Eventos terminados no período em que fez check-in. */
+  eventCheckIns: number;
+  /** Refeições do período que levantou. */
+  mealReceptions: number;
+  /** Refeições do período que avaliou (as avaliações anónimas não contam aqui). */
+  mealReviews: number;
+  total: number;
+}
+
+export interface UsersActivityReport {
+  period: { from: string | null; to: string | null };
+  generatedAt: string;
+  /** `available` false: a Intra falhou e os check-ins em eventos ficaram de fora. */
+  events: { available: boolean; message: string | null; count: number };
+  totals: {
+    activeUsers: number;
+    usersWithEventCheckIns: number;
+    usersWithMealReceptions: number;
+    usersWithMealReviews: number;
+    eventCheckIns: number;
+    mealReceptions: number;
+    mealReviews: number;
+    anonymousMealReviews: number;
+  };
+  /** Ranking dos mais activos (total desc), limitado por `limit`. */
+  users: UserActivityRow[];
+}

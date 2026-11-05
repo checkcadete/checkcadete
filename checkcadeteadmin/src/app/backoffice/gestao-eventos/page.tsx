@@ -11,16 +11,8 @@ import { Modal } from "@/components/ui/Modal";
 import { QrScannerScreen, type QrScanFeedback } from "@/components/ui/QrScannerScreen";
 import { Grid, Col } from "@/components/layout/Grid";
 import { FeedbackLinks } from "@/components/events/FeedbackLinks";
-import QRCode from "qrcode";
 import type { jsPDF } from "jspdf";
-import {
-  EVENT_TYPES,
-  EVENT_SPACES,
-  PARTICIPANT_CATEGORIES,
-  type GestaoEvento,
-  type GestaoParticipante,
-  type EventoEstado,
-} from "@/lib/mock-gestao-eventos";
+import { EVENT_TYPES, EVENT_SPACES, PARTICIPANT_CATEGORIES } from "@/lib/managed-events/constants";
 import {
   checkInParticipant,
   checkOutParticipant,
@@ -45,8 +37,12 @@ import {
   CSV_TAMANHO_MAXIMO,
   type AttendanceRow,
   type AttendanceSummary,
+  type EventoEstado,
+  type GestaoEvento,
+  type GestaoParticipante,
   type ImportFailure,
   type ImportParticipantsResult,
+  type ManagedEventParticipantType,
 } from "@/lib/managed-events/types";
 import {
   extrairTokenDoQr,
@@ -55,10 +51,18 @@ import {
   paraPayloadDeActualizacao,
   paraPayloadDeActualizacaoDeParticipante,
   paraPayloadDeCriacao,
+  paraPayloadDeEstudante,
   paraPayloadDeParticipante,
   STATUS_POR_ESTADO,
+  type CadeteSelecionado,
 } from "@/lib/managed-events/mapper";
+import { fetchCourses } from "@/lib/courses/client";
+import type { Course } from "@/lib/courses/types";
+import { fetchCourseStudents } from "@/lib/users/client";
+import type { Student } from "@/lib/users/types";
 import { ApiError } from "@/lib/http/errors";
+import { can } from "@/lib/auth/permissions";
+import { useAuthStore } from "@/store/auth-store";
 import {
   ATTENDANCE_MODES,
   attendanceConflictFeedback,
@@ -94,19 +98,6 @@ const EVENT_TABS: { id: ModuleTab; label: string; icon: string }[] = [
   { id: "feedback", label: "Links de Feedback", icon: "Link2" },
   { id: "relatorios", label: "Relatórios", icon: "FileText" },
 ];
-
-/**
- * Só as visitas têm avaliação no 42Ping. O tipo é texto livre (o formulário
- * oferece "Visita Institucional", eventos antigos podem ter outro texto), por
- * isso basta conter "visita".
- */
-const eEventoDeVisita = (tipo: string | undefined) =>
-  !!tipo &&
-  tipo
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .includes("visita");
 
 const EVENT_STATUS_VARIANT: Record<EventoEstado, BadgeVariant> = {
   Planeado: "info",
@@ -289,6 +280,18 @@ const formatDate = (value: string) =>
     year: "numeric",
   });
 
+/**
+ * Hoje em AAAA-MM-DD na hora local. `toISOString()` dá a data em UTC, que
+ * entre a meia-noite e a 01:00 de Luanda ainda é o dia anterior.
+ */
+const hojeLocal = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Célula de CSV: aspas à volta quando tem vírgula, aspas ou quebra de linha. */
+const csvCell = (value: string) => (/[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+
 const formatDateTime = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleString("pt-BR", {
@@ -333,11 +336,14 @@ const emptyEventForm = (spaces: readonly string[]): EventFormState => ({
   tipo: EVENT_TYPES[0],
   descricao: "",
   local: spaces[0] ?? "",
-  data: new Date().toISOString().split("T")[0],
+  data: hojeLocal(),
   hora: "10:00",
   organizador: "",
   estado: "Planeado",
 });
+
+/** Mínimo de caracteres para pesquisar cadetes a inscrever. */
+const CADETE_SEARCH_MIN = 2;
 
 type ParticipantFormState = {
   nome: string;
@@ -357,10 +363,27 @@ const emptyParticipantForm = (categoria: string): ParticipantFormState => ({
   categoria,
 });
 
+// Mensagem legível a partir de um erro da API, para não mostrar "[object
+// Object]" nem o stack ao utilizador. Fica fora do componente para poder ser
+// usada nos `useCallback`/`useEffect` sem entrar nas dependências.
+const mensagemDeErro = (erro: unknown, alternativa: string) => {
+  if (erro instanceof ApiError) {
+    const msg = erro.payload?.message;
+    if (Array.isArray(msg)) return msg.join(" · ");
+    if (msg) return msg;
+    return erro.message;
+  }
+  return erro instanceof Error ? erro.message || alternativa : alternativa;
+};
+
 export default function GestaoEventosPage() {
   // O módulo abre sempre na área geral: é necessário escolher um evento
   // antes de aceder às operações que lhe pertencem.
   const [activeTab, setActiveTab] = useState<ModuleTab>("eventos");
+
+  // Escritas exigem MANAGED_EVENTS/MANAGE na API (@RequirePermission); as
+  // leituras — listas, QR, convites em PDF e template CSV — bastam com VIEW.
+  const canManage = useAuthStore((s) => can(s.user, "MANAGED_EVENTS", "MANAGE"));
 
   const [eventos, setEventos] = useState<GestaoEvento[]>([]);
   const [isLoadingEventos, setIsLoadingEventos] = useState(false);
@@ -425,26 +448,16 @@ export default function GestaoEventosPage() {
       );
     });
   }, [eventos, eventSearch, eventStatusFilter, eventTypeFilter, eventDateFrom, eventDateTo]);
-  const eventoEVisita = eEventoDeVisita(selectedEvent?.tipo);
-  const visibleEventTabs = EVENT_TABS.filter((tab) => tab.id !== "feedback" || eventoEVisita);
+  // "Links de Feedback" aparece em todos os eventos: a API gera links de
+  // avaliação para qualquer participante EXTERNAL, seja qual for o tipo do
+  // evento. Sem externos, o próprio separador explica porque está vazio.
+  const visibleEventTabs = EVENT_TABS;
   const isEventTab = EVENT_TABS.some((tab) => tab.id === activeTab);
 
   const eventParticipants = useMemo(
     () => participantes.filter((p) => p.eventoId === selectedEventId),
     [participantes, selectedEventId],
   );
-
-  // Mensagem legível a partir de um erro da API, para não mostrar "[object
-  // Object]" nem o stack ao utilizador.
-  const mensagemDeErro = (erro: unknown, alternativa: string) => {
-    if (erro instanceof ApiError) {
-      const msg = erro.payload?.message;
-      if (Array.isArray(msg)) return msg.join(" · ");
-      if (msg) return msg;
-      return erro.message;
-    }
-    return erro instanceof Error ? erro.message : alternativa;
-  };
 
   const carregarEventos = useCallback(async () => {
     setIsLoadingEventos(true);
@@ -454,9 +467,10 @@ export default function GestaoEventosPage() {
       if (lista && lista.length > 0) {
         const mapeados = lista.map(paraGestaoEvento);
         setEventos(mapeados);
-        setSelectedEventId((prev) =>
-          prev && mapeados.some((e) => e.id === prev) ? prev : mapeados[0].id,
-        );
+        // Mantém o evento aberto se ainda existir. Não se escolhe o primeiro
+        // por omissão: o módulo abre na lista e isso carregava participantes e
+        // presenças de um evento que ninguém pediu.
+        setSelectedEventId((prev) => (prev && mapeados.some((e) => e.id === prev) ? prev : ""));
       } else {
         setEventos([]);
         setSelectedEventId("");
@@ -562,6 +576,7 @@ export default function GestaoEventosPage() {
   const [eventToDelete, setEventToDelete] = useState<GestaoEvento | null>(null);
 
   const openNewEventForm = () => {
+    if (!canManage) return;
     setEditingEventId(null);
     setEventForm(emptyEventForm(spaces));
     setEventFormError(null);
@@ -592,10 +607,11 @@ export default function GestaoEventosPage() {
   const [isDeletingEvent, setIsDeletingEvent] = useState(false);
 
   const saveEventForm = async () => {
-    if (!eventForm.nome.trim() || isSavingEvent) return;
+    if (!eventForm.nome.trim() || !eventForm.organizador.trim() || !eventForm.data || isSavingEvent)
+      return;
 
     // Não permitir criar eventos com datas que já passaram
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = hojeLocal();
     if (!editingEventId && eventForm.data && eventForm.data < todayStr) {
       setEventFormError(
         "Não é permitido criar eventos com datas que já passaram. Por favor, escolha a data de hoje ou uma data futura.",
@@ -612,7 +628,14 @@ export default function GestaoEventosPage() {
           paraPayloadDeActualizacao(eventForm),
         );
         const mapeado = paraGestaoEvento(actualizado);
-        setEventos((prev) => prev.map((e) => (e.id === editingEventId ? mapeado : e)));
+        // O PATCH não devolve `_count`: mantém-se a contagem que já havia.
+        setEventos((prev) =>
+          prev.map((e) =>
+            e.id === editingEventId
+              ? { ...mapeado, totalParticipantes: mapeado.totalParticipantes ?? e.totalParticipantes }
+              : e,
+          ),
+        );
       } else {
         const criado = await createManagedEvent(paraPayloadDeCriacao(eventForm));
         const mapeado = paraGestaoEvento(criado);
@@ -652,7 +675,13 @@ export default function GestaoEventosPage() {
         status: STATUS_POR_ESTADO[estado],
       });
       const mapeado = paraGestaoEvento(actualizado);
-      setEventos((prev) => prev.map((e) => (e.id === eventId ? mapeado : e)));
+      setEventos((prev) =>
+        prev.map((e) =>
+          e.id === eventId
+            ? { ...mapeado, totalParticipantes: mapeado.totalParticipantes ?? e.totalParticipantes }
+            : e,
+        ),
+      );
     } catch (erro) {
       setEventos((prev) => prev.map((e) => (e.id === eventId ? anterior : e)));
       setEventosError(mensagemDeErro(erro, "Não foi possível mudar o estado do evento."));
@@ -692,16 +721,151 @@ export default function GestaoEventosPage() {
   const filteredParticipants = useMemo(() => {
     const term = participantSearch.trim().toLowerCase();
     return eventParticipants.filter((p) => {
+      // Mesmos campos que a pesquisa do `GET /participants`: nome, email e instituição.
       const matchesSearch =
-        !term || p.nome.toLowerCase().includes(term) || p.email.toLowerCase().includes(term);
+        !term ||
+        p.nome.toLowerCase().includes(term) ||
+        p.email.toLowerCase().includes(term) ||
+        p.instituicao.toLowerCase().includes(term);
       const matchesCategory =
         participantCategoryFilter === "all" || p.categoria === participantCategoryFilter;
       return matchesSearch && matchesCategory;
     });
   }, [eventParticipants, participantSearch, participantCategoryFilter]);
 
+  // A categoria é texto livre na API: quem foi importado por CSV pode ter uma
+  // que não está na lista fixa, e tem de aparecer no filtro para ser filtrável.
+  const participantCategoryOptions = useMemo(
+    () => [
+      ...new Set([
+        ...PARTICIPANT_CATEGORIES,
+        ...eventParticipants.map((p) => p.categoria).filter(Boolean),
+      ]),
+    ],
+    [eventParticipants],
+  );
+
+  // -----------------------------------------------------------------------
+  // Inscrição de cadetes (participantes STUDENT)
+  //
+  // A API só inscreve cadetes com conta local (`userId`), por isso a pesquisa
+  // usa a lista local de `GET /users/courses/:cursusId/students` com
+  // `status=active` — que procura por nome, login ou email na base de dados e
+  // traz sempre o `id`. Cadetes que nunca entraram no CheckCadete não têm
+  // conta local e não aparecem.
+  // -----------------------------------------------------------------------
+  const [participantKind, setParticipantKind] = useState<ManagedEventParticipantType>("EXTERNAL");
+  const [cadeteCourses, setCadeteCourses] = useState<Course[]>([]);
+  const [cadeteCursusId, setCadeteCursusId] = useState("");
+  const [cadeteSearch, setCadeteSearch] = useState("");
+  const [cadeteResults, setCadeteResults] = useState<Student[]>([]);
+  const [isSearchingCadetes, setIsSearchingCadetes] = useState(false);
+  const [cadeteSearchError, setCadeteSearchError] = useState<string | null>(null);
+  const [selectedCadete, setSelectedCadete] = useState<CadeteSelecionado | null>(null);
+
+  // Só na criação: ao editar, o tipo de um participante já não muda.
+  const isStudentForm = !editingParticipantId && participantKind === "STUDENT";
+  const cadeteSearchTerm = cadeteSearch.trim();
+
+  // Cadetes já inscritos neste evento, para não os oferecer outra vez.
+  const enrolledUserIds = useMemo(
+    () => new Set(eventParticipants.map((p) => p.userId).filter((id): id is string => !!id)),
+    [eventParticipants],
+  );
+
+  // Os cursos só são pedidos quando alguém escolhe inscrever um cadete.
+  useEffect(() => {
+    if (!isParticipantFormOpen || !isStudentForm || cadeteCourses.length > 0) return;
+    let cancelado = false;
+    fetchCourses()
+      .then((cursos) => {
+        if (cancelado) return;
+        setCadeteCourses(cursos);
+        const preferido = cursos.find((c) => c.slug === "42cursus") ?? cursos[0];
+        setCadeteCursusId((actual) => actual || (preferido ? String(preferido.id) : ""));
+      })
+      .catch((erro) => {
+        if (!cancelado) {
+          setCadeteSearchError(mensagemDeErro(erro, "Não foi possível carregar os cursos."));
+        }
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [isParticipantFormOpen, isStudentForm, cadeteCourses.length]);
+
+  // Pesquisa com atraso de 300 ms, para não disparar um pedido por tecla.
+  useEffect(() => {
+    const cursusId = Number(cadeteCursusId);
+    if (
+      !isParticipantFormOpen ||
+      !isStudentForm ||
+      !cursusId ||
+      cadeteSearchTerm.length < CADETE_SEARCH_MIN
+    ) {
+      return;
+    }
+    let cancelado = false;
+    const timer = setTimeout(() => {
+      setIsSearchingCadetes(true);
+      setCadeteSearchError(null);
+      fetchCourseStudents(cursusId, { status: "active", search: cadeteSearchTerm, perPage: 10 })
+        .then((resposta) => {
+          if (!cancelado) setCadeteResults(resposta.data ?? []);
+        })
+        .catch((erro) => {
+          if (cancelado) return;
+          setCadeteResults([]);
+          setCadeteSearchError(mensagemDeErro(erro, "Não foi possível pesquisar cadetes."));
+        })
+        .finally(() => {
+          if (!cancelado) setIsSearchingCadetes(false);
+        });
+    }, 300);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+      // O pedido cancelado já não chega ao `finally`; o seguinte volta a ligar.
+      setIsSearchingCadetes(false);
+    };
+  }, [isParticipantFormOpen, isStudentForm, cadeteCursusId, cadeteSearchTerm]);
+
+  // Com menos de 2 caracteres não se mostra nada (evita resultados de um termo antigo).
+  const visibleCadeteResults = cadeteSearchTerm.length >= CADETE_SEARCH_MIN ? cadeteResults : [];
+
+  const resetCadeteSearch = () => {
+    setCadeteSearch("");
+    setCadeteResults([]);
+    setCadeteSearchError(null);
+    setSelectedCadete(null);
+  };
+
+  const changeParticipantKind = (kind: ManagedEventParticipantType) => {
+    if (kind === participantKind) return;
+    setParticipantKind(kind);
+    setParticipantFormError(null);
+    resetCadeteSearch();
+    const categoriaPorOmissao =
+      kind === "STUDENT" && PARTICIPANT_CATEGORIES.includes("Participante Interno")
+        ? "Participante Interno"
+        : (PARTICIPANT_CATEGORIES[0] ?? "");
+    setParticipantForm(emptyParticipantForm(categoriaPorOmissao));
+  };
+
+  const selectCadete = (student: Student) => {
+    if (!student.id) return;
+    setSelectedCadete({
+      id: student.id,
+      login: student.login,
+      displayName: student.displayName,
+      email: student.email,
+    });
+  };
+
   const openNewParticipantForm = () => {
     setEditingParticipantId(null);
+    setParticipantKind("EXTERNAL");
+    resetCadeteSearch();
     setParticipantForm(emptyParticipantForm(PARTICIPANT_CATEGORIES[0] ?? ""));
     setParticipantFormError(null);
     setIsParticipantFormOpen(true);
@@ -726,8 +890,12 @@ export default function GestaoEventosPage() {
   const [deleteParticipantError, setDeleteParticipantError] = useState<string | null>(null);
   const [isDeletingParticipant, setIsDeletingParticipant] = useState(false);
 
+  const canSaveParticipant = isStudentForm
+    ? selectedCadete !== null && !!participantForm.categoria
+    : !!participantForm.nome.trim();
+
   const saveParticipantForm = async () => {
-    if (!participantForm.nome.trim() || !selectedEventId || isSavingParticipant) return;
+    if (!canSaveParticipant || !selectedEventId || isSavingParticipant) return;
     setIsSavingParticipant(true);
     setParticipantFormError(null);
     try {
@@ -742,7 +910,9 @@ export default function GestaoEventosPage() {
       } else {
         const criado = await createEventParticipant(
           selectedEventId,
-          paraPayloadDeParticipante(participantForm),
+          isStudentForm && selectedCadete
+            ? paraPayloadDeEstudante(selectedCadete, participantForm)
+            : paraPayloadDeParticipante(participantForm),
         );
         setParticipantes((prev) => [...prev, paraGestaoParticipante(criado)]);
         ajustarContagem(selectedEventId, +1);
@@ -880,19 +1050,12 @@ export default function GestaoEventosPage() {
         if (cancelado) return;
         urlCriado = URL.createObjectURL(blob);
         setQrImageUrl(urlCriado);
-      } catch {
+      } catch (erro) {
+        // Sem QR de recurso desenhado no browser: não levaria o `qrToken` e o
+        // check-in recusá-lo-ia. Mostra-se o motivo dado pelo servidor.
         if (!cancelado) {
-          try {
-            const dataUri = await QRCode.toDataURL(
-              `42LUANDA:EVENT:${qrParticipant.eventoId}:PARTICIPANT:${qrParticipant.id}`,
-              { margin: 2, width: 280, color: { dark: "#000000", light: "#ffffff" } },
-            );
-            setQrImageUrl(dataUri);
-            setQrError(null);
-          } catch {
-            setQrImageUrl(null);
-            setQrError("Não foi possível gerar o QR Code.");
-          }
+          setQrImageUrl(null);
+          setQrError(mensagemDeErro(erro, "Não foi possível obter o QR Code."));
         }
       } finally {
         if (!cancelado) setIsQrLoading(false);
@@ -931,6 +1094,7 @@ export default function GestaoEventosPage() {
   const [lastCheckout, setLastCheckout] = useState<{ nome: string; quando: string } | null>(null);
 
   const openScanner = (mode: AttendanceMode) => {
+    if (!canManage) return;
     setScanFeedback(null);
     setScannerMode(mode);
   };
@@ -1135,56 +1299,10 @@ export default function GestaoEventosPage() {
       });
       setBulkInvitePdfBlob(blob);
       setBulkInvitePdfUrl(URL.createObjectURL(blob));
-    } catch {
-      try {
-        const { jsPDF } = await import("jspdf");
-        const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-        pdf.setFillColor(20, 232, 196);
-        pdf.rect(0, 0, 210, 24, "F");
-        pdf.setTextColor(11, 5, 26);
-        pdf.setFontSize(15);
-        pdf.setFont("helvetica", "bold");
-        pdf.text("42 LUANDA — CONVITES OFICIAIS DE EVENTO", 15, 16);
-
-        pdf.setFontSize(11);
-        pdf.setTextColor(50, 50, 50);
-        pdf.text(`Evento: ${selectedEvent?.nome ?? "Evento 42 Luanda"}`, 15, 38);
-        pdf.text(
-          `Data: ${selectedEvent?.data ?? "2026-10-12"} | Local: ${selectedEvent?.local ?? "Auditório Principal"}`,
-          15,
-          46,
-        );
-        pdf.text(`Total de Convidados Registados: ${eventParticipants.length}`, 15, 54);
-
-        let y = 68;
-        for (const part of eventParticipants.slice(0, 10)) {
-          pdf.setFontSize(10);
-          pdf.setFont("helvetica", "bold");
-          pdf.text(`• ${part.nome} [${part.categoria}]`, 15, y);
-          pdf.setFontSize(8.5);
-          pdf.setFont("helvetica", "normal");
-          pdf.text(
-            `  Contacto: ${part.email || part.telefone || "Staff 42"} | Credencial QR: CC-EVT-${part.id.substring(0, 8)}`,
-            15,
-            y + 5,
-          );
-          y += 14;
-        }
-
-        const blob = pdf.output("blob");
-        fecharPreVisualizacao();
-        setInvitePreviewMeta({
-          titulo: "Convites do evento",
-          descricao: selectedEvent
-            ? `${eventParticipants.length} convite(s) de "${selectedEvent.nome}".`
-            : undefined,
-          ficheiro: nomeDoFicheiroDeConvites(),
-        });
-        setBulkInvitePdfBlob(blob);
-        setBulkInvitePdfUrl(URL.createObjectURL(blob));
-      } catch (inner) {
-        setInviteError(mensagemDeErro(inner, "Não foi possível gerar os convites."));
-      }
+    } catch (erro) {
+      // Sem PDF de recurso feito no browser: sairia sem QR Code válido e com
+      // um ID de credencial inventado. Mostra-se o motivo dado pelo servidor.
+      setInviteError(mensagemDeErro(erro, "Não foi possível gerar os convites."));
     } finally {
       setIsBulkInviteLoading(false);
     }
@@ -1211,38 +1329,9 @@ export default function GestaoEventosPage() {
       setBulkInvitePdfBlob(blob);
       setBulkInvitePdfUrl(URL.createObjectURL(blob));
       setQrParticipant(null);
-    } catch {
-      try {
-        const { jsPDF } = await import("jspdf");
-        const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-        pdf.setFillColor(20, 232, 196);
-        pdf.rect(0, 0, 210, 24, "F");
-        pdf.setTextColor(11, 5, 26);
-        pdf.setFontSize(15);
-        pdf.setFont("helvetica", "bold");
-        pdf.text("42 LUANDA — CREDENCIAL DE ACESSO", 15, 16);
-
-        pdf.setFontSize(13);
-        pdf.setTextColor(40, 40, 40);
-        pdf.text(participant.nome, 15, 42);
-        pdf.setFontSize(10);
-        pdf.text(`Categoria: ${participant.categoria}`, 15, 50);
-        pdf.text(`Evento: ${selectedEvent?.nome ?? "Evento"}`, 15, 58);
-        pdf.text(`Credencial ID: CC-EVT-${participant.id}`, 15, 66);
-
-        const blob = pdf.output("blob");
-        fecharPreVisualizacao();
-        setInvitePreviewMeta({
-          titulo: `Credencial — ${participant.nome}`,
-          descricao: "Convite com o QR Code, no mesmo modelo do PDF de todos os convites.",
-          ficheiro: `convite-${participant.nome.toLowerCase().replace(/\s+/g, "-")}.pdf`,
-        });
-        setBulkInvitePdfBlob(blob);
-        setBulkInvitePdfUrl(URL.createObjectURL(blob));
-        setQrParticipant(null);
-      } catch (inner) {
-        setQrError(mensagemDeErro(inner, "Não foi possível gerar a credencial."));
-      }
+    } catch (erro) {
+      // Idem: nada de credencial de recurso sem o QR Code do servidor.
+      setQrError(mensagemDeErro(erro, "Não foi possível gerar a credencial."));
     } finally {
       setIsCredentialPrintLoading(false);
     }
@@ -1275,6 +1364,7 @@ export default function GestaoEventosPage() {
 
   const [reportKind, setReportKind] = useState<ReportKind>("lista");
   const [isReportExporting, setIsReportExporting] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
 
   const getReportRows = (): { headers: string[]; rows: string[][] } => {
     switch (reportKind) {
@@ -1295,7 +1385,7 @@ export default function GestaoEventosPage() {
           headers: ["Nome", "Email", "Categoria"],
           rows: eventParticipants
             .filter((p) => !p.checkinAt)
-            .map((p) => [p.nome, p.email, p.categoria]),
+            .map((p) => [p.nome, p.email || "—", p.categoria]),
         };
       case "entradas":
         return {
@@ -1318,9 +1408,11 @@ export default function GestaoEventosPage() {
         };
       case "instituicao": {
         const byInstitution = new Map<string, number>();
-        eventParticipants.forEach((p) =>
-          byInstitution.set(p.instituicao, (byInstitution.get(p.instituicao) ?? 0) + 1),
-        );
+        eventParticipants.forEach((p) => {
+          // A instituição é opcional na API; sem ela, agrupa-se numa linha própria.
+          const instituicao = p.instituicao || "Sem instituição";
+          byInstitution.set(instituicao, (byInstitution.get(instituicao) ?? 0) + 1);
+        });
         return {
           headers: ["Instituição", "Participantes"],
           rows: Array.from(byInstitution.entries()).map(([instituicao, count]) => [
@@ -1334,9 +1426,9 @@ export default function GestaoEventosPage() {
           headers: ["Nome", "Email", "Categoria", "Instituição", "Estado"],
           rows: eventParticipants.map((p) => [
             p.nome,
-            p.email,
+            p.email || "—",
             p.categoria,
-            p.instituicao,
+            p.instituicao || "—",
             p.checkoutAt ? "Já saiu" : p.checkinAt ? "Presente" : "Ausente",
           ]),
         };
@@ -1345,14 +1437,16 @@ export default function GestaoEventosPage() {
 
   const exportReportCsv = () => {
     const { headers, rows } = getReportRows();
-    const csv = [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+    // O BOM faz o Excel ler o ficheiro como UTF-8 (acentos dos nomes e categorias).
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
     downloadBlob(blob, `${reportKind}-${selectedEvent?.id ?? "evento"}.csv`);
   };
 
   const exportReportPdf = async () => {
     if (!selectedEvent) return;
     setIsReportExporting(true);
+    setReportError(null);
     try {
       const { jsPDF } = await import("jspdf");
       const logo = await loadPdfLogo();
@@ -1386,6 +1480,8 @@ export default function GestaoEventosPage() {
       );
 
       pdf.save(`${reportKind}-${selectedEvent.id}.pdf`);
+    } catch (erro) {
+      setReportError(mensagemDeErro(erro, "Não foi possível exportar o relatório."));
     } finally {
       setIsReportExporting(false);
     }
@@ -1399,6 +1495,7 @@ export default function GestaoEventosPage() {
 
   const exportGeneralReportPdf = async () => {
     setIsGeneralReportExporting(true);
+    setReportError(null);
     try {
       const { jsPDF } = await import("jspdf");
       const logo = await loadPdfLogo();
@@ -1407,24 +1504,29 @@ export default function GestaoEventosPage() {
         drawPdfHeader(pdf, logo, "Relatório Geral", "Gestão de Eventos — 42 Luanda");
 
       // O estado só tem os participantes do evento aberto, e este relatório
-      // cobre todos — por isso vai buscá-los agora, um pedido por evento.
-      const porEvento = await Promise.all(
-        eventos.map(async (e) => {
+      // cobre todos. Em vez de descarregar os participantes de cada evento,
+      // pede-se o `/attendance/summary` de cada um — são as contagens do
+      // servidor, as mesmas do separador Presença.
+      const eventStats = await Promise.all(
+        eventos.map(async (event) => {
           try {
-            const lista = await fetchAllEventParticipants(e.id);
-            return { event: e, pessoas: lista.map(paraGestaoParticipante) };
+            const { summary } = await fetchAttendanceSummary(event.id);
+            return {
+              event,
+              registados: summary.totalParticipants,
+              presentes: summary.totalPresent,
+            };
           } catch {
-            // Um evento que falhe não deve deitar o relatório todo abaixo;
-            // entra com zero e a contagem do servidor assinala a diferença.
-            return { event: e, pessoas: [] as GestaoParticipante[] };
+            // Um evento que falhe não deve deitar o relatório todo abaixo:
+            // fica com o total da lista (`_count`) e sem presenças.
+            return { event, registados: event.totalParticipantes ?? 0, presentes: 0 };
           }
         }),
       );
 
-      const todosParticipantes = porEvento.flatMap((x) => x.pessoas);
       const totalEventos = eventos.length;
-      const totalParticipantes = todosParticipantes.length;
-      const totalPresencas = todosParticipantes.filter((p) => p.checkinAt).length;
+      const totalParticipantes = eventStats.reduce((soma, x) => soma + x.registados, 0);
+      const totalPresencas = eventStats.reduce((soma, x) => soma + x.presentes, 0);
       const totalAusencias = totalParticipantes - totalPresencas;
       const taxaPresencaGeral =
         totalParticipantes > 0 ? Math.round((totalPresencas / totalParticipantes) * 100) : 0;
@@ -1433,11 +1535,6 @@ export default function GestaoEventosPage() {
       eventos.forEach((e) => typeCounts.set(e.tipo, (typeCounts.get(e.tipo) ?? 0) + 1));
       const mostFrequentType = [...typeCounts.entries()].sort((a, b) => b[1] - a[1])[0];
 
-      const eventStats = porEvento.map(({ event, pessoas }) => ({
-        event,
-        registados: pessoas.length,
-        presentes: pessoas.filter((p) => p.checkinAt).length,
-      }));
       const busiestEvent = [...eventStats].sort((a, b) => b.presentes - a.presentes)[0];
 
       let y = redrawHeader();
@@ -1477,6 +1574,8 @@ export default function GestaoEventosPage() {
       );
 
       pdf.save("relatorio-geral-gestao-eventos.pdf");
+    } catch (erro) {
+      setReportError(mensagemDeErro(erro, "Não foi possível exportar o relatório geral."));
     } finally {
       setIsGeneralReportExporting(false);
     }
@@ -1486,7 +1585,7 @@ export default function GestaoEventosPage() {
     <div className="animate-fade-in relative z-10 space-y-8">
       {/* 42 Luanda Watermark */}
       <svg
-        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-12832rem] opacity-[0.06] sm:-right-16"
+        className="pointer-events-none fixed -right-24 -bottom-32 z-0 h-128 w-128 opacity-[0.06] sm:-right-16"
         viewBox="0 0 400 400"
         fill="none"
       >
@@ -1521,7 +1620,7 @@ export default function GestaoEventosPage() {
             <h1 className="text-xl font-black tracking-tight text-white uppercase sm:text-2xl">
               <span className="text-module-deep-accent">_</span>GESTÃO DE EVENTOS
             </h1>
-            <p className="text-module-deep-fg mt-1 max-w-208t-xs leading-relaxed sm:mt-2 sm:text-sm">
+            <p className="text-module-deep-fg mt-1 max-w-208 text-xs leading-relaxed sm:mt-2 sm:text-sm">
               Criação de eventos, participantes, QR Codes, check-in/check-out, presença, convites e
               relatórios — tudo num único módulo operacional.
             </p>
@@ -1549,17 +1648,19 @@ export default function GestaoEventosPage() {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <Button
-              variant="brand"
-              iconLeft="Plus"
-              onClick={() => {
-                openNewEventForm();
-                setActiveTab("eventos");
-              }}
-              className="shadow-module-accent/20 shadow-lg"
-            >
-              Novo Evento
-            </Button>
+            {canManage && (
+              <Button
+                variant="brand"
+                iconLeft="Plus"
+                onClick={() => {
+                  openNewEventForm();
+                  setActiveTab("eventos");
+                }}
+                className="shadow-module-accent/20 shadow-lg"
+              >
+                Novo Evento
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -1815,14 +1916,16 @@ export default function GestaoEventosPage() {
                       </Badge>
                     </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    iconLeft="Edit"
-                    onClick={() => openEditEventForm(selectedEvent)}
-                  >
-                    Editar
-                  </Button>
+                  {canManage && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      iconLeft="Edit"
+                      onClick={() => openEditEventForm(selectedEvent)}
+                    >
+                      Editar
+                    </Button>
+                  )}
                 </div>
               </div>
             </CardContent>
@@ -2022,52 +2125,54 @@ export default function GestaoEventosPage() {
                           >
                             Gerir
                           </Button>
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="hover:bg-secondary/60 h-8 w-8 p-0"
-                              iconLeft="Edit"
-                              title="Editar"
-                              onClick={() => openEditEventForm(event)}
-                            />
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="hover:bg-secondary/60 h-8 w-8 p-0"
-                              iconLeft="Copy"
-                              title="Duplicar"
-                              onClick={() => duplicateEvent(event)}
-                            />
-                            {event.estado !== "Concluído" && (
+                          {canManage && (
+                            <div className="flex items-center justify-end gap-1">
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 w-8 p-0 text-emerald-400 hover:bg-emerald-500/10"
-                                iconLeft="CheckCircle2"
-                                title="Encerrar"
-                                onClick={() => setEventEstado(event.id, "Concluído")}
+                                className="hover:bg-secondary/60 h-8 w-8 p-0"
+                                iconLeft="Edit"
+                                title="Editar"
+                                onClick={() => openEditEventForm(event)}
                               />
-                            )}
-                            {event.estado !== "Cancelado" && (
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 w-8 p-0 text-amber-400 hover:bg-amber-500/10"
-                                iconLeft="Ban"
-                                title="Cancelar"
-                                onClick={() => setEventEstado(event.id, "Cancelado")}
+                                className="hover:bg-secondary/60 h-8 w-8 p-0"
+                                iconLeft="Copy"
+                                title="Duplicar"
+                                onClick={() => duplicateEvent(event)}
                               />
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-red-400 hover:bg-red-500/10"
-                              iconLeft="Trash2"
-                              title="Excluir"
-                              onClick={() => setEventToDelete(event)}
-                            />
-                          </div>
+                              {event.estado !== "Concluído" && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-emerald-400 hover:bg-emerald-500/10"
+                                  iconLeft="CheckCircle2"
+                                  title="Encerrar"
+                                  onClick={() => setEventEstado(event.id, "Concluído")}
+                                />
+                              )}
+                              {event.estado !== "Cancelado" && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0 text-amber-400 hover:bg-amber-500/10"
+                                  iconLeft="Ban"
+                                  title="Cancelar"
+                                  onClick={() => setEventEstado(event.id, "Cancelado")}
+                                />
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 text-red-400 hover:bg-red-500/10"
+                                iconLeft="Trash2"
+                                title="Excluir"
+                                onClick={() => setEventToDelete(event)}
+                              />
+                            </div>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2105,30 +2210,32 @@ export default function GestaoEventosPage() {
                 >
                   Template CSV
                 </Button>
-                <label className={selectedEventId ? "cursor-pointer" : "cursor-not-allowed"}>
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="hidden"
-                    disabled={!selectedEventId || isImporting}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) void handleImportFile(file);
-                      // Limpar permite reimportar o mesmo ficheiro depois de o corrigir.
-                      e.target.value = "";
-                    }}
-                  />
-                  <span
-                    className={`border-border/60 text-text-primary hover:bg-secondary/30 inline-flex h-9 items-center gap-2 rounded-lg border px-4 text-xs font-extrabold tracking-wider uppercase transition-colors ${
-                      isImporting || !selectedEventId
-                        ? "animate-pulse opacity-60"
-                        : "cursor-pointer"
-                    }`}
-                  >
-                    <Icon name={isImporting ? "Loader" : "Upload"} size="sm" />
-                    {isImporting ? "A importar…" : "Importar CSV"}
-                  </span>
-                </label>
+                {canManage && (
+                  <label className={selectedEventId ? "cursor-pointer" : "cursor-not-allowed"}>
+                    <input
+                      type="file"
+                      accept=".csv,text/csv"
+                      className="hidden"
+                      disabled={!selectedEventId || isImporting}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) void handleImportFile(file);
+                        // Limpar permite reimportar o mesmo ficheiro depois de o corrigir.
+                        e.target.value = "";
+                      }}
+                    />
+                    <span
+                      className={`border-border/60 text-text-primary hover:bg-secondary/30 inline-flex h-9 items-center gap-2 rounded-lg border px-4 text-xs font-extrabold tracking-wider uppercase transition-colors ${
+                        isImporting || !selectedEventId
+                          ? "animate-pulse opacity-60"
+                          : "cursor-pointer"
+                      }`}
+                    >
+                      <Icon name={isImporting ? "Loader" : "Upload"} size="sm" />
+                      {isImporting ? "A importar…" : "Importar CSV"}
+                    </span>
+                  </label>
+                )}
                 <Button
                   variant="outline"
                   size="sm"
@@ -2139,9 +2246,11 @@ export default function GestaoEventosPage() {
                 >
                   Actualizar
                 </Button>
-                <Button variant="brand" size="sm" iconLeft="Plus" onClick={openNewParticipantForm}>
-                  Adicionar Participante
-                </Button>
+                {canManage && (
+                  <Button variant="brand" size="sm" iconLeft="Plus" onClick={openNewParticipantForm}>
+                    Adicionar Participante
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -2263,7 +2372,7 @@ export default function GestaoEventosPage() {
                 <Input
                   value={participantSearch}
                   onChange={(e) => setParticipantSearch(e.target.value)}
-                  placeholder="Pesquisar por nome ou email..."
+                  placeholder="Pesquisar por nome, email ou instituição..."
                   className="w-full pl-10"
                 />
               </div>
@@ -2272,7 +2381,7 @@ export default function GestaoEventosPage() {
                 onChange={setParticipantCategoryFilter}
                 options={[
                   { value: "all", label: "Todas as categorias" },
-                  ...PARTICIPANT_CATEGORIES.map((c) => ({ value: c, label: c })),
+                  ...participantCategoryOptions.map((c) => ({ value: c, label: c })),
                 ]}
                 className="w-full sm:w-56"
                 variant="underlined"
@@ -2319,9 +2428,16 @@ export default function GestaoEventosPage() {
                       key={p.id}
                       className="text-text-secondary hover:bg-secondary/25 transition-colors"
                     >
-                      <td className="text-text-primary px-4 py-3 font-bold">{p.nome}</td>
+                      <td className="text-text-primary px-4 py-3 font-bold">
+                        <span>{p.nome}</span>
+                        {p.tipo === "STUDENT" && (
+                          <Badge variant="brand" size="sm" className="ml-2 align-middle">
+                            Cadete
+                          </Badge>
+                        )}
+                      </td>
                       <td className="px-4 py-3 text-xs">
-                        <div>{p.email}</div>
+                        <div>{p.email || (p.telefone ? "" : "—")}</div>
                         <div className="text-text-muted">{p.telefone}</div>
                       </td>
                       <td className="px-4 py-3 text-xs">{p.instituicao || "—"}</td>
@@ -2360,22 +2476,26 @@ export default function GestaoEventosPage() {
                           >
                             Convite PDF
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            iconLeft="Edit"
-                            title="Editar"
-                            onClick={() => openEditParticipantForm(p)}
-                          />
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0 text-red-400"
-                            iconLeft="Trash2"
-                            title="Remover"
-                            onClick={() => setParticipantToDelete(p)}
-                          />
+                          {canManage && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                iconLeft="Edit"
+                                title="Editar"
+                                onClick={() => openEditParticipantForm(p)}
+                              />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0 text-red-400"
+                                iconLeft="Trash2"
+                                title="Remover"
+                                onClick={() => setParticipantToDelete(p)}
+                              />
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -2479,7 +2599,8 @@ export default function GestaoEventosPage() {
                   size="sm"
                   iconLeft="ScanLine"
                   onClick={() => openScanner("checkin")}
-                  disabled={!selectedEventId}
+                  disabled={!selectedEventId || !canManage}
+                  title={canManage ? undefined : "Sem permissão para registar presenças."}
                   className="w-full"
                 >
                   Escanear QR Code
@@ -2568,7 +2689,8 @@ export default function GestaoEventosPage() {
                   size="sm"
                   iconLeft="ScanLine"
                   onClick={() => openScanner("checkout")}
-                  disabled={!selectedEventId}
+                  disabled={!selectedEventId || !canManage}
+                  title={canManage ? undefined : "Sem permissão para registar presenças."}
                   className="w-full"
                 >
                   Escanear QR Code
@@ -2669,7 +2791,9 @@ export default function GestaoEventosPage() {
                   { label: "No campus", valor: resumoPresencas.summary.totalStillPresent },
                   {
                     label: "Taxa de presença",
-                    valor: `${resumoPresencas.summary.attendanceRate}%`,
+                    valor: `${resumoPresencas.summary.attendanceRate.toLocaleString("pt-BR", {
+                      maximumFractionDigits: 2,
+                    })}%`,
                   },
                 ].map((kpi) => (
                   <div
@@ -2882,7 +3006,7 @@ export default function GestaoEventosPage() {
       {/* ================================================================= */}
       {/* LINKS DE FEEDBACK (42Ping)                                         */}
       {/* ================================================================= */}
-      {activeTab === "feedback" && selectedEventId && eventoEVisita && (
+      {activeTab === "feedback" && selectedEventId && (
         <FeedbackLinks eventId={selectedEventId} nomeDoEvento={selectedEvent?.nome ?? "evento"} />
       )}
 
@@ -2891,6 +3015,12 @@ export default function GestaoEventosPage() {
       {/* ================================================================= */}
       {activeTab === "relatorios" && (
         <div className="space-y-6">
+          {reportError && (
+            <div className="flex items-start gap-3 rounded-md border border-red-500/30 bg-red-500/10 p-3">
+              <Icon name="XCircle" size="sm" className="mt-0.5 shrink-0 text-red-500" />
+              <p className="text-text-primary text-sm">{reportError}</p>
+            </div>
+          )}
           <Card elevation="md" radius="lg" cutCorner className="border-module-accent/30">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -3027,10 +3157,14 @@ export default function GestaoEventosPage() {
               onClick={saveEventForm}
               disabled={
                 !eventForm.nome.trim() ||
+                // `organizer` é obrigatório no DTO (@IsNotEmpty).
+                !eventForm.organizador.trim() ||
+                // Sem data o ISO do `date` não se constrói (e o DTO exige-o).
+                !eventForm.data ||
                 isSavingEvent ||
                 (!editingEventId &&
                   !!eventForm.data &&
-                  eventForm.data < new Date().toISOString().split("T")[0])
+                  eventForm.data < hojeLocal())
               }
               iconLeft={isSavingEvent ? "Loader" : undefined}
               className={isSavingEvent ? "animate-pulse" : ""}
@@ -3106,12 +3240,12 @@ export default function GestaoEventosPage() {
             <label className="text-text-primary text-xs font-black uppercase">Data</label>
             <Input
               type="date"
-              min={!editingEventId ? new Date().toISOString().split("T")[0] : undefined}
+              min={!editingEventId ? hojeLocal() : undefined}
               value={eventForm.data}
               onChange={(e) => {
                 const selectedDate = e.target.value;
                 setEventForm((prev) => ({ ...prev, data: selectedDate }));
-                const today = new Date().toISOString().split("T")[0];
+                const today = hojeLocal();
                 if (!editingEventId && selectedDate && selectedDate < today) {
                   setEventFormError(
                     "Não é permitido criar eventos com datas que já passaram. Escolha a data de hoje ou uma data futura.",
@@ -3206,7 +3340,7 @@ export default function GestaoEventosPage() {
               variant="brand"
               size="sm"
               onClick={saveParticipantForm}
-              disabled={!participantForm.nome.trim() || isSavingParticipant}
+              disabled={!canSaveParticipant || isSavingParticipant}
               iconLeft={isSavingParticipant ? "Loader" : undefined}
               className={isSavingParticipant ? "animate-pulse" : ""}
             >
@@ -3222,21 +3356,150 @@ export default function GestaoEventosPage() {
               <p className="text-text-primary text-sm">{participantFormError}</p>
             </div>
           )}
-          <div className="grid gap-2 sm:col-span-2">
-            <label className="text-text-primary text-xs font-black uppercase">Nome</label>
-            <Input
-              value={participantForm.nome}
-              onChange={(e) => setParticipantForm((prev) => ({ ...prev, nome: e.target.value }))}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-text-primary text-xs font-black uppercase">Email</label>
-            <Input
-              type="email"
-              value={participantForm.email}
-              onChange={(e) => setParticipantForm((prev) => ({ ...prev, email: e.target.value }))}
-            />
-          </div>
+          {!editingParticipantId && (
+            <div className="grid gap-2 sm:col-span-2">
+              <label className="text-text-primary text-xs font-black uppercase">
+                Tipo de participante
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  variant={participantKind === "EXTERNAL" ? "brand" : "outline"}
+                  size="sm"
+                  iconLeft="User"
+                  onClick={() => changeParticipantKind("EXTERNAL")}
+                  aria-pressed={participantKind === "EXTERNAL"}
+                >
+                  Convidado externo
+                </Button>
+                <Button
+                  variant={participantKind === "STUDENT" ? "brand" : "outline"}
+                  size="sm"
+                  iconLeft="GraduationCap"
+                  onClick={() => changeParticipantKind("STUDENT")}
+                  aria-pressed={participantKind === "STUDENT"}
+                >
+                  Cadete da 42
+                </Button>
+              </div>
+            </div>
+          )}
+          {isStudentForm ? (
+            <div className="grid gap-3 sm:col-span-2">
+              {selectedCadete ? (
+                <div className="flex items-center justify-between gap-3 rounded-md border border-[#14E8C4]/40 bg-[#14E8C4]/5 p-3">
+                  <div className="min-w-0">
+                    <p className="text-text-primary truncate text-sm font-bold">
+                      {selectedCadete.displayName}
+                    </p>
+                    <p className="text-text-muted truncate text-xs">
+                      {selectedCadete.login}
+                      {selectedCadete.email ? ` · ${selectedCadete.email}` : ""}
+                    </p>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedCadete(null)}>
+                    Trocar
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                    <div className="grid gap-2">
+                      <label className="text-text-primary text-xs font-black uppercase">
+                        Curso
+                      </label>
+                      <Select
+                        value={cadeteCursusId}
+                        onChange={(v) => setCadeteCursusId(v)}
+                        options={cadeteCourses.map((c) => ({ value: String(c.id), label: c.name }))}
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <label className="text-text-primary text-xs font-black uppercase">
+                        Pesquisar cadete
+                      </label>
+                      <Input
+                        iconLeft="Search"
+                        value={cadeteSearch}
+                        onChange={(e) => setCadeteSearch(e.target.value)}
+                        placeholder="Login, nome ou email…"
+                      />
+                    </div>
+                  </div>
+                  {cadeteSearchError && (
+                    <p className="text-sm text-red-500">{cadeteSearchError}</p>
+                  )}
+                  <div className="max-h-56 overflow-y-auto rounded-md border border-[#5B21C4]/20">
+                    {cadeteSearchTerm.length < CADETE_SEARCH_MIN ? (
+                      <p className="text-text-muted p-3 text-xs">
+                        Escreva pelo menos {CADETE_SEARCH_MIN} caracteres para pesquisar. Só aparecem
+                        cadetes com conta no CheckCadete e sem bloqueio ativo.
+                      </p>
+                    ) : isSearchingCadetes ? (
+                      <p className="text-text-muted p-3 text-xs">A pesquisar…</p>
+                    ) : visibleCadeteResults.length === 0 ? (
+                      <p className="text-text-muted p-3 text-xs">
+                        Nenhum cadete encontrado neste curso. Quem nunca iniciou sessão no
+                        CheckCadete ainda não tem conta e não pode ser inscrito.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-[#5B21C4]/10">
+                        {visibleCadeteResults.map((student) => {
+                          const jaInscrito = !!student.id && enrolledUserIds.has(student.id);
+                          const indisponivel = !student.id || jaInscrito;
+                          return (
+                            <li key={student.id ?? student.intraId}>
+                              <button
+                                type="button"
+                                disabled={indisponivel}
+                                onClick={() => selectCadete(student)}
+                                className="hover:bg-secondary/25 flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                <span className="min-w-0">
+                                  <span className="text-text-primary block truncate text-sm font-bold">
+                                    {student.displayName}
+                                  </span>
+                                  <span className="text-text-muted block truncate text-xs">
+                                    {student.login}
+                                  </span>
+                                </span>
+                                {jaInscrito && (
+                                  <Badge variant="secondary" size="sm">
+                                    Já inscrito
+                                  </Badge>
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-2 sm:col-span-2">
+                <label className="text-text-primary text-xs font-black uppercase">Nome</label>
+                <Input
+                  value={participantForm.nome}
+                  onChange={(e) =>
+                    setParticipantForm((prev) => ({ ...prev, nome: e.target.value }))
+                  }
+                />
+              </div>
+              <div className="grid gap-2">
+                <label className="text-text-primary text-xs font-black uppercase">Email</label>
+                <Input
+                  type="email"
+                  value={participantForm.email}
+                  onChange={(e) =>
+                    setParticipantForm((prev) => ({ ...prev, email: e.target.value }))
+                  }
+                />
+              </div>
+            </>
+          )}
           <div className="grid gap-2">
             <label className="text-text-primary text-xs font-black uppercase">Telefone</label>
             <Input
@@ -3246,18 +3509,20 @@ export default function GestaoEventosPage() {
               }
             />
           </div>
-          <div className="grid gap-2">
-            <label className="text-text-primary text-xs font-black uppercase">
-              Instituição de Origem
-            </label>
-            <Input
-              value={participantForm.instituicao}
-              onChange={(e) =>
-                setParticipantForm((prev) => ({ ...prev, instituicao: e.target.value }))
-              }
-              placeholder="Se aplicável..."
-            />
-          </div>
+          {!isStudentForm && (
+            <div className="grid gap-2">
+              <label className="text-text-primary text-xs font-black uppercase">
+                Instituição de Origem
+              </label>
+              <Input
+                value={participantForm.instituicao}
+                onChange={(e) =>
+                  setParticipantForm((prev) => ({ ...prev, instituicao: e.target.value }))
+                }
+                placeholder="Se aplicável..."
+              />
+            </div>
+          )}
           <div className="grid gap-2">
             <label className="text-text-primary text-xs font-black uppercase">Cargo</label>
             <Input
@@ -3270,7 +3535,7 @@ export default function GestaoEventosPage() {
             <Select
               value={participantForm.categoria}
               onChange={(v) => setParticipantForm((prev) => ({ ...prev, categoria: v }))}
-              options={PARTICIPANT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              options={withCurrentValue(PARTICIPANT_CATEGORIES, participantForm.categoria)}
             />
           </div>
         </div>

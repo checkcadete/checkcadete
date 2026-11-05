@@ -9,11 +9,19 @@ import { INTRA_RESPONSE_TYPE, INTRA_SCOPE } from './intra.constants';
 import { IntraClient } from './intra.client';
 import { IntraTokenCipherService } from './intra-token-cipher.service';
 import { UsersService } from '../../users/users.service';
-import { IntraCursusDetails, IntraEvent, IntraTokenResponse, IntraUserProfile } from './intra.types';
+import {
+  IntraCursusDetails,
+  IntraEvent,
+  IntraTokenResponse,
+  IntraUserProfile,
+} from './intra.types';
 import { RedisService } from '../../../redis/redis.service';
 import { HttpService } from '@nestjs/axios';
 
 import type { Role } from '../../../../generated/prisma/enums';
+
+/** Cursus usado nos eventos do staff (42cursus). */
+const STAFF_EVENTS_CURSUS_ID = 21;
 
 interface CachedIntraCredentials {
   accessTokenEncrypted: string;
@@ -31,7 +39,7 @@ export class IntraService {
     private readonly redisService: RedisService,
     private readonly http: HttpService,
     private readonly config: ConfigService,
-  ) { }
+  ) {}
 
   buildAuthorizationUrl(state: string): string {
     const oauthUrl = this.configService.getOrThrow<string>('oauth.oauthUrl');
@@ -87,21 +95,24 @@ export class IntraService {
   }
 
   async getEvents(
-    user: {
+    user: Readonly<{
       id: string;
       campusId: number | null;
       cursusId: number | null;
       role: string;
-    },
+    }>,
     rangeBegin: string | undefined,
     page: number,
     perPage: number,
   ) {
     const isStaff = user.role !== 'STUDENT'; // STAFF ou ADMIN
 
-    user.cursusId = isStaff ? 21 : user.cursusId;
+    // O staff vê os eventos do campus inteiro; o cursus 42cursus só serve de
+    // valor de referência. Variável local: o `request.user` partilhado pelo
+    // resto do pedido (guards, interceptors, logs) não pode ser alterado.
+    const cursusId = isStaff ? STAFF_EVENTS_CURSUS_ID : user.cursusId;
 
-    if (!user.campusId || !user.cursusId) {
+    if (!user.campusId || !cursusId) {
       throw new BadRequestException(
         'O utilizador não possui campus ou cursus actual definido.',
       );
@@ -113,7 +124,7 @@ export class IntraService {
     return this.intraClient.getEvents(
       accessToken,
       user.campusId,
-      user.cursusId,
+      cursusId,
       isStaff,
       rangeBegin,
       page,
@@ -265,18 +276,17 @@ export class IntraService {
     page: number,
     perPage: number,
   ) {
-    const accessToken =
-      await this.getValidAccessToken(userId);
+    const accessToken = await this.getValidAccessToken(userId);
 
-    return this.intraClient.getEventUsers(
-      accessToken,
-      eventId,
-      page,
-      perPage,
-    );
+    return this.intraClient.getEventUsers(accessToken, eventId, page, perPage);
   }
 
-  async getCursus(userId: string, userLogin: string, cursusId: number, role: Role): Promise<IntraCursusDetails[]> {
+  async getCursus(
+    userId: string,
+    userLogin: string,
+    cursusId: number,
+    role: Role,
+  ): Promise<IntraCursusDetails[]> {
     const accessToken = await this.getValidAccessToken(userId);
     return this.intraClient.getCursus(accessToken, userLogin, cursusId, role);
   }
@@ -288,8 +298,7 @@ export class IntraService {
     page: number,
     perPage: number,
   ) {
-    const accessToken =
-      await this.getValidAccessToken(userId);
+    const accessToken = await this.getValidAccessToken(userId);
 
     return this.intraClient.getCursusUsers(
       accessToken,
@@ -300,15 +309,17 @@ export class IntraService {
     );
   }
 
-  async getUserProfileByUser(userId: string, user: string, cursusId: number): Promise<IntraUserProfile> {
-    const accessToken =
-      await this.getValidAccessToken(userId);
+  async getUserProfileByUser(
+    userId: string,
+    user: string,
+    cursusId: number,
+  ): Promise<IntraUserProfile> {
+    const accessToken = await this.getValidAccessToken(userId);
     return this.intraClient.getUserProfileByUser(accessToken, user, cursusId);
   }
 
   async getCdnImage(userId: string, url: string) {
-    const accessToken =
-      await this.getValidAccessToken(userId);
+    const accessToken = await this.getValidAccessToken(userId);
 
     return this.intraClient.getCdnImage(accessToken, url);
   }
@@ -319,8 +330,7 @@ export class IntraService {
     userIds: number[],
     activeOnly = true,
   ) {
-    const accessToken =
-      await this.getValidAccessToken(userId);
+    const accessToken = await this.getValidAccessToken(userId);
 
     return this.intraClient.getCursusUsersByIds(
       accessToken,

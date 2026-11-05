@@ -106,9 +106,37 @@ export type PaceRuleUpdate = Partial<PaceRuleInput> & { active?: boolean };
 
 export interface PaceRuleActionResponse {
   success: boolean;
+  /** Já inclui o aviso quando a reavaliação falhou (enforcement === null). */
   message: string;
   data: PaceRule;
-  enforcement?: EnforcementSummary;
+  /**
+   * Ausente na criação (nasce em simulação, não há reavaliação). `null` quando a
+   * regra foi gravada mas a reavaliação falhou: a avaliação automática de hora a
+   * hora aplica-a. Um 409 "avaliação em curso" garante que nada foi alterado.
+   */
+  enforcement?: EnforcementSummary | null;
+}
+
+/** GET /rules/:id — a regra e contagens leves, sem calcular o relatório. */
+export interface PaceRuleDetail {
+  rule: PaceRule;
+  counts: {
+    /** Estudantes cuja data de início do cursus está no intervalo da regra. */
+    students: number;
+    /** Suspensos actualmente por esta regra (recuperam se for desactivada/simulação). */
+    suspended: number;
+    /** Isentos na turma da regra. */
+    exempt: number;
+  };
+}
+
+/** GET /cohorts — turmas (data de início do cursus) dos dados de pace deste campus. */
+export interface PaceCohort {
+  /** AAAA-MM-DD */
+  date: string;
+  students: number;
+  /** Regra activa que já cobre a turma, se houver. */
+  activeRule: { id: string; name: string; mode: PaceRuleMode } | null;
 }
 
 export interface PaceWouldSuspend {

@@ -6,8 +6,22 @@ import {
 
 import { PrismaService } from '../database/prisma.service';
 import { IntraService } from '../integrations/intra/intra.service';
+import { PaginatedResponse } from '../../common/pagination/paginated-response';
 import { ReportPeriodDto } from './dto/report-period.dto';
-import { EventAttendeesQueryDto } from './dto/event-attendees-query.dto';
+import {
+  AttendeeStatus,
+  EventAttendeesQueryDto,
+} from './dto/event-attendees-query.dto';
+
+export interface EventAttendeeRow {
+  userId: string;
+  intraId: number;
+  login: string;
+  displayName: string;
+  status: AttendeeStatus;
+  checkedInAt: Date | null;
+  checkedOutAt: Date | null;
+}
 
 type OccupancyStatus = 'FULL' | 'GOOD' | 'MODERATE' | 'LOW';
 
@@ -20,7 +34,9 @@ function occupancyStatus(rate: number): OccupancyStatus {
 
 function buildPeriodFilter(from?: string, to?: string) {
   if (from && to && new Date(from) > new Date(to)) {
-    throw new BadRequestException('O parâmetro "from" não pode ser posterior a "to".');
+    throw new BadRequestException(
+      'O parâmetro "from" não pode ser posterior a "to".',
+    );
   }
 
   const filter: Record<string, unknown> = {};
@@ -40,41 +56,15 @@ export class ReportsEventsService {
   // E1 — GET /reports/events
   // ──────────────────────────────────────────────
   async getEventsReport(dto: ReportPeriodDto, requestUser: any) {
-    const periodFilter = buildPeriodFilter(dto.from, dto.to);
+    // Só valida o período: as datas dos eventos vivem na Intra, não na base local
+    buildPeriodFilter(dto.from, dto.to);
 
     const now = new Date();
 
-    // Busca todos os eventos terminados da Intra que estão no período
-    // A Intra é a fonte de verdade para os dados do evento (nome, capacidade, etc.)
-    // Os dados de presença vêm do banco local.
-    // Como a Intra não tem endpoint de aggregação, buscamos os attendances locais
-    // agrupados por eventId e cruzamos com a API da Intra por eventId.
-
-    // 1. Agrega presenças do banco local, filtrando por eventId
-    const attendanceGroups = await this.prisma.eventAttendance.groupBy({
-      by: ['eventId'],
-      _count: {
-        id: true, // total registered (cada registro = 1 inscrição com check-in ou não)
-      },
-    });
-
-    // Obtem todos eventIds únicos dos registros de presença dentro do período
-    // Como EventAttendance não tem data do evento, precisamos usar as EventRatings
-    // que têm eventId, mas também não têm datas. A fonte de datas é a Intra.
-    // Estratégia: usamos SQL raw para agregar diretamente com filtro de período
-    // via JOIN com intraId, mas como os eventos vivem na Intra, fazemos:
-    // → buscamos attendances agrupados, depois filtramos via dados da Intra.
-    // Porém isso implicaria N chamadas. A especificação diz para agregar no DB.
-    //
-    // Decisão de arquitetura: EventAttendance tem eventId (Int, referência Intra).
-    // Não temos tabela local de eventos. Por isso vamos:
-    // 1. Buscar todos os eventIds com atividade no DB local
-    // 2. Para cada eventId, buscar dados da Intra em batch (via getEventById)
-    //    — mas isso seria N+1.
-    //
-    // Solução pragmática respeitando a restrição "sem N+1":
-    // Usamos a Intra paginada para obter a lista de eventos terminados no período,
-    // depois fazemos UM único `findMany` no DB para todos os eventIds.
+    // A Intra é a fonte de verdade dos eventos (nome, datas, capacidade) e a base
+    // local só tem as presenças e avaliações, ligadas pelo eventId. Sem N+1:
+    // lista paginada da Intra com os eventos terminados no período e depois UM
+    // `findMany` de presenças e UM de avaliações para todos os eventIds.
 
     const period = {
       from: dto.from
@@ -84,7 +74,7 @@ export class ReportsEventsService {
     };
 
     // Busca eventos da Intra já terminados no período (paginação automática)
-    const intraEvents = await this.fetchAllIntraEventsPast(
+    const intraEvents = await this.fetchEndedIntraEvents(
       requestUser,
       dto.from,
       dto.to,
@@ -152,7 +142,9 @@ export class ReportsEventsService {
 
       const avgRating =
         ratings.length > 0
-          ? Math.round((ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10) / 10
+          ? Math.round(
+              (ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10,
+            ) / 10
           : null;
 
       return {
@@ -179,8 +171,7 @@ export class ReportsEventsService {
 
     // Ordena do mais recente para o mais antigo
     events.sort(
-      (a, b) =>
-        new Date(b.beginAt).getTime() - new Date(a.beginAt).getTime(),
+      (a, b) => new Date(b.beginAt).getTime() - new Date(a.beginAt).getTime(),
     );
 
     // Totais
@@ -276,7 +267,7 @@ export class ReportsEventsService {
     eventId: number,
     query: EventAttendeesQueryDto,
     requestUser: any,
-  ) {
+  ): Promise<PaginatedResponse<EventAttendeeRow>> {
     // Verifica se o evento existe na Intra
     try {
       await this.intraService.getEventById(requestUser, eventId);
@@ -305,8 +296,7 @@ export class ReportsEventsService {
     });
 
     // Classifica cada participante
-    type AttendeeStatus = 'present' | 'checkinonly' | 'absent';
-    const classified = allAttendances.map((a) => {
+    const classified = allAttendances.map((a): EventAttendeeRow => {
       let attendeeStatus: AttendeeStatus;
       if (a.checkedInAt && a.checkedOutAt) {
         attendeeStatus = 'present';
@@ -336,6 +326,7 @@ export class ReportsEventsService {
     filtered.sort((a, b) => a.displayName.localeCompare(b.displayName));
 
     const total = filtered.length;
+    const totalPages = Math.ceil(total / perPage);
     const data = filtered.slice(skip, skip + perPage);
 
     return {
@@ -344,7 +335,9 @@ export class ReportsEventsService {
         page,
         perPage,
         total,
-        totalPages: Math.ceil(total / perPage),
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
       },
     };
   }
@@ -357,8 +350,10 @@ export class ReportsEventsService {
    * Busca todos os eventos da Intra que já terminaram e cujo beginAt
    * está dentro do período informado.
    * Faz paginação automática para não deixar eventos de fora.
+   * Público para o relatório de actividade por utilizador usar o mesmo
+   * critério de "eventos do período" que GET /reports/events.
    */
-  private async fetchAllIntraEventsPast(
+  async fetchEndedIntraEvents(
     user: any,
     from?: string,
     to?: string,

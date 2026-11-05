@@ -1,7 +1,5 @@
-import { delay, INTRA_REQUEST_DELAY_MS } from "@/lib/http/throttle";
-import { fetchAllMealReceptions, fetchAllMealReviews } from "@/lib/meals/client";
 import { MEAL_TYPE_LABELS } from "@/lib/meals/types";
-import { fetchAllEventAttendees, fetchEventsReport, fetchMealsReport } from "@/lib/reports/client";
+import { fetchEventsReport, fetchMealsReport, fetchUsersActivity } from "@/lib/reports/client";
 import { toReportRange, type ReportPeriod } from "@/lib/reports/events-report";
 
 export interface AnalyticsTopMeal {
@@ -57,119 +55,52 @@ export const EMPTY_ANALYTICS_METRICS: AnalyticsMetrics = {
   activeUsersList: [],
 };
 
-/** Acumulador por utilizador, indexado pelo id do User. */
-interface UserActivity {
-  name: string;
-  activities: number;
-  ratings: number;
-  subscriptions: number;
-}
-
-function bumpUser(
-  index: Map<string, UserActivity>,
-  user: { id: string; displayName: string } | null | undefined,
-  field: keyof Omit<UserActivity, "name">,
-): void {
-  if (!user?.id) return;
-  const current = index.get(user.id) ?? {
-    name: user.displayName,
-    activities: 0,
-    ratings: 0,
-    subscriptions: 0,
-  };
-  current[field] += 1;
-  index.set(user.id, current);
-}
+/** Quantos utilizadores mostra o ranking "mais activos". */
+const ACTIVE_USERS_LIMIT = 5;
 
 /**
- * Métricas do painel de análises. Os totais vêm de GET /reports/events e
- * GET /reports/meals. A actividade por pessoa (utilizadores activos e o top 5)
- * ainda não tem endpoint agregado: junta-se a partir das listas nominais, mas
- * só dos eventos e refeições que tiveram actividade no período.
+ * Métricas do painel de análises, todas já agregadas no servidor:
+ * GET /reports/events (totais de eventos), GET /reports/meals (totais e
+ * refeições mais populares) e GET /reports/users/activity (actividade por
+ * utilizador: check-ins, levantamentos e avaliações). São três pedidos por
+ * análise, em vez de um por evento e um por refeição.
  */
 export async function fetchAnalyticsOverview(
   period: ReportPeriod,
   now: number,
   onProgress?: (done: number, total: number) => void,
 ): Promise<AnalyticsResult> {
+  const total = 3;
+  let done = 0;
+  const tick = <T>(value: T): T => {
+    done += 1;
+    onProgress?.(done, total);
+    return value;
+  };
+
   try {
     const range = toReportRange(period, now);
-    const [eventsReport, mealsReport] = await Promise.all([
-      fetchEventsReport(range),
-      fetchMealsReport(range),
-    ]);
-
-    const eventsWithAttendance = eventsReport.events.filter((event) => event.registered > 0);
-    const mealsWithReceptions = mealsReport.meals.filter((meal) => meal.received > 0);
-    const mealsWithReviews = mealsReport.meals.filter((meal) => meal.ratingCount > 0);
-
-    const total =
-      eventsWithAttendance.length + mealsWithReceptions.length + mealsWithReviews.length;
-    let done = 0;
-    const tick = () => {
-      done += 1;
-      onProgress?.(done, total);
-    };
     onProgress?.(0, total);
 
-    const users = new Map<string, UserActivity>();
-    // Um pedido que falhe não derruba os totais, mas fica assinalado em vez de
-    // entrar silenciosamente como zero.
-    let failures = 0;
-    const track = async (operation: () => Promise<void>) => {
-      try {
-        await operation();
-      } catch {
-        failures += 1;
-      } finally {
-        tick();
-      }
-    };
-
-    // Os participantes de cada evento passam pela Intra (limite de ~2 pedidos/s):
-    // vão em série, em paralelo com as refeições, que só tocam na base de dados.
-    const loadEventAttendance = async () => {
-      for (const [index, event] of eventsWithAttendance.entries()) {
-        if (index > 0) await delay(INTRA_REQUEST_DELAY_MS);
-        await track(async () => {
-          const attendees = await fetchAllEventAttendees(event.id);
-          attendees
-            .filter((attendee) => attendee.checkedInAt)
-            .forEach((attendee) =>
-              bumpUser(
-                users,
-                { id: attendee.userId, displayName: attendee.displayName },
-                "activities",
-              ),
-            );
-        });
-      }
-    };
-
-    await Promise.all([
-      loadEventAttendance(),
-      ...mealsWithReceptions.map((meal) =>
-        track(async () => {
-          const receptions = await fetchAllMealReceptions(meal.id);
-          receptions.forEach((reception) => bumpUser(users, reception.student, "subscriptions"));
-        }),
-      ),
-      ...mealsWithReviews.map((meal) =>
-        track(async () => {
-          const reviews = await fetchAllMealReviews(meal.id);
-          // Avaliações anónimas não têm utilizador associado.
-          reviews.forEach((review) => bumpUser(users, review.user, "ratings"));
-        }),
-      ),
+    // Eventos e actividade passam ambos pela Intra (limite de ~2 pedidos/s):
+    // vão um a seguir ao outro, em paralelo com as refeições, que só tocam na
+    // base de dados.
+    const [{ eventsReport, activity }, mealsReport] = await Promise.all([
+      (async () => {
+        const eventsReport = tick(await fetchEventsReport(range));
+        const activity = tick(await fetchUsersActivity(range, ACTIVE_USERS_LIMIT));
+        return { eventsReport, activity };
+      })(),
+      fetchMealsReport(range).then(tick),
     ]);
 
-    const activeUsersList = [...users.entries()]
-      .map(([id, user]) => ({ id, ...user }))
-      .sort(
-        (a, b) =>
-          b.activities + b.ratings + b.subscriptions - (a.activities + a.ratings + a.subscriptions),
-      )
-      .slice(0, 5);
+    const activeUsersList: AnalyticsActiveUser[] = activity.users.map((user) => ({
+      id: user.userId,
+      name: user.displayName,
+      activities: user.eventCheckIns,
+      ratings: user.mealReviews,
+      subscriptions: user.mealReceptions,
+    }));
 
     const topMeals = [...mealsReport.meals]
       .sort((a, b) => b.received - a.received)
@@ -191,15 +122,16 @@ export async function fetchAnalyticsOverview(
         totalSubscriptions: mealsReport.totals.received,
         averageRating: mealsReport.totals.averageRating,
         unratedMealsCount: mealsReport.totals.unratedMeals,
-        activeUsers: users.size,
-        usersWithRatings: [...users.values()].filter((user) => user.ratings > 0).length,
+        activeUsers: activity.totals.activeUsers,
+        usersWithRatings: activity.totals.usersWithMealReviews,
         topMeals,
         activeUsersList,
       },
-      error:
-        failures > 0
-          ? `A actividade por utilizador está incompleta: ${failures} de ${total} pedido(s) falharam. Os totais estão correctos.`
-          : null,
+      // Se a Intra falhar só na actividade, os totais continuam certos: avisa
+      // em vez de mostrar os check-ins a zero sem explicação.
+      error: activity.events.available
+        ? null
+        : `A actividade por utilizador está incompleta: ${activity.events.message ?? "não foi possível consultar os eventos na Intra."} Os totais estão correctos.`,
     };
   } catch (error) {
     return {

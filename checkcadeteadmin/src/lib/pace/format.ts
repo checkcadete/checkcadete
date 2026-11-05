@@ -189,12 +189,20 @@ export function studentLabel(row: { login: string | null; intraId: number | null
    ========================================================================== */
 
 /** "2 suspenso(s), 1 reposto(s)." — ou que nada mudou. */
-export function describeEnforcement(summary: EnforcementSummary | undefined): string {
+export function describeEnforcement(summary: EnforcementSummary | null | undefined): string {
   if (!summary) return "";
   const parts: string[] = [];
   if (summary.suspended > 0) parts.push(`${summary.suspended} suspenso(s)`);
   if (summary.restored > 0) parts.push(`${summary.restored} reposto(s)`);
   return parts.length ? `${parts.join(", ")}.` : "Nenhuma suspensão alterada.";
+}
+
+/**
+ * A regra foi gravada mas a reavaliação falhou (`enforcement: null`): o toast
+ * deve ser um aviso com a `message` do backend, que já explica o que fazer.
+ */
+export function evaluationFailed(result: { enforcement?: EnforcementSummary | null }): boolean {
+  return result.enforcement === null;
 }
 
 export function performedByLabel(log: PaceAuditLog): string {

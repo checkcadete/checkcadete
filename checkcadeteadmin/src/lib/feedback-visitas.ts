@@ -6,8 +6,8 @@
 // O formulário guarda **identificadores**, não texto: uma resposta dada em
 // inglês e outra em português chegam com o mesmo valor. Os rótulos abaixo são
 // a tradução desses identificadores, copiada de `42ping/src/lib/i18n/pt.ts`.
-// Quando o backend expuser o endpoint de submissão, só o `MOCK_*` no fim
-// deste ficheiro é que desaparece — o modelo e as análises ficam.
+// Os dados vêm do backend (`GET /visit-feedback`), convertidos para este
+// modelo por `paraAvaliacaoVisita` em `src/lib/visit-feedback/client.ts`.
 // ---------------------------------------------------------------------------
 
 export type Resposta = "sim" | "nao" | "talvez" | "";
@@ -325,7 +325,7 @@ export function analisarFeedback(avaliacoes: AvaliacaoVisita[]): AnaliseFeedback
   const comLabel = <T extends string>(
     entradas: { id: T; total: number }[],
     labels: Record<T, string>,
-  ) => entradas.map((e) => ({ ...e, label: labels[e.id] }));
+  ) => entradas.map((e) => ({ ...e, label: labels[e.id] ?? e.id }));
 
   const leadsQuentes = avaliacoes
     .filter(

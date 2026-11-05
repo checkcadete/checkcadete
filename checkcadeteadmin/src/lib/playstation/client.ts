@@ -164,6 +164,7 @@ export async function fetchStudentEligibility(
   return res.data;
 }
 
+/** Excepção em vigor do cadete; null se não existir ou já tiver expirado. */
 export async function fetchStudentOverride(login: string): Promise<PsOverride | null> {
   const res = await apiClient<{ success: boolean; data: PsOverride | null }>(
     `${BASE}/students/${login}/override`,
@@ -317,6 +318,7 @@ export async function updateReport(
 export async function fetchSanctions(
   query: {
     login?: string;
+    // true = só em vigor; false = só fora de vigor (terminadas, revogadas ou por começar)
     inForce?: boolean;
     page?: number;
     perPage?: number;
@@ -394,11 +396,30 @@ export async function fetchSettings(): Promise<PsSettings> {
   return res.data;
 }
 
+// Cache curta da configuração, partilhada pelos ecrãs que só precisam de a ler
+// (fuso horário, granularidade e limite de prolongamento)
+const SETTINGS_CACHE_TTL_MS = 5 * 60_000;
+let settingsCache: { promise: Promise<PsSettings>; at: number } | null = null;
+
+export function fetchSettingsCached(): Promise<PsSettings> {
+  if (settingsCache && Date.now() - settingsCache.at <= SETTINGS_CACHE_TTL_MS) {
+    return settingsCache.promise;
+  }
+  const promise = fetchSettings();
+  settingsCache = { promise, at: Date.now() };
+  // Um erro não fica em cache: a próxima leitura tenta outra vez
+  promise.catch(() => {
+    if (settingsCache?.promise === promise) settingsCache = null;
+  });
+  return promise;
+}
+
 export async function updateSettings(body: UpdateSettingsInput): Promise<PsSettings> {
   const res = await apiClient<{ success: boolean; data: PsSettings }>(`${BASE}/settings`, {
     method: "PATCH",
     body,
   });
+  settingsCache = { promise: Promise.resolve(res.data), at: Date.now() };
   return res.data;
 }
 

@@ -14,6 +14,8 @@ import {
   PlaystationHeader,
   ReservationBadge,
   SanctionSeverityBadge,
+  usePsCanManage,
+  usePsTimeZone,
 } from "@/components/playstation/PlaystationShared";
 import {
   fetchSanctions,
@@ -27,7 +29,10 @@ import {
 import {
   errorMessage,
   formatLuanda,
+  formatLuandaDate,
   formatLuandaTime,
+  INVALID_LOGIN_MESSAGE,
+  isValidLogin,
   OVERRIDE_MODE_LABEL,
   SANCTION_TYPE_LABEL,
   toApiDateTime,
@@ -42,6 +47,8 @@ import type {
 } from "@/lib/playstation/types";
 
 export default function CadetesPage() {
+  const canManage = usePsCanManage();
+  const timeZone = usePsTimeZone();
   const [searchLogin, setSearchLogin] = useState("");
   const [activeCadet, setActiveCadet] = useState<PsUserSummary | null>(null);
   const [eligibility, setEligibility] = useState<PsEligibility | null>(null);
@@ -71,6 +78,10 @@ export default function CadetesPage() {
     if (e) e.preventDefault();
     const login = searchLogin.trim().toLowerCase();
     if (!login) return;
+    if (!isValidLogin(login)) {
+      setSearchError(INVALID_LOGIN_MESSAGE);
+      return;
+    }
 
     setIsLoadingSearch(true);
     setSearchError(null);
@@ -115,7 +126,14 @@ export default function CadetesPage() {
       setEligibility(elData);
       const projData = await fetchStudentIntraProjects(activeCadet.login).catch(() => []);
       setIntraProjects(projData);
-      setToastMessage({ title: "Dados da Intra actualizados com sucesso.", variant: "success" });
+      setToastMessage(
+        elData.intraUnavailable
+          ? {
+              title: "A Intra não está disponível. Foram usados os últimos dados conhecidos.",
+              variant: "warning",
+            }
+          : { title: "Dados da Intra actualizados.", variant: "success" },
+      );
     } catch (err) {
       setToastMessage({
         title: errorMessage(err, "Falha ao actualizar dados da Intra."),
@@ -136,7 +154,9 @@ export default function CadetesPage() {
     setIsSubmittingOverride(true);
     setOverrideError(null);
     try {
-      const expiresAt = overrideDate ? toApiDateTime(overrideDate, overrideTime || "23:59") : null;
+      const expiresAt = overrideDate
+        ? toApiDateTime(overrideDate, overrideTime || "23:59", timeZone)
+        : undefined;
       const res = await setStudentOverride(activeCadet.login, {
         mode: overrideModalMode,
         reason: overrideReason.trim(),
@@ -146,8 +166,8 @@ export default function CadetesPage() {
       setOverride(res.data);
       const msg =
         res.data.cancelledReservations > 0
-          ? `Excepção gravada com sucesso. ${res.data.cancelledReservations} reserva(s) cancelada(s).`
-          : "Excepção registada com sucesso.";
+          ? `${res.message} ${res.data.cancelledReservations} reserva(s) cancelada(s).`
+          : res.message || "Excepção registada.";
       setToastMessage({ title: msg, variant: "success" });
       setOverrideModalMode(null);
       // Actualiza a elegibilidade
@@ -163,9 +183,9 @@ export default function CadetesPage() {
   const handleRemoveOverride = async () => {
     if (!activeCadet) return;
     try {
-      await removeStudentOverride(activeCadet.login);
+      const res = await removeStudentOverride(activeCadet.login);
       setOverride(null);
-      setToastMessage({ title: "Excepção removida com sucesso.", variant: "success" });
+      setToastMessage({ title: res.message || "Excepção removida.", variant: "success" });
       const updatedEl = await fetchStudentEligibility(activeCadet.login).catch(() => null);
       if (updatedEl) setEligibility(updatedEl);
     } catch (err) {
@@ -241,6 +261,11 @@ export default function CadetesPage() {
                 {eligibility.intraDataAt && (
                   <div className="text-text-muted mt-1 text-[11px]">
                     Última sincronização Intra: {formatLuanda(eligibility.intraDataAt)}
+                  </div>
+                )}
+                {eligibility.intraUnavailable && (
+                  <div className="mt-1 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                    A Intra não está disponível: os critérios usam os últimos dados conhecidos.
                   </div>
                 )}
               </div>
@@ -338,6 +363,7 @@ export default function CadetesPage() {
                       <span className="text-text-muted text-[10px] font-bold uppercase">
                         Modo Activo
                       </span>
+                      {/* A API só devolve a excepção enquanto estiver em vigor */}
                       <Badge variant={override.mode === "ALLOW" ? "success" : "error"} size="sm">
                         {OVERRIDE_MODE_LABEL[override.mode]}
                       </Badge>
@@ -361,51 +387,55 @@ export default function CadetesPage() {
                       </p>
                     </div>
 
-                    <div className="border-border border-t pt-2">
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        fullWidth
-                        onClick={handleRemoveOverride}
-                        iconLeft="Trash2"
-                      >
-                        Remover Excepção
-                      </Button>
-                    </div>
+                    {canManage && (
+                      <div className="border-border border-t pt-2">
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          fullWidth
+                          onClick={handleRemoveOverride}
+                          iconLeft="Trash2"
+                        >
+                          Remover Excepção
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-3 text-xs">
                     <p className="text-text-secondary leading-relaxed">
                       Não existe nenhuma excepção configurada para este cadete.
                     </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => {
-                          setOverrideModalMode("ALLOW");
-                          setOverrideReason("");
-                          setOverrideDate("");
-                          setOverrideError(null);
-                        }}
-                        iconLeft="Check"
-                      >
-                        Permitir
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          setOverrideModalMode("DENY");
-                          setOverrideReason("");
-                          setOverrideDate("");
-                          setOverrideError(null);
-                        }}
-                        iconLeft="Ban"
-                      >
-                        Restringir
-                      </Button>
-                    </div>
+                    {canManage && (
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => {
+                            setOverrideModalMode("ALLOW");
+                            setOverrideReason("");
+                            setOverrideDate("");
+                            setOverrideError(null);
+                          }}
+                          iconLeft="Check"
+                        >
+                          Permitir
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          onClick={() => {
+                            setOverrideModalMode("DENY");
+                            setOverrideReason("");
+                            setOverrideDate("");
+                            setOverrideError(null);
+                          }}
+                          iconLeft="Ban"
+                        >
+                          Restringir
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </Card>
@@ -433,6 +463,11 @@ export default function CadetesPage() {
                           <SanctionSeverityBadge severity={s.severity} />
                         </div>
                         <p className="text-text-secondary text-[11px]">{s.reason}</p>
+                        <p className="text-text-muted text-[10px]">
+                          {formatLuandaDate(s.startsAt)} –{" "}
+                          {s.endsAt ? formatLuandaDate(s.endsAt) : "Indeterminado"} ·{" "}
+                          {s.revokedAt ? "Revogada" : s.inForce ? "Em vigor" : "Terminada"}
+                        </p>
                       </div>
                     ))}
                   </div>

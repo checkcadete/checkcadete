@@ -19,6 +19,7 @@ import {
   RuleStateBadge,
   SafetyLimitAlert,
   errorMessage,
+  useCanManagePace,
 } from "@/components/pace/PaceShared";
 import { PaceRuleFormModal } from "@/components/pace/PaceRuleFormModal";
 import {
@@ -28,6 +29,7 @@ import {
 } from "@/components/pace/ExemptionModal";
 import {
   enforcePaceRule,
+  fetchPaceRule,
   fetchPaceRulePreview,
   readExpectedSuspensionsConflict,
   setPaceRuleDryRun,
@@ -37,6 +39,7 @@ import {
   PACE_SOURCE_LABEL,
   SKIP_REASON_LABEL,
   describeEnforcement,
+  evaluationFailed,
   formatCohort,
   formatDay,
   formatLuanda,
@@ -98,8 +101,11 @@ const luandaWithAt = (iso: string) => formatLuanda(iso).replace(", ", " às ");
 export default function PaceRuleReportPage() {
   const { id: ruleId } = useParams<{ id: string }>();
   const router = useRouter();
+  const canManage = useCanManagePace();
 
   const [preview, setPreview] = useState<PaceRulePreview | null>(null);
+  /** Suspensos por esta regra (GET /rules/:id); null se o pedido falhar. */
+  const [suspendedByRule, setSuspendedByRule] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -123,8 +129,15 @@ export default function PaceRuleReportPage() {
       setIsLoading(true);
       setLoadError(null);
       try {
-        const data = await fetchPaceRulePreview(ruleId);
-        if (!isCancelled()) setPreview(data);
+        // As contagens são um complemento: se falharem, o relatório continua a abrir.
+        const [data, detail] = await Promise.all([
+          fetchPaceRulePreview(ruleId),
+          fetchPaceRule(ruleId).catch(() => null),
+        ]);
+        if (!isCancelled()) {
+          setPreview(data);
+          setSuspendedByRule(detail?.counts.suspended ?? null);
+        }
       } catch (error) {
         if (!isCancelled())
           setLoadError(errorMessage(error, "Não foi possível carregar o relatório."));
@@ -163,9 +176,13 @@ export default function PaceRuleReportPage() {
   const rule = preview?.rule;
   const state = rule ? ruleState(rule) : null;
   const currentlySuspended = preview?.wouldSuspend.filter((s) => s.currentlySuspended).length ?? 0;
+  // Quem recupera os benefícios ao voltar à simulação: todos os suspensos por esta regra,
+  // incluindo os que já não aparecem em "a suspender" (ex.: pace melhorou desde a última avaliação).
+  const suspendedToRestore = suspendedByRule ?? currentlySuspended;
   const skippedEntries = Object.entries(preview?.totals.skipped ?? {}) as [SkipReason, number][];
   const skippedTotal = skippedEntries.reduce((sum, [, n]) => sum + n, 0);
-  const dataIsStale = preview ? isStale(preview.oldestPaceData) : false;
+  // Sem estudantes na turma não há dados a avaliar (oldestPaceData vem null).
+  const dataIsStale = preview ? preview.totals.students > 0 && isStale(preview.oldestPaceData) : false;
 
   const toggleSort = (key: SortKey) =>
     setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
@@ -186,11 +203,15 @@ export default function PaceRuleReportPage() {
         new Date(result.data.enforceFrom).getTime() > Date.now()
           ? `As suspensões são aplicadas a partir de ${luandaWithAt(result.data.enforceFrom)} (hora de Luanda).`
           : "Regra em vigor: as suspensões foram aplicadas.";
-      setToast({
-        title: "Regra activada.",
-        message: `${when} ${describeEnforcement(result.enforcement)}`,
-        variant: "success",
-      });
+      setToast(
+        evaluationFailed(result)
+          ? { title: "Regra activada.", message: result.message, variant: "warning" }
+          : {
+              title: "Regra activada.",
+              message: `${when} ${describeEnforcement(result.enforcement)}`,
+              variant: "success",
+            },
+      );
       await loadPreview();
     } catch (error) {
       // Os dados mudaram entre o relatório e a confirmação: nunca reenviar com o
@@ -198,11 +219,17 @@ export default function PaceRuleReportPage() {
       if (readExpectedSuspensionsConflict(error) !== null) {
         setIsEnforceOpen(false);
         setNotice(
-          "Os dados mudaram desde que abriu o relatório. Reveja os números e confirme de novo.",
+          errorMessage(
+            error,
+            "Os dados mudaram desde que abriu o relatório. Reveja os números e confirme de novo.",
+          ),
         );
         await loadPreview();
       } else {
         setActionError(errorMessage(error, "Não foi possível activar a regra."));
+        // O backend garante que um erro (ex.: 409 "avaliação em curso") não altera a regra;
+        // recarregar é inofensivo e mostra sempre o estado actual.
+        void loadPreview();
       }
     } finally {
       setIsActing(false);
@@ -216,14 +243,20 @@ export default function PaceRuleReportPage() {
       const result = await setPaceRuleDryRun(ruleId);
       setIsDryRunOpen(false);
       setLastSummary(result.enforcement ?? null);
-      setToast({
-        title: result.message,
-        message: describeEnforcement(result.enforcement),
-        variant: "success",
-      });
+      setToast(
+        evaluationFailed(result)
+          ? { title: "Regra em modo de simulação.", message: result.message, variant: "warning" }
+          : {
+              title: result.message,
+              message: describeEnforcement(result.enforcement),
+              variant: "success",
+            },
+      );
       await loadPreview();
     } catch (error) {
       setActionError(errorMessage(error, "Não foi possível voltar à simulação."));
+      // Nada foi alterado em caso de erro; recarregar só mostra o estado actual.
+      void loadPreview();
     } finally {
       setIsActing(false);
     }
@@ -234,7 +267,11 @@ export default function PaceRuleReportPage() {
     try {
       const result = await updatePaceRule(ruleId, { active: true });
       setLastSummary(result.enforcement ?? null);
-      setToast({ title: "Regra reactivada em simulação.", variant: "success" });
+      setToast(
+        evaluationFailed(result)
+          ? { title: "Regra reactivada em simulação.", message: result.message, variant: "warning" }
+          : { title: "Regra reactivada em simulação.", variant: "success" },
+      );
       await loadPreview();
     } catch (error) {
       setToast({ title: errorMessage(error, "Não foi possível reactivar."), variant: "error" });
@@ -257,7 +294,7 @@ export default function PaceRuleReportPage() {
       >
         Actualizar relatório
       </Button>
-      {state === "DRY_RUN" && (
+      {canManage && state === "DRY_RUN" && (
         <Button
           variant="outline"
           size="sm"
@@ -272,7 +309,7 @@ export default function PaceRuleReportPage() {
           Activar regra
         </Button>
       )}
-      {(state === "WAITING" || state === "ENFORCED") && (
+      {canManage && (state === "WAITING" || state === "ENFORCED") && (
         <Button
           variant="ghost"
           size="sm"
@@ -287,7 +324,7 @@ export default function PaceRuleReportPage() {
           Voltar à simulação
         </Button>
       )}
-      {state === "DISABLED" && (
+      {canManage && state === "DISABLED" && (
         <Button
           variant="outline"
           size="sm"
@@ -510,7 +547,8 @@ export default function PaceRuleReportPage() {
                       {
                         key: "actions",
                         header: "Ação",
-                        render: (s) => (
+                        render: (s) =>
+                          canManage && (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -526,7 +564,7 @@ export default function PaceRuleReportPage() {
                           >
                             Isentar
                           </Button>
-                        ),
+                          ),
                       },
                     ]}
                   />
@@ -535,12 +573,12 @@ export default function PaceRuleReportPage() {
             </CardContent>
           </Card>
 
-          {state === "DRY_RUN" || state === "DISABLED" ? null : (
+          {!canManage || state === "DRY_RUN" || state === "DISABLED" ? null : (
             <p className="text-text-muted text-xs">
               Para alterar os critérios, volte à simulação primeiro.
             </p>
           )}
-          {(state === "DRY_RUN" || state === "DISABLED") && (
+          {canManage && (state === "DRY_RUN" || state === "DISABLED") && (
             <div>
               <Button
                 variant="ghost"
@@ -553,7 +591,7 @@ export default function PaceRuleReportPage() {
               </Button>
             </div>
           )}
-          {(state === "WAITING" || state === "ENFORCED") && (
+          {canManage && (state === "WAITING" || state === "ENFORCED") && (
             <Tooltip content="Passe a regra para simulação para a poder alterar">
               <span className="inline-block">
                 <Button
@@ -665,9 +703,9 @@ export default function PaceRuleReportPage() {
       >
         <div className="space-y-4">
           <p className="text-text-primary text-sm leading-relaxed">
-            {currentlySuspended > 0 ? (
+            {suspendedToRestore > 0 ? (
               <>
-                Os <strong>{currentlySuspended}</strong> estudante(s) suspensos por esta regra vão
+                Os <strong>{suspendedToRestore}</strong> estudante(s) suspensos por esta regra vão
                 recuperar os benefícios imediatamente.
               </>
             ) : (
@@ -689,7 +727,7 @@ export default function PaceRuleReportPage() {
           setToast({
             title: result.message,
             message: describeEnforcement(result.enforcement),
-            variant: "success",
+            variant: evaluationFailed(result) ? "warning" : "success",
           });
           void loadPreview();
         }}

@@ -33,10 +33,11 @@ export interface User {
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
-  // Campos de controlo de acesso RBAC
-  isSuperAdmin?: boolean;
-  canAccessAdmin?: boolean;
-  permissions?: Record<string, PermissionLevel>;
+  // Campos de controlo de acesso (o JwtStrategy junta-os sempre ao /auth/me e ao /auth/refresh)
+  isSuperAdmin: boolean;
+  canAccessAdmin: boolean;
+  /** Permissões efectivas: ADMIN e super admins já vêm com todas as áreas preenchidas. */
+  permissions: Record<string, PermissionLevel>;
 }
 
 export function isAdminRole(role: Role): boolean {

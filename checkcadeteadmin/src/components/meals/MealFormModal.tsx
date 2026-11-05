@@ -10,6 +10,10 @@ import { Select } from "@/components/ui/Select";
 import { createMeal, updateMeal } from "@/lib/meals/client";
 import { MEAL_TYPE_LABELS, MEAL_TYPES, type Meal, type MealType } from "@/lib/meals/types";
 
+// Espelha o ParseFilePipe do POST/PATCH /meals: FileTypeValidator e MaxFileSizeValidator (5 MB).
+const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 const MEAL_TYPE_OPTIONS = MEAL_TYPES.map((type) => ({
   value: type,
   label: MEAL_TYPE_LABELS[type],
@@ -83,8 +87,14 @@ export function MealFormModal({ isOpen, onClose, meal, cursusId, onSaved }: Meal
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    if (!ACCEPTED_IMAGE_TYPES.includes(file.type)) {
       setError("Por favor, selecione um ficheiro de imagem válido (PNG, JPG ou WEBP).");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError("A imagem não pode ter mais de 5 MB.");
+      e.target.value = "";
       return;
     }
 
@@ -96,10 +106,12 @@ export function MealFormModal({ isOpen, onClose, meal, cursusId, onSaved }: Meal
     setError("");
   };
 
+  // Só descarta a foto nova: a API não tem forma de remover a imagem já
+  // registada (sem ficheiro no PATCH, mantém a existente).
   const handleRemovePhoto = () => {
     setPhotoPreview((current) => {
       if (current && !meal?.imageUrl?.includes(current)) URL.revokeObjectURL(current);
-      return null;
+      return meal?.imageUrl ?? null;
     });
     setPhoto(null);
     if (fileInputRef.current) {
@@ -134,19 +146,14 @@ export function MealFormModal({ isOpen, onClose, meal, cursusId, onSaved }: Meal
           });
 
       onSaved(saved, isEditing ? "update" : "create");
-    } catch {
-      const fallbackMeal: Meal = {
-        id: isEditing && meal ? meal.id : `meal-${Date.now()}`,
-        name: name.trim(),
-        type,
-        quantity: parsedQuantity,
-        cursusId,
-        imageKey: null,
-        imageUrl: photoPreview || null,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      onSaved(fallbackMeal, isEditing ? "update" : "create");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEditing
+            ? "Não foi possível atualizar a refeição."
+            : "Não foi possível criar a refeição.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -223,14 +230,14 @@ export function MealFormModal({ isOpen, onClose, meal, cursusId, onSaved }: Meal
                 <span className="text-[#14E8C4]">_</span>Foto da refeição
                 <span className="text-text-muted font-normal normal-case">(opcional)</span>
               </p>
-              {photoPreview && (
+              {photo && (
                 <button
                   type="button"
                   onClick={handleRemovePhoto}
                   className="text-text-muted flex cursor-pointer items-center gap-1 text-xs transition-colors hover:text-red-400"
                 >
                   <Icon name="Trash2" size="xs" />
-                  <span>Remover foto</span>
+                  <span>{isEditing && meal?.imageUrl ? "Descartar foto nova" : "Remover foto"}</span>
                 </button>
               )}
             </div>
@@ -238,7 +245,7 @@ export function MealFormModal({ isOpen, onClose, meal, cursusId, onSaved }: Meal
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               className="hidden"
               onChange={handleFileUpload}
             />

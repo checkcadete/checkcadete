@@ -15,6 +15,7 @@ import type {
   NotificationSettingsType,
   PushState,
 } from "@/lib/notifications/types";
+import { ApiError } from "@/lib/http/errors";
 
 export default function NotificationSettingsPage() {
   const [pushState, setPushState] = useState<PushState>("default");
@@ -55,7 +56,10 @@ export default function NotificationSettingsPage() {
         console.error("Failed to load notification settings:", err);
         setFeedback({
           type: "error",
-          message: "Não foi possível carregar as definições de notificações.",
+          message:
+            err instanceof ApiError
+              ? err.message
+              : "Não foi possível carregar as definições de notificações.",
         });
       } finally {
         setIsLoading(false);
@@ -104,10 +108,17 @@ export default function NotificationSettingsPage() {
     setIsTestingPush(true);
     setFeedback(null);
     try {
-      await sendTestPush();
+      const result = await sendTestPush();
+      const extras = [
+        result.removed > 0 ? `${result.removed} removido(s) por já não existirem` : null,
+        result.failed > 0 ? `${result.failed} com falha` : null,
+      ].filter(Boolean);
       setFeedback({
-        type: "success",
-        message: "Notificação de teste enviada! Verifica o teu dispositivo.",
+        type: result.sent > 0 ? "success" : "error",
+        message:
+          result.sent > 0
+            ? `Notificação de teste enviada para ${result.sent} de ${result.devices} dispositivo(s). Verifica o teu dispositivo.${extras.length ? ` (${extras.join(", ")})` : ""}`
+            : `Não foi possível entregar o teste em nenhum dos ${result.devices} dispositivo(s) registado(s)${extras.length ? ` (${extras.join(", ")})` : ""}.`,
       });
     } catch (err: any) {
       console.error("Test push error:", err);
@@ -134,7 +145,7 @@ export default function NotificationSettingsPage() {
       const qStart = quietHoursEnabled ? quietStart : null;
       const qEnd = quietHoursEnabled ? quietEnd : null;
 
-      await updateNotificationSettings({
+      const message = await updateNotificationSettings({
         mutedTypes,
         quietHoursStart: qStart,
         quietHoursEnd: qEnd,
@@ -142,7 +153,7 @@ export default function NotificationSettingsPage() {
 
       setFeedback({
         type: "success",
-        message: "Preferências de notificação gravadas com sucesso!",
+        message: message || "Preferências de notificação gravadas com sucesso!",
       });
     } catch (err: any) {
       console.error("Save settings error:", err);
@@ -353,6 +364,12 @@ export default function NotificationSettingsPage() {
             </div>
 
             <div className="divide-border/60 divide-y">
+              {adminTypes.length === 0 && (
+                <p className="text-text-secondary py-3.5 text-xs">
+                  Ainda não há alertas do painel para ti. Os tipos disponíveis dependem das áreas a
+                  que tens acesso.
+                </p>
+              )}
               {adminTypes.map((t) => {
                 const isMuted = mutedTypes.includes(t.type);
                 const isEnabled = !isMuted;

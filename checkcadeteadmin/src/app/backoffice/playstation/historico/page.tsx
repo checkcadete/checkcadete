@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -16,14 +16,24 @@ const ENTITY_OPTIONS = [
   { value: "PsReservation", label: "Reservas (PsReservation)" },
   { value: "PsSanction", label: "Medidas Disciplinares (PsSanction)" },
   { value: "PsIncident", label: "Incidentes (PsIncident)" },
+  { value: "PsReport", label: "Denúncias (PsReport)" },
   { value: "PsConsole", label: "Consolas (PsConsole)" },
   { value: "PsGame", label: "Jogos (PsGame)" },
   { value: "PsBlackout", label: "Períodos Bloqueados (PsBlackout)" },
-  { value: "PsOverride", label: "Excepções (PsOverride)" },
+  { value: "PsEligibilityOverride", label: "Excepções (PsEligibilityOverride)" },
   { value: "PsSettings", label: "Configuração (PsSettings)" },
 ];
 
 export default function HistoricoAuditPage() {
+  // useSearchParams obriga a um Suspense para a página poder ser pré-renderizada.
+  return (
+    <Suspense fallback={null}>
+      <HistoricoAuditContent />
+    </Suspense>
+  );
+}
+
+function HistoricoAuditContent() {
   const searchParams = useSearchParams();
   const initialEntity = searchParams.get("entityType") || "";
   const initialEntityId = searchParams.get("entityId") || "";
@@ -197,13 +207,15 @@ export default function HistoricoAuditPage() {
                         <span className="text-text-muted bg-secondary border-border border px-2 py-0.5 font-bold">
                           Sistema
                         </span>
+                      ) : !log.actor ? (
+                        <span className="text-text-muted">—</span>
                       ) : (
                         <div>
                           <span className="text-text-primary block font-bold uppercase">
-                            {log.actor?.displayName || log.actor?.login}
+                            {log.actor.displayName || log.actor.login}
                           </span>
                           <span className="text-text-muted font-mono text-[10px]">
-                            @{log.actor?.login}
+                            @{log.actor.login}
                           </span>
                         </div>
                       )}
@@ -286,7 +298,9 @@ export default function HistoricoAuditPage() {
                 <span className="text-text-muted block text-[10px] font-bold uppercase">Autor</span>
                 <span className="text-text-primary font-bold">
                   {activeLogDetail.actorId
-                    ? `@${activeLogDetail.actor?.login}`
+                    ? activeLogDetail.actor
+                      ? `@${activeLogDetail.actor.login}`
+                      : "—"
                     : "Sistema (Automático)"}
                 </span>
               </div>
@@ -305,7 +319,9 @@ export default function HistoricoAuditPage() {
                 Payload / Dados Registados
               </span>
               <pre className="bg-secondary/40 border-border text-text-primary max-h-60 overflow-x-auto border p-3 font-mono text-[11px] whitespace-pre-wrap">
-                {JSON.stringify(activeLogDetail.data, null, 2) || "Sem dados adicionais"}
+                {activeLogDetail.data
+                  ? JSON.stringify(activeLogDetail.data, null, 2)
+                  : "Sem dados adicionais"}
               </pre>
             </div>
 

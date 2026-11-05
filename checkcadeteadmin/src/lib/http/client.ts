@@ -52,25 +52,54 @@ async function performRequest<T>(path: string, options: ApiClientOptions): Promi
 
 // Mutex para evitar concorrência no refresh token (Refresh Token Race Condition / Stampede).
 // Garante que múltiplas chamadas simultâneas aguardam o mesmo pedido de refresh.
-let activeRefreshPromise: Promise<boolean> | null = null;
+// "unauthorized" = a API recusou o refresh_token (sessão terminada); "failed" = rede/servidor.
+type RefreshOutcome = "ok" | "unauthorized" | "failed";
+let activeRefreshPromise: Promise<RefreshOutcome> | null = null;
 
-async function requestTokenRefresh(): Promise<boolean> {
+function refreshSessionOnce(): Promise<RefreshOutcome> {
   if (activeRefreshPromise) {
     return activeRefreshPromise;
   }
 
-  activeRefreshPromise = (async () => {
+  activeRefreshPromise = (async (): Promise<RefreshOutcome> => {
     try {
       await performRequest("/auth/refresh", { method: "POST", skipAuthRetry: true });
-      return true;
-    } catch {
-      return false;
+      return "ok";
+    } catch (error) {
+      return error instanceof ApiError && (error.status === 401 || error.status === 403)
+        ? "unauthorized"
+        : "failed";
     } finally {
       activeRefreshPromise = null;
     }
   })();
 
   return activeRefreshPromise;
+}
+
+async function requestTokenRefresh(): Promise<boolean> {
+  return (await refreshSessionOnce()) === "ok";
+}
+
+/**
+ * Confirma que a sessão continua válida, renovando-a (refresh partilhado/deduplicado) se o
+ * access token tiver expirado. Para ligações que não passam pelo apiClient (EventSource):
+ * - "valid"   → pode (re)ligar;
+ * - "expired" → a sessão acabou; não insistir;
+ * - "unreachable" → API indisponível ou erro de rede; tentar mais tarde.
+ */
+export async function ensureSession(): Promise<"valid" | "expired" | "unreachable"> {
+  try {
+    await performRequest("/auth/me", { skipAuthRetry: true });
+    return "valid";
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      return "unreachable";
+    }
+  }
+
+  const outcome = await refreshSessionOnce();
+  return outcome === "ok" ? "valid" : outcome === "unauthorized" ? "expired" : "unreachable";
 }
 
 /**

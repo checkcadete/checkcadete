@@ -24,6 +24,7 @@ export interface PsStaffReservation {
   gameId: string | null;
   startsAt: string;
   endsAt: string;
+  durationMin: number;
   extendedMin: number;
   status: PsReservationStatus;
   cancelReason: string | null;
@@ -143,7 +144,9 @@ export interface PsEligibility {
     reason: string;
     expiresAt: string | null;
   } | null;
+  checkedAt?: string;
   intraDataAt?: string | null;
+  intraUnavailable?: boolean;
   criteria: PsCriterion[];
 }
 
@@ -289,7 +292,7 @@ export interface CancelReservationInput {
 export interface SetOverrideInput {
   mode: "ALLOW" | "DENY";
   reason: string;
-  expiresAt?: string | null;
+  expiresAt?: string;
 }
 
 export interface CreateConsoleInput {
@@ -297,9 +300,10 @@ export interface CreateConsoleInput {
   notes?: string;
 }
 
+// PATCH: undefined = não alterar; null = limpar (só nos campos anuláveis)
 export interface UpdateConsoleInput {
   name?: string;
-  notes?: string;
+  notes?: string | null;
   active?: boolean;
 }
 
@@ -313,10 +317,10 @@ export interface CreateGameInput {
 
 export interface UpdateGameInput {
   title?: string;
-  category?: string;
-  pegiRating?: number;
+  category?: string | null;
+  pegiRating?: number | null;
   maxPlayers?: number;
-  description?: string;
+  description?: string | null;
   active?: boolean;
 }
 
@@ -338,7 +342,7 @@ export interface CreateSanctionInput {
   reason: string;
   articleViolated?: string;
   startsAt?: string;
-  endsAt?: string | null;
+  endsAt?: string;
   approvedByCommission?: boolean;
   reportId?: string;
   incidentId?: string;
@@ -361,9 +365,9 @@ export interface CreateIncidentInput {
 export interface UpdateIncidentInput {
   status?: PsIncidentStatus;
   description?: string;
-  estimatedCost?: number;
+  estimatedCost?: number | null;
   compensationStatus?: PsCompensationStatus;
-  resolutionNote?: string;
+  resolutionNote?: string | null;
 }
 
 export interface UpdateSettingsInput {

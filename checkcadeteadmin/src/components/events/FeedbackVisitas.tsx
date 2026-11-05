@@ -74,7 +74,7 @@ export interface FeedbackVisitasProps {
   nomeDoAmbito: string;
   /**
    * Remove a avaliação no servidor. Sem ela, o botão não aparece — é uma
-   * operação irreversível e só o ADMIN a pode fazer.
+   * operação irreversível e exige VISIT_FEEDBACK:MANAGE.
    */
   onRemover?: (avaliacao: AvaliacaoVisita) => Promise<void>;
   /**
@@ -845,7 +845,7 @@ export function FeedbackVisitas({
 
   const setoresPresentes = useMemo(() => {
     const ids = [...new Set(avaliacoes.map((a) => a.setor).filter((s): s is SetorId => s !== ""))];
-    return ids.sort((a, b) => SETOR_LABELS[a].localeCompare(SETOR_LABELS[b]));
+    return ids.sort((a, b) => (SETOR_LABELS[a] ?? a).localeCompare(SETOR_LABELS[b] ?? b));
   }, [avaliacoes]);
 
   const temFiltro =
@@ -909,7 +909,7 @@ export function FeedbackVisitas({
               onChange={setFiltroSetor}
               options={[
                 { value: "all", label: "Todos os sectores" },
-                ...setoresPresentes.map((s) => ({ value: s, label: SETOR_LABELS[s] })),
+                ...setoresPresentes.map((s) => ({ value: s, label: SETOR_LABELS[s] ?? s })),
               ]}
               variant="underlined"
             />
@@ -962,7 +962,7 @@ export function FeedbackVisitas({
           },
           {
             label: "Interesse em parceria",
-            value: `${analise.parceria.taxaInteresse}%`,
+            value: analise.total > 0 ? `${analise.parceria.taxaInteresse}%` : "—",
             hint: `${analise.parceria.interessados} confirmados · ${analise.parceria.talvez} a ponderar`,
             icon: "Handshake",
             classes:

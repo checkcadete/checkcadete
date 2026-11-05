@@ -17,9 +17,10 @@ import {
   PlaystationHeader,
   ReservationBadge,
   ReturnModal,
+  usePsCanManage,
 } from "@/components/playstation/PlaystationShared";
 import { fetchConsoles, fetchDashboard, fetchSettings } from "@/lib/playstation/client";
-import { formatLuandaTime } from "@/lib/playstation/format";
+import { errorMessage, formatLuandaTime } from "@/lib/playstation/format";
 import type {
   PsConsole,
   PsDashboard,
@@ -28,6 +29,7 @@ import type {
 } from "@/lib/playstation/types";
 
 export default function PlaystationTodayPage() {
+  const canManage = usePsCanManage();
   const [dashboard, setDashboard] = useState<PsDashboard | null>(null);
   const [settings, setSettings] = useState<PsSettings | null>(null);
   const [consoles, setConsoles] = useState<PsConsole[]>([]);
@@ -53,16 +55,15 @@ export default function PlaystationTodayPage() {
     setError(null);
     try {
       const [dashData, settData, consData] = await Promise.all([
-        fetchDashboard().catch(() => null),
+        fetchDashboard(),
         fetchSettings().catch(() => null),
         fetchConsoles().catch(() => []),
       ]);
       setDashboard(dashData);
       if (settData) setSettings(settData);
       setConsoles(consData || []);
-    } catch {
-      setDashboard(null);
-      setConsoles([]);
+    } catch (err) {
+      setError(errorMessage(err, "Falha ao carregar o painel do dia."));
     } finally {
       if (showLoading) setIsLoading(false);
     }
@@ -251,7 +252,7 @@ export default function PlaystationTodayPage() {
               <span>Devoluções em Atraso ({dashboard.overdueReturns.length})</span>
             </div>
             <span className="text-text-muted text-xs">
-              Atrasos de levantamento devem ser resolvidos na recepção
+              A consola tem de ser devolvida e registada na recepção
             </span>
           </div>
 
@@ -287,16 +288,18 @@ export default function PlaystationTodayPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setSelectedResForReturn(res)}
-                    iconLeft="Check"
-                  >
-                    Registar Devolução
-                  </Button>
-                </div>
+                {canManage && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => setSelectedResForReturn(res)}
+                      iconLeft="Check"
+                    >
+                      Registar Devolução
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -374,7 +377,7 @@ export default function PlaystationTodayPage() {
                     )}
                   </div>
 
-                  {c.status === "IN_USE" && res && (
+                  {canManage && c.status === "IN_USE" && res && (
                     <div className="border-border grid grid-cols-2 gap-2 border-t pt-2">
                       <Button
                         variant="secondary"
@@ -482,28 +485,32 @@ export default function PlaystationTodayPage() {
 
                       <div className="flex flex-wrap items-center gap-2">
                         <ReservationBadge status={res.status} />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedResForCancel(res)}
-                          iconLeft="X"
-                        >
-                          Cancelar
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => setSelectedResForCheckOut(res)}
-                          disabled={!canCheckOut}
-                          title={
-                            !canCheckOut
-                              ? "Disponível apenas entre 10 minutos antes do início e até ao fim da tolerância de falta."
-                              : undefined
-                          }
-                          iconLeft="CheckSquare"
-                        >
-                          Entregar Consola
-                        </Button>
+                        {canManage && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setSelectedResForCancel(res)}
+                              iconLeft="X"
+                            >
+                              Cancelar
+                            </Button>
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => setSelectedResForCheckOut(res)}
+                              disabled={!canCheckOut}
+                              title={
+                                !canCheckOut
+                                  ? "Disponível apenas entre 10 minutos antes do início e até ao fim da tolerância de falta."
+                                  : undefined
+                              }
+                              iconLeft="CheckSquare"
+                            >
+                              Entregar Consola
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
@@ -538,14 +545,16 @@ export default function PlaystationTodayPage() {
                     Início: {formatLuandaTime(res.startsAt)} · Consola: {res.console?.name}
                   </span>
                 </div>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setSelectedResForNoShow(res)}
-                  iconLeft="UserX"
-                >
-                  Marcar Falta
-                </Button>
+                {canManage && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setSelectedResForNoShow(res)}
+                    iconLeft="UserX"
+                  >
+                    Marcar Falta
+                  </Button>
+                )}
               </div>
             ))}
           </div>

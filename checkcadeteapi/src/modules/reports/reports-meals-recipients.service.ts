@@ -3,7 +3,10 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { IntraService } from '../integrations/intra/intra.service';
 import { MealType, Role } from '../../../generated/prisma/enums';
-import { MealsRecipientsQueryDto } from './dto/meals-recipients-query.dto';
+import {
+  DEFAULT_REPORT_CURSUS_ID,
+  MealsRecipientsQueryDto,
+} from './dto/meals-recipients-query.dto';
 import { MealsReceptionsQueryDto } from './dto/meals-receptions-query.dto';
 
 const ALL_MEAL_TYPES: MealType[] = [
@@ -205,9 +208,11 @@ export class ReportsMealsRecipientsService {
         }) || a.user.login.localeCompare(b.user.login),
     );
 
+    // Sem filtro de cursus, o nível e a situação são os do 42cursus
+    const intraCursusId = query.cursusId ?? DEFAULT_REPORT_CURSUS_ID;
     const intra = await this.lookupIntra(
       requestUserId,
-      query.cursusId,
+      intraCursusId,
       rows
         .filter((r) => r.user.role === Role.STUDENT)
         .map((r) => r.user.intraId),
@@ -219,11 +224,15 @@ export class ReportsMealsRecipientsService {
         to: to.toISOString(),
         timezone: 'Africa/Luanda',
       },
-      filters: { cursusId: query.cursusId, type: query.type ?? null },
+      filters: { cursusId: query.cursusId ?? null, type: query.type ?? null },
       generatedAt: new Date().toISOString(),
       months,
       mealTypes: query.type ? [query.type] : ALL_MEAL_TYPES,
-      intra: { available: intra.available, message: intra.message },
+      intra: {
+        available: intra.available,
+        message: intra.message,
+        cursusId: intraCursusId,
+      },
       totals: {
         students: rows.length,
         mealsServed: meals.length,
@@ -288,7 +297,7 @@ export class ReportsMealsRecipientsService {
         timezone: 'Africa/Luanda',
       },
       filters: {
-        cursusId: query.cursusId,
+        cursusId: query.cursusId ?? null,
         type: query.type ?? null,
         login: query.login ?? null,
       },
@@ -325,7 +334,7 @@ export class ReportsMealsRecipientsService {
   private mealWhere(query: MealsRecipientsQueryDto, from: Date, to: Date) {
     return {
       createdAt: { gte: from, lte: to },
-      cursusId: query.cursusId,
+      ...(query.cursusId !== undefined && { cursusId: query.cursusId }),
       ...(query.type && { type: query.type }),
     };
   }

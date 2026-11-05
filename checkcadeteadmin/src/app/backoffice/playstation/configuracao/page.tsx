@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Toast } from "@/components/ui/Toast";
-import { PlaystationHeader } from "@/components/playstation/PlaystationShared";
-import { useAuthStore } from "@/store/auth-store";
+import {
+  PlaystationHeader,
+  usePsCanEditSettings,
+} from "@/components/playstation/PlaystationShared";
 import { fetchCursusProjects, fetchSettings, updateSettings } from "@/lib/playstation/client";
 import { errorMessage, formatLuanda } from "@/lib/playstation/format";
 import type { IntraProjectItem, PsSettings } from "@/lib/playstation/types";
@@ -25,8 +27,8 @@ const WEEKDAYS = [
 ];
 
 export default function ConfiguracaoPage() {
-  const user = useAuthStore((state) => state.user);
-  const isAdmin = user?.canAccessAdmin;
+  // PATCH /settings exige o papel ADMIN (ou super admin), não basta entrar no painel
+  const isAdmin = usePsCanEditSettings();
 
   const [settings, setSettings] = useState<PsSettings | null>(null);
   const [cursusProjects, setCursusProjects] = useState<IntraProjectItem[]>([]);
@@ -34,6 +36,7 @@ export default function ConfiguracaoPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cursusError, setCursusError] = useState<string | null>(null);
 
   // Form State (preenchido com os valores da API; o formulário só aparece depois de carregar)
   const [timezone, setTimezone] = useState("");
@@ -59,41 +62,48 @@ export default function ConfiguracaoPage() {
     variant: "success" | "error" | "warning";
   } | null>(null);
 
+  // Preenche o formulário com os valores guardados na API
+  const fillForm = useCallback((sett: PsSettings) => {
+    setSettings(sett);
+    setTimezone(sett.timezone);
+    setOpenWeekdays(sett.openWeekdays);
+    setOpenTime(sett.openTime);
+    setCloseTime(sett.closeTime);
+    setMinAdvanceMin(sett.minAdvanceMin);
+    setMaxDailyMin(sett.maxDailyMin);
+    setSlotStepMin(sett.slotStepMin);
+    setMaxAdvanceDays(sett.maxAdvanceDays);
+    setMaxUpcomingPerUser(sett.maxUpcomingPerUser);
+    setNoShowGraceMin(sett.noShowGraceMin);
+    setMaxExtensionMin(sett.maxExtensionMin);
+    setMaxPace(sett.maxPace);
+    setMinEvaluations(sett.minEvaluations);
+    setEvaluationWindowDays(sett.evaluationWindowDays);
+    setCheckMilestoneDeadline(sett.checkMilestoneDeadline);
+    setIntraCacheMinutes(sett.intraCacheMinutes);
+    setRequiredSlugs(sett.requiredProjectSlugs);
+  }, []);
+
   const loadData = useCallback(async () => {
     setIsLoading(true);
     setError(null);
+    setCursusError(null);
     try {
       const [sett, projs] = await Promise.all([
         fetchSettings(),
-        fetchCursusProjects().catch(() => []),
+        fetchCursusProjects().catch((err) => {
+          setCursusError(errorMessage(err, "Não foi possível obter os projectos do cursus."));
+          return [] as IntraProjectItem[];
+        }),
       ]);
-      setSettings(sett);
+      fillForm(sett);
       setCursusProjects(projs);
-
-      // Preenche o formulário
-      setTimezone(sett.timezone);
-      setOpenWeekdays(sett.openWeekdays);
-      setOpenTime(sett.openTime);
-      setCloseTime(sett.closeTime);
-      setMinAdvanceMin(sett.minAdvanceMin);
-      setMaxDailyMin(sett.maxDailyMin);
-      setSlotStepMin(sett.slotStepMin);
-      setMaxAdvanceDays(sett.maxAdvanceDays);
-      setMaxUpcomingPerUser(sett.maxUpcomingPerUser);
-      setNoShowGraceMin(sett.noShowGraceMin);
-      setMaxExtensionMin(sett.maxExtensionMin);
-      setMaxPace(sett.maxPace);
-      setMinEvaluations(sett.minEvaluations);
-      setEvaluationWindowDays(sett.evaluationWindowDays);
-      setCheckMilestoneDeadline(sett.checkMilestoneDeadline);
-      setIntraCacheMinutes(sett.intraCacheMinutes);
-      setRequiredSlugs(sett.requiredProjectSlugs);
     } catch (err) {
       setError(errorMessage(err, "Falha ao carregar configurações."));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [fillForm]);
 
   useEffect(() => {
     let cancelled = false;
@@ -197,7 +207,8 @@ export default function ConfiguracaoPage() {
     try {
       const res = await updateSettings(formPayload);
 
-      setSettings(res);
+      // A API normaliza alguns valores (ex.: slugs sem espaços nem repetidos)
+      fillForm(res);
       setToastMessage({ title: "Configurações guardadas com sucesso.", variant: "success" });
     } catch (err) {
       const message = errorMessage(err, "Falha ao gravar configurações.");
@@ -549,6 +560,12 @@ export default function ConfiguracaoPage() {
                 showPrefix={false}
                 disabled={!isAdmin}
               />
+
+              {cursusError && (
+                <div className="border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-400">
+                  {cursusError}
+                </div>
+              )}
 
               <div className="border-border bg-surface divide-border max-h-48 divide-y overflow-y-auto border text-xs">
                 {filteredProjects.slice(0, 50).map((proj) => {

@@ -1,6 +1,19 @@
-"use client";
-
-import CryptoJS from "crypto-js";
+/**
+ * QR Codes CheckCadete no browser — SEM criptografia.
+ *
+ * A chave AES dos QR Codes (KEY_CRYPTO_QR_CODE) só existe no backend. Qualquer
+ * chave num `NEXT_PUBLIC_*` acaba no bundle público e permitiria a qualquer
+ * pessoa fabricar credenciais de estudante, por isso o admin nunca cifra nem
+ * decifra QR Codes:
+ *
+ * - gerar o QR de um cadete: GET /users/courses/:cursusId/students/:login/qr
+ *   (`fetchStudentQr` em lib/users/client.ts) devolve o valor já cifrado, que o
+ *   admin apenas desenha (lib/qrcode.ts);
+ * - registar uma refeição: POST /meals/:mealId/receptions com `{ qrCode }` — o
+ *   texto lido, sem alterações (`registerMealReception` em lib/meals/client.ts);
+ * - outros scanners: POST /users/qr/decode (`decodeStudentQr` em
+ *   lib/users/client.ts) devolve a identidade validada pelo servidor.
+ */
 
 export interface LegacyStudentQr {
   type: "user";
@@ -9,7 +22,8 @@ export interface LegacyStudentQr {
   displayName: string;
   cursusId: string;
   campusId: string;
-  imageUrl: string;
+  /** Só os QR Codes antigos da aplicação móvel trazem a foto. */
+  imageUrl: string | null;
 }
 
 export interface LegacyEventQr {
@@ -30,107 +44,6 @@ const LEGACY_USER_PREFIX = "cc42user";
 const LEGACY_EVENT_PREFIX = "cc42event";
 const LEGACY_MEAL_PREFIX = "cc42meal";
 
-/**
- * The mobile application converts its key to UTF-8 bytes and encrypts with
- * AES-ECB + PKCS#7 using a raw Base64 ciphertext. CryptoJS's passphrase API
- * derives a different key, so it cannot be used for these QR values.
- *
- * `NEXT_PUBLIC_LEGACY_QR_AES_KEY` must contain the value provisioned in the
- * old application.
- */
-const legacyKey = process.env.NEXT_PUBLIC_LEGACY_QR_AES_KEY;
-
-function decryptBase64AesEcb(base64Ciphertext: string): string {
-  if (!legacyKey) return "";
-  return CryptoJS.AES.decrypt(
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    { ciphertext: CryptoJS.enc.Base64.parse(base64Ciphertext) } as any,
-    CryptoJS.enc.Utf8.parse(legacyKey),
-    {
-      mode: CryptoJS.mode.ECB,
-      padding: CryptoJS.pad.Pkcs7,
-    },
-  ).toString(CryptoJS.enc.Utf8);
-}
-
-/**
- * ID do campus 42 Luanda. Espelha o `filter[campus_id]: 68` que o backend fixa
- * ao consultar o Intra — todos os estudantes listados são deste campus. Se um
- * dia houver outro campus, este valor tem de mudar aqui e no backend.
- */
-export const LUANDA_CAMPUS_ID = 68;
-
-export interface StudentQrInput {
-  intraId: number;
-  login: string;
-  displayName: string;
-  cursusId?: number | null;
-  imageUrl?: string | null;
-  campusId?: number | null;
-}
-
-function encryptBase64AesEcb(plainText: string): string | null {
-  if (!legacyKey) return null;
-  return CryptoJS.AES.encrypt(
-    CryptoJS.enc.Utf8.parse(plainText),
-    CryptoJS.enc.Utf8.parse(legacyKey),
-    { mode: CryptoJS.mode.ECB, padding: CryptoJS.pad.Pkcs7 },
-  ).ciphertext.toString(CryptoJS.enc.Base64);
-}
-
-export type StudentQrProblem =
-  "missing-key" | "missing-identity" | "missing-cursus" | "missing-image";
-
-/**
- * Explica porque é que um estudante não pode ter QR Code, ou null se puder.
- *
- * `imageUrl` entra na lista porque o backend valida o campo com `@IsUrl()` e
- * `@IsNotEmpty()` em MealReceptionQrDto: um QR sem foto é lido pelo scanner
- * mas recusado com 400 ao registar a recepção. Mais vale não o imprimir.
- */
-export function describeStudentQrProblem(student: StudentQrInput): StudentQrProblem | null {
-  if (!legacyKey) return "missing-key";
-  if (!Number.isSafeInteger(student.intraId) || student.intraId <= 0) return "missing-identity";
-  if (!student.login?.trim() || !student.displayName?.trim()) return "missing-identity";
-  if (!student.cursusId) return "missing-cursus";
-  if (!student.imageUrl?.trim()) return "missing-image";
-  return null;
-}
-
-export const STUDENT_QR_PROBLEM_LABELS: Record<StudentQrProblem, string> = {
-  "missing-key": "NEXT_PUBLIC_LEGACY_QR_AES_KEY não está configurada.",
-  "missing-identity": "Faltam dados de identidade do estudante no Intra.",
-  "missing-cursus": "O estudante não tem curso associado no Intra.",
-  "missing-image": "O estudante não tem foto no Intra — o backend recusa o QR sem ela.",
-};
-
-/**
- * Gera o QR Code de credencial do estudante no mesmo formato que a aplicação
- * móvel: payload `cc42user<id>#<login>#<nome>#<cursus>#<campus>#<foto>`
- * cifrado em AES-ECB e codificado em Base64.
- *
- * Devolve null quando faltam dados — ver `describeStudentQrProblem`.
- */
-export function encodeLegacyStudentQr(student: StudentQrInput): string | null {
-  if (describeStudentQrProblem(student) !== null) return null;
-
-  // "#" é o separador dos campos: se aparecesse dentro de um deles o payload
-  // ficaria com 7 campos e o parser rejeitava-o. O nome só é usado para o
-  // texto que o scanner mostra, por isso limpá-lo é inofensivo.
-  const sanitize = (value: string) => value.trim().replaceAll("#", "");
-
-  const payload = [
-    `${LEGACY_USER_PREFIX}${student.intraId}`,
-    sanitize(student.login),
-    sanitize(student.displayName),
-    String(student.cursusId),
-    String(student.campusId ?? LUANDA_CAMPUS_ID),
-    sanitize(student.imageUrl!),
-  ].join("#");
-
-  return encryptBase64AesEcb(payload);
-}
-
 function parseLegacyStudentPayload(value: string): LegacyStudentQr | null {
   if (!value.startsWith(LEGACY_USER_PREFIX)) return null;
 
@@ -150,80 +63,53 @@ function parseLegacyStudentPayload(value: string): LegacyStudentQr | null {
     return null;
   }
 
-  return { type: "user", intraId, login, displayName, cursusId, campusId, imageUrl };
+  return {
+    type: "user",
+    intraId,
+    login,
+    displayName,
+    cursusId,
+    campusId,
+    imageUrl: imageUrl || null,
+  };
 }
 
-function parseLegacyEventPayload(value: string): LegacyEventQr | null {
-  if (!value.startsWith(LEGACY_EVENT_PREFIX)) return null;
+function parseLegacyPairPayload(
+  value: string,
+  prefix: string,
+): [string, string] | null {
+  if (!value.startsWith(prefix)) return null;
 
-  const fields = value.slice(LEGACY_EVENT_PREFIX.length).split("#");
+  const fields = value.slice(prefix.length).split("#");
   if (fields.length !== 2) return null;
 
-  const [eventId, staffId] = fields;
-  if (!eventId || !staffId) return null;
+  const [first, second] = fields;
+  if (!first || !second) return null;
 
-  return { type: "event", eventId, staffId };
-}
-
-function parseLegacyMealPayload(value: string): LegacyMealQr | null {
-  if (!value.startsWith(LEGACY_MEAL_PREFIX)) return null;
-
-  const fields = value.slice(LEGACY_MEAL_PREFIX.length).split("#");
-  if (fields.length !== 2) return null;
-
-  const [mealId, staffId] = fields;
-  if (!mealId || !staffId) return null;
-
-  return { type: "meal", mealId, staffId };
-}
-
-function parseLegacyPayload(value: string): LegacyQrPayload | null {
-  return (
-    parseLegacyStudentPayload(value) ||
-    parseLegacyEventPayload(value) ||
-    parseLegacyMealPayload(value)
-  );
-}
-
-/** Returns the student's Intra ID from a valid encrypted CheckCadete QR. */
-export function decodeLegacyStudentQr(rawValue: string): LegacyStudentQr | null {
-  const raw = rawValue.trim();
-  if (!raw) return null;
-
-  // Also accept a plain legacy payload: this is useful for a migration and
-  // lets the format be diagnosed without relaxing validation of its fields.
-  const plainPayload = parseLegacyStudentPayload(raw);
-  if (plainPayload) return plainPayload;
-
-  if (!legacyKey) return null;
-
-  try {
-    const decrypted = decryptBase64AesEcb(raw);
-    return parseLegacyStudentPayload(decrypted);
-  } catch {
-    return null;
-  }
+  return [first, second];
 }
 
 /**
- * Decodes a legacy CheckCadete QR code payload (user, event, or meal).
- * Returns the parsed payload with type information, or null if invalid.
+ * Lê um payload CheckCadete **em claro** (utilizador, evento ou refeição).
+ *
+ * Não decifra nada: um QR Code cifrado (todos os de estudante emitidos pelo
+ * backend) devolve null e tem de ser enviado ao servidor — ver o topo deste
+ * ficheiro. Serve apenas para diagnóstico de payloads antigos em claro.
+ *
+ * @deprecated Os scanners devem enviar o texto lido ao backend.
  */
 export function decodeLegacyQr(rawValue: string): LegacyQrPayload | null {
   const raw = rawValue.trim();
   if (!raw) return null;
 
-  // First try plain text (for migration/debugging)
-  const plainPayload = parseLegacyPayload(raw);
-  if (plainPayload) return plainPayload;
+  const student = parseLegacyStudentPayload(raw);
+  if (student) return student;
 
-  // Then try encrypted payload
-  if (!legacyKey) return null;
+  const event = parseLegacyPairPayload(raw, LEGACY_EVENT_PREFIX);
+  if (event) return { type: "event", eventId: event[0], staffId: event[1] };
 
-  try {
-    const decrypted = decryptBase64AesEcb(raw);
-    return parseLegacyPayload(decrypted);
-  } catch {
-    return null;
-  }
+  const meal = parseLegacyPairPayload(raw, LEGACY_MEAL_PREFIX);
+  if (meal) return { type: "meal", mealId: meal[0], staffId: meal[1] };
+
+  return null;
 }

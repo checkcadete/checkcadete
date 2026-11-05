@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { fetchCurrentUserServer } from "@/lib/auth/server";
-import { isAdminRole, type User } from "@/lib/auth/types";
+import type { User } from "@/lib/auth/types";
 import { ApiError } from "@/lib/http/errors";
 
 export interface AuthCallbackPageProps {
@@ -35,7 +35,7 @@ export default async function AuthCallbackPage({ searchParams }: AuthCallbackPag
     redirect("/?error=auth");
   }
 
-  if (!isAdminRole(user.role) && !user.canAccessAdmin) {
+  if (!user.canAccessAdmin) {
     redirect("/?error=forbidden");
   }
 

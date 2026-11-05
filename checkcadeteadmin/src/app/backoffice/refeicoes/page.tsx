@@ -13,10 +13,12 @@ import { ViewToggle, type ListView } from "@/components/ui/ViewToggle";
 import { hasMealImage, mealImageUrl } from "@/lib/meals/image";
 import { MealFormModal } from "@/components/meals/MealFormModal";
 import { MealImageViewer } from "@/components/meals/MealImageViewer";
+import { can } from "@/lib/auth/permissions";
 import { fetchCourses } from "@/lib/courses/client";
 import type { Course } from "@/lib/courses/types";
 import { deleteMeal, fetchAllMeals } from "@/lib/meals/client";
 import { MEAL_TYPE_LABELS, type Meal, type MealType } from "@/lib/meals/types";
+import { useAuthStore } from "@/store/auth-store";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -36,6 +38,9 @@ function isSameDay(a: Date, b: Date): boolean {
 }
 
 export default function RefeicoesPage() {
+  // POST/PATCH/DELETE /meals exigem MEALS:MANAGE; quem só tem VIEW apenas consulta.
+  const canManage = useAuthStore((s) => can(s.user, "MEALS", "MANAGE"));
+
   // ---------------------------------------------------------------------
   // Seleção de curso (portão antes da página de refeições em si)
   // ---------------------------------------------------------------------
@@ -101,7 +106,7 @@ export default function RefeicoesPage() {
   // ---------------------------------------------------------------------
   // Refeições reais do curso selecionado (GET /meals?cursusId=...)
   // ---------------------------------------------------------------------
-  const [currentPage, setCurrentPage] = useState(1);
+  const [requestedPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
   const [activeTab, setActiveTab] = useState<"all" | MealType>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -176,6 +181,12 @@ export default function RefeicoesPage() {
     return visibleMeals;
   }, [activeTab, meals, searchQuery, sortBy]);
 
+  // Depois de apagar a última refeição da última página, mostra a anterior.
+  const currentPage = Math.min(
+    requestedPage,
+    Math.max(1, Math.ceil(filteredMeals.length / itemsPerPage)),
+  );
+
   const paginationInfo = useMemo(() => {
     const totalItems = filteredMeals.length;
     const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
@@ -235,10 +246,13 @@ export default function RefeicoesPage() {
     if (!mealToDelete || !selectedCourse) return;
     setIsDeletingMeal(true);
     try {
-      await deleteMeal(mealToDelete.id);
+      const result = await deleteMeal(mealToDelete.id);
       setMealToDelete(null);
       await loadMeals(selectedCourse, () => false);
-      setToastMessage({ title: "Refeição removida com sucesso.", variant: "success" });
+      setToastMessage({
+        title: result?.message ?? "Refeição removida com sucesso.",
+        variant: "success",
+      });
     } catch (error) {
       setToastMessage({
         title: error instanceof Error ? error.message : "Não foi possível remover a refeição.",
@@ -438,15 +452,17 @@ export default function RefeicoesPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            <Button
-              variant="outline"
-              iconLeft="Plus"
-              size="sm"
-              className="min-w-36 flex-1 lg:flex-none"
-              onClick={openCreateMeal}
-            >
-              Nova Refeição
-            </Button>
+            {canManage && (
+              <Button
+                variant="outline"
+                iconLeft="Plus"
+                size="sm"
+                className="min-w-36 flex-1 lg:flex-none"
+                onClick={openCreateMeal}
+              >
+                Nova Refeição
+              </Button>
+            )}
             <Button
               variant="outline"
               iconLeft="ArrowLeft"
@@ -507,7 +523,7 @@ export default function RefeicoesPage() {
               <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
                 {mealStats.totalQuantity}
               </div>
-              <p className="text-text-secondary mt-1 text-xs">Total de pratos servidos</p>
+              <p className="text-text-secondary mt-1 text-xs">Total de porções disponibilizadas</p>
             </CardContent>
           </Card>
         </Col>
@@ -651,23 +667,27 @@ export default function RefeicoesPage() {
                                 Ver
                               </Button>
                             </Link>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconLeft="Pencil"
-                              onClick={() => openEditMeal(meal)}
-                            >
-                              Editar
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconLeft="Trash2"
-                              className="text-red-400 hover:text-red-300"
-                              onClick={() => setMealToDelete(meal)}
-                            >
-                              Apagar
-                            </Button>
+                            {canManage && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  iconLeft="Pencil"
+                                  onClick={() => openEditMeal(meal)}
+                                >
+                                  Editar
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  iconLeft="Trash2"
+                                  className="text-red-400 hover:text-red-300"
+                                  onClick={() => setMealToDelete(meal)}
+                                >
+                                  Apagar
+                                </Button>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -753,23 +773,27 @@ export default function RefeicoesPage() {
                                 Ver
                               </Button>
                             </Link>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconLeft="Pencil"
-                              onClick={() => openEditMeal(meal)}
-                            >
-                              Editar
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              iconLeft="Trash2"
-                              className="text-red-400 hover:text-red-300"
-                              onClick={() => setMealToDelete(meal)}
-                            >
-                              Apagar
-                            </Button>
+                            {canManage && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  iconLeft="Pencil"
+                                  onClick={() => openEditMeal(meal)}
+                                >
+                                  Editar
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  iconLeft="Trash2"
+                                  className="text-red-400 hover:text-red-300"
+                                  onClick={() => setMealToDelete(meal)}
+                                >
+                                  Apagar
+                                </Button>
+                              </>
+                            )}
                           </div>
                         ),
                       },
@@ -789,7 +813,7 @@ export default function RefeicoesPage() {
                   variant="outline"
                   size="sm"
                   iconLeft="ChevronLeft"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                   disabled={currentPage === 1}
                 >
                   Anterior
@@ -801,7 +825,7 @@ export default function RefeicoesPage() {
                   variant="outline"
                   size="sm"
                   iconRight="ChevronRight"
-                  onClick={() => setCurrentPage((p) => Math.min(paginationInfo.totalPages, p + 1))}
+                  onClick={() => setCurrentPage(Math.min(paginationInfo.totalPages, currentPage + 1))}
                   disabled={currentPage === paginationInfo.totalPages}
                 >
                   Próximo

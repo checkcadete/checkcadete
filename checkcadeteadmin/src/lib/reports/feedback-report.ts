@@ -136,7 +136,7 @@ export function linhasCsvFeedback(
     a.observacoesParceria,
     String(a.notaGeral),
     a.recomendacaoNps >= 0 ? String(a.recomendacaoNps) : "—",
-    mediaDaAvaliacao(a).toFixed(2),
+    mediaDaAvaliacao(a).toFixed(2).replace(".", ","),
     a.pontosFortes,
     a.sugestoesMelhoria,
     a.autorizaDivulgacao ? "Sim" : "Não",
@@ -150,8 +150,9 @@ export function exportarFeedbackCsv(
 ) {
   const linhas = linhasCsvFeedback(avaliacoes, nomeDoEvento);
   const csv = [CSV_HEADERS, ...linhas]
-    .map((linha) => linha.map((celula) => escaparCsv(celula ?? "")).join(","))
-    .join("\n");
+    .map((linha) => linha.map((celula) => escaparCsv(celula ?? "")).join(";"))
+    .join("\r\n");
+  // ";" e vírgula decimal, como os restantes CSV (lib/reports/csv.ts), para o Excel em português.
   // O BOM faz o Excel abrir os acentos correctamente em vez de os partir.
   downloadBlob(new Blob(["﻿", csv], { type: "text/csv;charset=utf-8;" }), ficheiro);
 }

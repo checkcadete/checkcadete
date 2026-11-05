@@ -14,6 +14,7 @@ import type {
   MealsTimeline,
   ReportRange,
   TimelineGroupBy,
+  UsersActivityReport,
 } from "./types";
 
 type QueryValue = string | number | undefined;
@@ -147,3 +148,15 @@ export function fetchMealsReceptions(
   );
 }
 
+/**
+ * GET /reports/users/activity — check-ins em eventos, levantamentos e
+ * avaliações de refeições por utilizador, já agregados no servidor.
+ */
+export function fetchUsersActivity(
+  range: ReportRange,
+  limit = 10,
+): Promise<UsersActivityReport> {
+  return apiClient<UsersActivityReport>(
+    `/reports/users/activity${toQueryString({ ...range, limit })}`,
+  );
+}

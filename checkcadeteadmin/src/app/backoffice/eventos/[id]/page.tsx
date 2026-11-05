@@ -17,16 +17,17 @@ import { Table } from "@/components/ui/Table";
 import {
   checkInParticipant,
   checkOutParticipant,
+  fetchAllEventParticipants,
+  fetchEvent,
   fetchEventComments,
-  fetchEventParticipants,
   fetchEventRating,
-  fetchEvents,
   type AttendanceResult,
+  type AttendanceTarget,
 } from "@/lib/events/client";
 import type { Event, EventComment, EventParticipant, EventRatingTotal } from "@/lib/events/types";
+import { can } from "@/lib/auth/permissions";
 import { ApiError } from "@/lib/http/errors";
 import type { PaginatedResponse } from "@/lib/http/pagination";
-import { decodeLegacyQr } from "@/lib/legacy-qr";
 import { useNavigationReady } from "@/lib/navigation-context";
 import {
   ATTENDANCE_MODES,
@@ -46,8 +47,10 @@ import {
 } from "@/lib/pdf-report";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useAuthStore } from "@/store/auth-store";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 
+/** Linhas por página na tabela "Todos" (a paginação é local: a lista vem inteira). */
 const PARTICIPANTS_PER_PAGE = 100;
 const COMMENTS_PER_PAGE = 20;
 
@@ -67,28 +70,54 @@ function getKindLabel(kind: string): string {
   return EVENT_KIND_LABELS[kind] || kind;
 }
 
+// Datas da API vêm em UTC; mostram-se sempre na hora de Luanda.
+const TIME_ZONE = "Africa/Luanda";
+
+const TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: TIME_ZONE,
+};
+
 function formatDateTime(beginAt: string, endAt: string): { date: string; time: string } {
   const begin = new Date(beginAt);
   const end = new Date(endAt);
   return {
-    date: begin.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }),
-    time: `${begin.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} - ${end.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+    date: begin.toLocaleDateString("pt-PT", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone: TIME_ZONE,
+    }),
+    time: `${begin.toLocaleTimeString("pt-PT", TIME_OPTIONS)} - ${end.toLocaleTimeString("pt-PT", TIME_OPTIONS)}`,
   };
 }
 
 function formatCheckTime(value: string | null): string {
   if (!value) return "—";
-  return new Date(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString("pt-PT", TIME_OPTIONS);
 }
 
 function formatCommentDate(value: string): string {
-  return new Date(value).toLocaleString("pt-BR", {
+  return new Date(value).toLocaleString("pt-PT", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    ...TIME_OPTIONS,
   });
+}
+
+const EVENT_NOT_FOUND_MESSAGE = "Evento não encontrado nos eventos da Intra deste campus.";
+
+/** GET /events/:id; `null` quando o id não é válido ou a API responde 404. */
+async function loadEvent(id: string): Promise<Event | null> {
+  if (!/^\d+$/.test(id)) return null;
+  try {
+    return await fetchEvent(Number(id));
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
 function participantStatus(participant: EventParticipant): {
@@ -100,40 +129,19 @@ function participantStatus(participant: EventParticipant): {
   return { label: "Ausente", variant: "outline" };
 }
 
-// Além dos formatos provisórios deste painel, aceita a credencial cifrada
-// cc42user… emitida pela aplicação CheckCadete antiga.
-function resolveIntraId(raw: string): number | null {
-  const trimmed = raw.trim();
-  const legacyPayload = decodeLegacyQr(trimmed);
-  if (legacyPayload?.type === "user") return legacyPayload.intraId;
-
-  try {
-    const parsed = JSON.parse(trimmed);
-    const candidate = parsed?.intraId ?? parsed?.id;
-    if (typeof candidate === "number" && Number.isInteger(candidate) && candidate > 0) {
-      return candidate;
-    }
-  } catch {
-    // não é JSON — cai para a leitura como número simples abaixo
-  }
-  const asNumber = Number(trimmed);
-  return Number.isInteger(asNumber) && asNumber > 0 ? asNumber : null;
-}
-
 /**
- * Cartão do scanner. Login e foto vêm da resposta do servidor quando os
- * traz, senão da lista de inscritos da Intra que a página já tem.
+ * Cartão do scanner. A resposta do check-in/check-out só traz o intraId e o
+ * nome; login e foto vêm da lista de inscritos da Intra que a página já tem.
  */
 function toScanPerson(
   user: AttendanceResult["user"],
-  participants: { intraId: number; login: string; imageUrl: string | null }[],
+  participants: { intraId: number; login: string; displayName: string; imageUrl: string | null }[],
 ): QrScanPerson {
   const fromList = participants.find((p) => p.intraId === user.intraId);
-  const login = user.login ?? fromList?.login;
   return {
-    name: user.displayName,
-    subtitle: login ? `@${login}` : `Intra #${user.intraId}`,
-    imageUrl: user.imageUrl ?? fromList?.imageUrl ?? null,
+    name: user.displayName || fromList?.displayName || `Intra #${user.intraId}`,
+    subtitle: fromList?.login ? `@${fromList.login}` : `Intra #${user.intraId}`,
+    imageUrl: fromList?.imageUrl ?? null,
   };
 }
 
@@ -153,66 +161,83 @@ function normalizeLogin(value: string): string {
 export default function EventoDetalhePage() {
   const params = useParams<{ id: string }>();
   const { ready } = useNavigationReady();
+  // Check-in/check-out exigem EVENTS:MANAGE na API; com VIEW só se consulta.
+  const canManageAttendance = useAuthStore((s) => can(s.user, "EVENTS", "MANAGE"));
   const [event, setEvent] = useState<Event | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchEvents({ page: 1, perPage: 100 })
-      .then((result) => {
-        const found = result.data.find((item) => String(item.id) === params.id) ?? null;
+    let cancelled = false;
+    loadEvent(params.id)
+      .then((found) => {
+        if (cancelled) return;
         setEvent(found);
-        if (!found) setError("Evento não encontrado nesta página de resultados.");
+        if (!found) setError(EVENT_NOT_FOUND_MESSAGE);
       })
-      .catch((err: Error) => setError(err.message))
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      })
       .finally(() => {
+        if (cancelled) return;
         setIsLoading(false);
         ready();
       });
+    return () => {
+      cancelled = true;
+    };
   }, [params.id, ready]);
 
   // ---------------------------------------------------------------------
   // Participantes reais (GET /events/:id/users) — presença vem do Postgres,
-  // identidade vem do Intra.
+  // identidade vem do Intra. Carrega-se a lista inteira (todas as páginas):
+  // contagens, pesquisas, presentes/ausentes e PDFs cobrem o evento todo, e
+  // a tabela "Todos" pagina localmente.
   // ---------------------------------------------------------------------
-  const [participantsResult, setParticipantsResult] =
-    useState<PaginatedResponse<EventParticipant> | null>(null);
+  const [participants, setParticipants] = useState<EventParticipant[]>([]);
   const [participantsPage, setParticipantsPage] = useState(1);
   const [isLoadingParticipants, setIsLoadingParticipants] = useState(true);
   const [participantsError, setParticipantsError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    void Promise.resolve().then(async () => {
-      if (!event || cancelled) return;
-      setIsLoadingParticipants(true);
+  /**
+   * Recarrega todos os inscritos. Com `silent`, a tabela actual fica visível
+   * durante o pedido (usado depois de um registo no scanner).
+   */
+  const loadParticipants = useCallback(
+    async (options: { silent?: boolean; isCancelled?: () => boolean } = {}) => {
+      if (!event) return;
+      const isCancelled = options.isCancelled ?? (() => false);
+      if (!options.silent) setIsLoadingParticipants(true);
       setParticipantsError(null);
 
       try {
-        const result = await fetchEventParticipants(event.id, {
-          page: participantsPage,
-          perPage: PARTICIPANTS_PER_PAGE,
-        });
-        if (!cancelled) setParticipantsResult(result);
+        const result = await fetchAllEventParticipants(event.id);
+        if (!isCancelled()) setParticipants(result);
       } catch (err) {
-        if (!cancelled) {
+        if (!isCancelled()) {
           setParticipantsError(
             err instanceof Error ? err.message : "Não foi possível carregar os participantes.",
           );
         }
       } finally {
-        if (!cancelled) setIsLoadingParticipants(false);
+        if (!isCancelled()) setIsLoadingParticipants(false);
       }
+    },
+    [event],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void Promise.resolve().then(() => {
+      if (!event || cancelled) return;
+      void loadParticipants({ isCancelled: () => cancelled });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [event, participantsPage]);
-
-  const participants = useMemo(() => participantsResult?.data ?? [], [participantsResult]);
-  const participantsPagination = participantsResult?.pagination;
+  }, [event, loadParticipants]);
 
   // ---------------------------------------------------------------------
   // Avaliação agregada (GET /events/:id/rating) + comentários paginados
@@ -220,6 +245,7 @@ export default function EventoDetalhePage() {
   // ---------------------------------------------------------------------
   const [rating, setRating] = useState<EventRatingTotal | null>(null);
   const [isLoadingRating, setIsLoadingRating] = useState(true);
+  const [ratingError, setRatingError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -227,12 +253,18 @@ export default function EventoDetalhePage() {
     void Promise.resolve().then(async () => {
       if (!event || cancelled) return;
       setIsLoadingRating(true);
+      setRatingError(null);
 
       try {
         const result = await fetchEventRating(event.id);
         if (!cancelled) setRating(result);
-      } catch {
-        if (!cancelled) setRating(null);
+      } catch (err) {
+        if (!cancelled) {
+          setRating(null);
+          setRatingError(
+            err instanceof Error ? err.message : "Não foi possível carregar a avaliação.",
+          );
+        }
       } finally {
         if (!cancelled) setIsLoadingRating(false);
       }
@@ -301,6 +333,22 @@ export default function EventoDetalhePage() {
     );
   }, [participants, allSearch]);
 
+  const participantsTotalPages = Math.max(
+    1,
+    Math.ceil(filteredParticipants.length / PARTICIPANTS_PER_PAGE),
+  );
+  // Uma pesquisa ou um recarregamento podem encolher a lista: nunca se fica
+  // numa página que já não existe.
+  const currentParticipantsPage = Math.min(participantsPage, participantsTotalPages);
+  const pagedParticipants = useMemo(
+    () =>
+      filteredParticipants.slice(
+        (currentParticipantsPage - 1) * PARTICIPANTS_PER_PAGE,
+        currentParticipantsPage * PARTICIPANTS_PER_PAGE,
+      ),
+    [filteredParticipants, currentParticipantsPage],
+  );
+
   const filteredComments = useMemo(() => {
     const term = commentSearch.trim().toLowerCase();
     if (!term) return comments;
@@ -355,10 +403,9 @@ export default function EventoDetalhePage() {
   }, [manualLogin, participants]);
 
   const registerAttendance = useCallback(
-    async (rawValue: string, mode: AttendanceMode) => {
+    async (target: AttendanceTarget, mode: AttendanceMode) => {
       if (!event) return;
-      const intraId = resolveIntraId(rawValue);
-      if (intraId === null) {
+      if ("qrCode" in target && !target.qrCode) {
         setScanFeedback({
           tone: "error",
           title: "QR Code inválido",
@@ -367,45 +414,45 @@ export default function EventoDetalhePage() {
         return;
       }
 
-      // Para o cartão de recusa: foto e horas que a lista já conhece.
-      const listed = participants.find((participant) => participant.intraId === intraId);
+      // Para o cartão de recusa: foto e horas que a lista já conhece (só no registo
+      // manual — o QR é decifrado no servidor, por isso o estudante só se sabe na resposta).
+      const listed =
+        "intraId" in target
+          ? participants.find((participant) => participant.intraId === target.intraId)
+          : undefined;
       const person: QrScanPerson | undefined = listed
         ? { name: listed.displayName, subtitle: `@${listed.login}`, imageUrl: listed.imageUrl }
         : undefined;
 
       setIsRegisteringAttendance(true);
 
-      const reloadParticipants = async () => {
-        setIsLoadingParticipants(true);
-        setParticipantsError(null);
-
-        try {
-          const result = await fetchEventParticipants(event.id, {
-            page: participantsPage,
-            perPage: PARTICIPANTS_PER_PAGE,
-          });
-          setParticipantsResult(result);
-        } catch (error) {
-          setParticipantsError(
-            error instanceof Error ? error.message : "Não foi possível carregar os participantes.",
-          );
-        } finally {
-          setIsLoadingParticipants(false);
-        }
-      };
-
       try {
         const result =
           mode === "checkin"
-            ? await checkInParticipant(event.id, intraId)
-            : await checkOutParticipant(event.id, intraId);
+            ? await checkInParticipant(event.id, target)
+            : await checkOutParticipant(event.id, target);
         setScanFeedback({
           tone: "success",
           title: mode === "checkin" ? "Entrada registada" : "Saída registada",
+          message: result.message,
           person: toScanPerson(result.user, participants),
           details: attendanceDetails(result.attendance.checkedInAt, result.attendance.checkedOutAt),
         });
-        await reloadParticipants();
+        // A resposta já traz as horas gravadas: actualiza-se só esta linha, sem
+        // voltar a pedir todas as páginas à Intra a cada leitura do scanner.
+        setParticipants((current) =>
+          current.map((participant) =>
+            participant.intraId === result.user.intraId
+              ? {
+                  ...participant,
+                  checkedIn: !!result.attendance.checkedInAt,
+                  checkedOut: !!result.attendance.checkedOutAt,
+                  checkedInAt: result.attendance.checkedInAt,
+                  checkedOutAt: result.attendance.checkedOutAt,
+                }
+              : participant,
+          ),
+        );
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) {
           setScanFeedback(
@@ -416,7 +463,13 @@ export default function EventoDetalhePage() {
             ),
           );
           // Pode ter sido registado noutro telemóvel: a lista passa a mostrá-lo.
-          void reloadParticipants();
+          void loadParticipants({ silent: true });
+        } else if (error instanceof ApiError && error.status === 400 && "qrCode" in target) {
+          setScanFeedback({
+            tone: "error",
+            title: "QR Code inválido",
+            message: error.message,
+          });
         } else if (error instanceof ApiError && error.status === 404) {
           setScanFeedback({
             tone: "error",
@@ -431,10 +484,11 @@ export default function EventoDetalhePage() {
         setIsRegisteringAttendance(false);
       }
     },
-    [event, participantsPage, participants],
+    [event, participants, loadParticipants],
   );
 
-  const handleScan = (rawValue: string) => registerAttendance(rawValue, attendanceMode);
+  const handleScan = (rawValue: string) =>
+    registerAttendance({ qrCode: rawValue.trim() }, attendanceMode);
 
   const openScanner = () => {
     setScanFeedback(null);
@@ -455,7 +509,7 @@ export default function EventoDetalhePage() {
       return;
     }
 
-    void registerAttendance(String(participant.intraId), mode);
+    void registerAttendance({ intraId: participant.intraId }, mode);
     setManualLogin("");
     setIsLoginSuggestionsOpen(false);
   };
@@ -624,148 +678,149 @@ export default function EventoDetalhePage() {
                 <h1 className="mt-2 text-xl font-black tracking-tight wrap-break-word text-white uppercase sm:text-2xl">
                   {event.name}
                 </h1>
-                {event.isSubscribed && (
-                  <Badge variant="success" size="sm" className="mt-3">
-                    Inscrito
-                  </Badge>
-                )}
               </div>
               {/* No telemóvel o scanner está na barra fixa do fundo. */}
-              <Button
-                variant="brand"
-                size="md"
-                iconLeft="ScanLine"
-                onClick={openScanner}
-                className="hidden shrink-0 sm:inline-flex"
-              >
-                Scanner de Presença
-              </Button>
-            </div>
-          </div>
-
-          {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
-          <div
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
-            style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
-          >
-            <Button
-              variant="brand"
-              iconLeft="ScanLine"
-              size="lg"
-              className="h-14! w-full text-sm!"
-              onClick={openScanner}
-            >
-              Scanner de Presença
-            </Button>
-          </div>
-
-          {/* Entrada manual pelo user, para quando não há QR Code ou a câmara falha */}
-          <form
-            onSubmit={handleManualSubmit}
-            className="flex flex-col gap-3 border border-brand-purple-vibrant/20 p-4 sm:flex-row sm:items-end"
-          >
-            <div className="relative flex-1">
-              <label
-                htmlFor="manual-login"
-                className="text-text-muted mb-1 block text-xs font-black tracking-widest uppercase"
-              >
-                Registar presença manualmente (user do cadete)
-              </label>
-              <Input
-                id="manual-login"
-                type="text"
-                value={manualLogin}
-                onChange={(e) => {
-                  setManualLogin(e.target.value);
-                  setIsLoginSuggestionsOpen(true);
-                }}
-                onFocus={() => setIsLoginSuggestionsOpen(true)}
-                onBlur={() => setIsLoginSuggestionsOpen(false)}
-                placeholder="Ex.: jdoe ou @jdoe"
-                autoComplete="off"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={isLoginSuggestionsOpen}
-                aria-controls="event-participant-logins"
-              />
-              {isLoginSuggestionsOpen && (
-                <div
-                  id="event-participant-logins"
-                  role="listbox"
-                  className="border-border bg-surface animate-slide-down absolute z-(--z-dropdown) mt-1 max-h-64 w-full overflow-y-auto border shadow-xl"
+              {canManageAttendance && (
+                <Button
+                  variant="brand"
+                  size="md"
+                  iconLeft="ScanLine"
+                  onClick={openScanner}
+                  className="hidden shrink-0 sm:inline-flex"
                 >
-                  {matchingParticipants.length > 0 ? (
-                    matchingParticipants.map((participant) => (
-                      <button
-                        key={participant.intraId}
-                        type="button"
-                        role="option"
-                        aria-selected={
-                          normalizeLogin(participant.login) === normalizeLogin(manualLogin)
-                        }
-                        className="group flex w-full items-center gap-3 border-b border-brand-turquoise/10 px-3 py-2.5 text-left last:border-b-0 hover:bg-brand-turquoise/10 focus:bg-brand-turquoise/10 focus:outline-none"
-                        onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
-                        onClick={() => {
-                          setManualLogin(participant.login);
-                          setIsLoginSuggestionsOpen(false);
-                        }}
-                      >
-                        <Avatar
-                          src={participant.imageUrl ?? undefined}
-                          alt={participant.displayName}
-                          fallback={participant.displayName}
-                          size="sm"
-                        />
-                        <span className="min-w-0">
-                          <span className="text-text-primary block truncate text-sm font-bold">
-                            {participant.login}
-                          </span>
-                          <span className="text-text-muted block truncate text-xs">
-                            {participant.displayName}
-                          </span>
-                        </span>
-                        <Icon
-                          name="UserCheck"
-                          size="sm"
-                          className="ml-auto text-brand-turquoise opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
-                        />
-                      </button>
-                    ))
-                  ) : (
-                    <p className="text-text-muted px-3 py-3 text-sm">
-                      Nenhum utilizador encontrado.
-                    </p>
-                  )}
-                </div>
+                  Scanner de Presença
+                </Button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex">
-              <Button
-                type="button"
-                variant="outline"
-                iconLeft="LogIn"
-                disabled={isRegisteringAttendance || !manualLogin.trim()}
-                onClick={() => {
-                  setAttendanceMode("checkin");
-                  submitManual("checkin");
-                }}
+          </div>
+
+          {canManageAttendance && (
+            <>
+              {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
+              <div
+                className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
+                style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
               >
-                Entrada
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                iconLeft="LogOut"
-                disabled={isRegisteringAttendance || !manualLogin.trim()}
-                onClick={() => {
-                  setAttendanceMode("checkout");
-                  submitManual("checkout");
-                }}
+                <Button
+                  variant="brand"
+                  iconLeft="ScanLine"
+                  size="lg"
+                  className="h-14! w-full text-sm!"
+                  onClick={openScanner}
+                >
+                  Scanner de Presença
+                </Button>
+              </div>
+
+              {/* Entrada manual pelo user, para quando não há QR Code ou a câmara falha */}
+              <form
+                onSubmit={handleManualSubmit}
+                className="flex flex-col gap-3 border border-brand-purple-vibrant/20 p-4 sm:flex-row sm:items-end"
               >
-                Saída
-              </Button>
-            </div>
-          </form>
+                <div className="relative flex-1">
+                  <label
+                    htmlFor="manual-login"
+                    className="text-text-muted mb-1 block text-xs font-black tracking-widest uppercase"
+                  >
+                    Registar presença manualmente (user do cadete)
+                  </label>
+                  <Input
+                    id="manual-login"
+                    type="text"
+                    value={manualLogin}
+                    onChange={(e) => {
+                      setManualLogin(e.target.value);
+                      setIsLoginSuggestionsOpen(true);
+                    }}
+                    onFocus={() => setIsLoginSuggestionsOpen(true)}
+                    onBlur={() => setIsLoginSuggestionsOpen(false)}
+                    placeholder="Ex.: jdoe ou @jdoe"
+                    autoComplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={isLoginSuggestionsOpen}
+                    aria-controls="event-participant-logins"
+                  />
+                  {isLoginSuggestionsOpen && (
+                    <div
+                      id="event-participant-logins"
+                      role="listbox"
+                      className="border-border bg-surface animate-slide-down absolute z-(--z-dropdown) mt-1 max-h-64 w-full overflow-y-auto border shadow-xl"
+                    >
+                      {matchingParticipants.length > 0 ? (
+                        matchingParticipants.map((participant) => (
+                          <button
+                            key={participant.intraId}
+                            type="button"
+                            role="option"
+                            aria-selected={
+                              normalizeLogin(participant.login) === normalizeLogin(manualLogin)
+                            }
+                            className="group flex w-full items-center gap-3 border-b border-brand-turquoise/10 px-3 py-2.5 text-left last:border-b-0 hover:bg-brand-turquoise/10 focus:bg-brand-turquoise/10 focus:outline-none"
+                            onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
+                            onClick={() => {
+                              setManualLogin(participant.login);
+                              setIsLoginSuggestionsOpen(false);
+                            }}
+                          >
+                            <Avatar
+                              src={participant.imageUrl ?? undefined}
+                              alt={participant.displayName}
+                              fallback={participant.displayName}
+                              size="sm"
+                            />
+                            <span className="min-w-0">
+                              <span className="text-text-primary block truncate text-sm font-bold">
+                                {participant.login}
+                              </span>
+                              <span className="text-text-muted block truncate text-xs">
+                                {participant.displayName}
+                              </span>
+                            </span>
+                            <Icon
+                              name="UserCheck"
+                              size="sm"
+                              className="ml-auto text-brand-turquoise opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                            />
+                          </button>
+                        ))
+                      ) : (
+                        <p className="text-text-muted px-3 py-3 text-sm">
+                          Nenhum utilizador encontrado.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:flex">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    iconLeft="LogIn"
+                    disabled={isRegisteringAttendance || !manualLogin.trim()}
+                    onClick={() => {
+                      setAttendanceMode("checkin");
+                      submitManual("checkin");
+                    }}
+                  >
+                    Entrada
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    iconLeft="LogOut"
+                    disabled={isRegisteringAttendance || !manualLogin.trim()}
+                    onClick={() => {
+                      setAttendanceMode("checkout");
+                      submitManual("checkout");
+                    }}
+                  >
+                    Saída
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
 
           {/* Resultado do registo manual (com o scanner aberto, aparece no cartão dele). */}
           {scanFeedback && !isScannerOpen && (
@@ -910,8 +965,8 @@ export default function EventoDetalhePage() {
                 <div>
                   <CardTitle>TODOS OS PARTICIPANTES</CardTitle>
                   <CardDescription>
-                    {participantsPagination
-                      ? `${participantsPagination.total} inscritos no Intra para este evento.`
+                    {!isLoadingParticipants && !participantsError
+                      ? `${participants.length} inscritos no Intra para este evento.`
                       : "Lista geral de inscritos, com check-in e check-out no evento."}
                   </CardDescription>
                 </div>
@@ -924,7 +979,10 @@ export default function EventoDetalhePage() {
                     />
                     <Input
                       value={allSearch}
-                      onChange={(e) => setAllSearch(e.target.value)}
+                      onChange={(e) => {
+                        setAllSearch(e.target.value);
+                        setParticipantsPage(1);
+                      }}
                       placeholder="Pesquisar por nome ou user..."
                       className="w-full pl-10"
                     />
@@ -955,23 +1013,7 @@ export default function EventoDetalhePage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
-                        setIsLoadingParticipants(true);
-                        setParticipantsError(null);
-                        fetchEventParticipants(event.id, {
-                          page: participantsPage,
-                          perPage: PARTICIPANTS_PER_PAGE,
-                        })
-                          .then(setParticipantsResult)
-                          .catch((err) => {
-                            setParticipantsError(
-                              err instanceof Error
-                                ? err.message
-                                : "Não foi possível carregar os participantes.",
-                            );
-                          })
-                          .finally(() => setIsLoadingParticipants(false));
-                      }}
+                      onClick={() => void loadParticipants()}
                     >
                       Tentar novamente
                     </Button>
@@ -989,7 +1031,7 @@ export default function EventoDetalhePage() {
                 {!isLoadingParticipants && !participantsError && (
                   <>
                     <Table
-                      data={filteredParticipants}
+                      data={pagedParticipants}
                       keyExtractor={(participant) => String(participant.intraId)}
                       columns={[
                         {
@@ -1050,31 +1092,32 @@ export default function EventoDetalhePage() {
                         Nenhum participante encontrado.
                       </p>
                     )}
-                    {participantsPagination && participantsPagination.totalPages > 1 && (
+                    {participantsTotalPages > 1 && (
                       <div className="mt-4 flex items-center justify-between gap-2">
                         <Button
                           variant="outline"
                           size="sm"
                           iconLeft="ChevronLeft"
-                          onClick={() => setParticipantsPage((p) => Math.max(1, p - 1))}
-                          disabled={participantsPage === 1}
+                          onClick={() =>
+                            setParticipantsPage(Math.max(1, currentParticipantsPage - 1))
+                          }
+                          disabled={currentParticipantsPage === 1}
                         >
                           Anterior
                         </Button>
                         <span className="text-text-secondary text-center text-xs font-bold sm:text-sm">
-                          Página {participantsPagination.page} de{" "}
-                          {participantsPagination.totalPages}
+                          Página {currentParticipantsPage} de {participantsTotalPages}
                         </span>
                         <Button
                           variant="outline"
                           size="sm"
                           iconRight="ChevronRight"
                           onClick={() =>
-                            setParticipantsPage((p) =>
-                              Math.min(participantsPagination.totalPages, p + 1),
+                            setParticipantsPage(
+                              Math.min(participantsTotalPages, currentParticipantsPage + 1),
                             )
                           }
-                          disabled={participantsPage >= participantsPagination.totalPages}
+                          disabled={currentParticipantsPage >= participantsTotalPages}
                         >
                           Próximo
                         </Button>
@@ -1145,7 +1188,10 @@ export default function EventoDetalhePage() {
                       </div>
                     </div>
                   )}
-                  {!isLoadingRating && (!rating || rating.total === 0) && (
+                  {!isLoadingRating && ratingError && (
+                    <p className="text-sm font-semibold text-[#B91C1C]">{ratingError}</p>
+                  )}
+                  {!isLoadingRating && !ratingError && (!rating || rating.total === 0) && (
                     <p className="text-text-secondary text-sm">
                       Ainda não há avaliações para este evento.
                     </p>
@@ -1502,7 +1548,7 @@ export default function EventoDetalhePage() {
       )}
 
       <QrScannerScreen
-        isOpen={isScannerOpen}
+        isOpen={isScannerOpen && canManageAttendance}
         onClose={() => {
           setIsScannerOpen(false);
           setScanFeedback(null);

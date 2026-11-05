@@ -2,11 +2,15 @@ import { apiClient } from "../http/client";
 import { ApiError } from "../http/errors";
 import { INTRA_REQUEST_DELAY_MS, mapSequential, withRetry } from "../http/throttle";
 import type {
+  BlockedStudentQuery,
+  BlockedStudentsResponse,
   BlockStudentPayload,
   BlockStudentResult,
+  DecodedStudentQr,
   FindStudentResponse,
   Student,
   StudentProfile,
+  StudentQr,
   StudentQuery,
   StudentsResponse,
 } from "./types";
@@ -54,22 +58,13 @@ export function fetchCourseStudents(
 /**
  * Distingue "este login não existe" de uma falha real.
  *
- * O backend procura o perfil em `/v2/users/:login` do Intra e, no catch,
- * reembrulha **qualquer** erro do Axios num `UnauthorizedException`
- * (`intra.client.ts`, getUserProfileByUser). O 404 do Intra chega aqui como
- * 401 e com o corpo original do Intra, sem `message` — daí a mensagem genérica
- * "A requisição falhou com o status 401" que aparecia na caixa de pesquisa.
- *
- * Por isso o 401 conta como "não encontrado" nesta chamada e não como sessão
- * expirada: uma sessão realmente inválida já foi tratada antes de chegar aqui
- * — o `apiClient` renova-a e repete o pedido, e o proxy do Next expulsa o
- * utilizador de /backoffice quando o cookie deixa de ser válido.
- *
- * A correcção definitiva é do lado do backend: lançar `NotFoundException`
- * quando o Intra responde 404, em vez de `UnauthorizedException`.
+ * O backend responde 404 ("Estudante não encontrado na Intra." ou "... no
+ * curso especificado.") e 400 para um login com caracteres que nenhum login
+ * tem. 401 é sessão expirada e 502 é falha da Intra: esses são erros reais e
+ * chegam a quem chama.
  */
 function isStudentNotFound(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 404 || error.status === 401);
+  return error instanceof ApiError && (error.status === 404 || error.status === 400);
 }
 
 /**
@@ -193,6 +188,63 @@ export function fetchStudentsQrPdf(
     }`,
     { responseType: "blob" },
   );
+}
+
+/**
+ * GET /users/courses/:cursusId/students/:login/qr
+ *
+ * Valor cifrado do QR Code de credencial do cadete (o mesmo de GET /users/me/qr
+ * e do PDF da turma). A identidade vem do Intra e a cifra é feita no servidor:
+ * o admin só desenha a imagem (lib/qrcode.ts).
+ */
+export async function fetchStudentQr(cursusId: number, login: string): Promise<StudentQr> {
+  const result = await apiClient<{ success: boolean; data: StudentQr }>(
+    `/users/courses/${cursusId}/students/${encodeURIComponent(login.trim())}/qr`,
+  );
+  return result.data;
+}
+
+/**
+ * POST /users/qr/decode — o servidor decifra e valida o texto lido de um QR
+ * Code de estudante. Lança ApiError 400 (`code: "INVALID_QR"`) se não for uma
+ * credencial CheckCadete válida.
+ */
+export async function decodeStudentQr(qrCode: string): Promise<DecodedStudentQr> {
+  const result = await apiClient<{ success: boolean; data: DecodedStudentQr }>("/users/qr/decode", {
+    method: "POST",
+    body: { qrCode },
+  });
+  return result.data;
+}
+
+function buildBlockedQuery(query: BlockedStudentQuery): string {
+  const params = new URLSearchParams();
+  if (query.page !== undefined) params.set("page", String(query.page));
+  if (query.perPage !== undefined) params.set("perPage", String(query.perPage));
+  if (query.search?.trim()) params.set("search", query.search.trim());
+  if (query.includeExpired) params.set("includeExpired", "true");
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+/** GET /users/blocked — bloqueios manuais de todos os cursos (base de dados local). */
+export function fetchBlockedStudents(query: BlockedStudentQuery = {}): Promise<BlockedStudentsResponse> {
+  return apiClient<BlockedStudentsResponse>(`/users/blocked${buildBlockedQuery(query)}`);
+}
+
+/** Percorre todas as páginas de GET /users/blocked (sem limite de débito: não vai ao Intra). */
+export async function fetchAllBlockedStudents(
+  query: Omit<BlockedStudentQuery, "page" | "perPage"> = {},
+): Promise<BlockedStudentsResponse["data"]> {
+  const first = await fetchBlockedStudents({ ...query, page: 1, perPage: FETCH_ALL_PER_PAGE });
+  const totalPages = first.pagination?.totalPages ?? 1;
+  const remaining = Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => index + 2);
+  const rest = await Promise.all(
+    remaining.map(
+      async (page) => (await fetchBlockedStudents({ ...query, page, perPage: FETCH_ALL_PER_PAGE })).data,
+    ),
+  );
+  return [...first.data, ...rest.flat()];
 }
 
 /** PATCH /users/:userId/unblock — remove a restrição de acesso. */

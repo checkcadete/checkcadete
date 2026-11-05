@@ -15,21 +15,28 @@ import {
   RuleStateBadge,
   SafetyLimitAlert,
   errorMessage,
+  useCanManagePace,
 } from "@/components/pace/PaceShared";
 import { PaceRuleFormModal } from "@/components/pace/PaceRuleFormModal";
 import {
   evaluatePaceNow,
-  fetchPaceRulePreview,
+  fetchPaceRule,
   fetchPaceRules,
   updatePaceRule,
 } from "@/lib/pace/client";
-import { describeEnforcement, formatCohort, formatLuanda } from "@/lib/pace/format";
+import {
+  describeEnforcement,
+  evaluationFailed,
+  formatCohort,
+  formatLuanda,
+} from "@/lib/pace/format";
 import type { EnforcementSummary, PaceRule } from "@/lib/pace/types";
 
 type ToastState = { title: string; message?: string; variant: "success" | "error" | "warning" };
 
 export default function PaceRulesPage() {
   const router = useRouter();
+  const canManage = useCanManagePace();
   const [rules, setRules] = useState<PaceRule[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -38,7 +45,7 @@ export default function PaceRulesPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
 
   const [ruleToDisable, setRuleToDisable] = useState<PaceRule | null>(null);
-  /** Suspensos pela regra a desactivar; null enquanto o relatório carrega. */
+  /** Suspensos pela regra a desactivar; null enquanto carrega, -1 se falhar. */
   const [disableImpact, setDisableImpact] = useState<number | null>(null);
   const [busyRuleId, setBusyRuleId] = useState<string | null>(null);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -77,8 +84,9 @@ export default function PaceRulesPage() {
     setRuleToDisable(rule);
     setDisableImpact(null);
     try {
-      const preview = await fetchPaceRulePreview(rule.id);
-      setDisableImpact(preview.wouldSuspend.filter((s) => s.currentlySuspended).length);
+      // Contagem directa (suspendedByRuleId), sem calcular o relatório completo.
+      const detail = await fetchPaceRule(rule.id);
+      setDisableImpact(detail.counts.suspended);
     } catch {
       setDisableImpact(-1);
     }
@@ -91,14 +99,21 @@ export default function PaceRulesPage() {
       const result = await updatePaceRule(ruleToDisable.id, { active: false });
       setRuleToDisable(null);
       setLastSummary(result.enforcement ?? null);
-      setToast({
-        title: "Regra desactivada.",
-        message: describeEnforcement(result.enforcement),
-        variant: "success",
-      });
+      setToast(
+        evaluationFailed(result)
+          ? { title: "Regra desactivada.", message: result.message, variant: "warning" }
+          : {
+              title: "Regra desactivada.",
+              message: describeEnforcement(result.enforcement),
+              variant: "success",
+            },
+      );
       await loadRules();
     } catch (error) {
       setToast({ title: errorMessage(error, "Não foi possível desactivar."), variant: "error" });
+      // O backend garante que um erro (ex.: 409 "avaliação em curso") não altera a regra;
+      // recarregar é inofensivo e mostra sempre o estado actual.
+      void loadRules();
     } finally {
       setBusyRuleId(null);
     }
@@ -142,6 +157,7 @@ export default function PaceRulesPage() {
         title="Regras de pace"
         description="Cada regra suspende as refeições dos estudantes de uma turma cujo pace esteja acima do limite, a partir do prazo. O login continua a funcionar."
         actions={
+          canManage && (
           <>
             <Button
               variant="ghost"
@@ -166,6 +182,7 @@ export default function PaceRulesPage() {
               Nova regra
             </Button>
           </>
+          )
         }
       />
 
@@ -263,14 +280,14 @@ export default function PaceRulesPage() {
                           onClick={() => router.push(`/backoffice/pace/regras/${rule.id}`)}
                           title="Ver relatório"
                         />
-                        {isEnforced ? (
+                        {!canManage ? null : isEnforced ? (
                           <Tooltip content="Passe a regra para simulação para a poder alterar">
                             <span>{editButton}</span>
                           </Tooltip>
                         ) : (
                           editButton
                         )}
-                        {rule.active ? (
+                        {!canManage ? null : rule.active ? (
                           <Button
                             variant="ghost"
                             size="sm"

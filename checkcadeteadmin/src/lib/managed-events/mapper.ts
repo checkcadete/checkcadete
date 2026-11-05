@@ -11,10 +11,12 @@
 // um evento marcado para as 09:00 em Luanda aparecer às 08:00 no ecrã.
 // ---------------------------------------------------------------------------
 
-import type { EventoEstado, GestaoEvento, GestaoParticipante } from "@/lib/mock-gestao-eventos";
 import type {
   CreateManagedEventPayload,
   CreateParticipantPayload,
+  EventoEstado,
+  GestaoEvento,
+  GestaoParticipante,
   ManagedEvent,
   ManagedEventParticipant,
   ManagedEventStatus,
@@ -123,6 +125,8 @@ export function paraGestaoParticipante(p: ManagedEventParticipant): GestaoPartic
   return {
     id: p.id,
     eventoId: p.managedEventId,
+    tipo: p.type,
+    userId: p.userId,
     nome: p.name,
     email: p.email ?? "",
     telefone: p.phone ?? "",
@@ -144,10 +148,7 @@ export interface CamposDoParticipante {
   categoria: string;
 }
 
-/**
- * Tudo o que o formulário cria é `EXTERNAL`: inscrever um estudante exige o
- * `userId` do utilizador local, que este formulário não recolhe.
- */
+/** Convidado externo: tudo o que o formulário recolhe vai tal como está. */
 export function paraPayloadDeParticipante(form: CamposDoParticipante): CreateParticipantPayload {
   const opcional = (valor: string) => (valor.trim() ? valor.trim() : undefined);
   return {
@@ -157,6 +158,38 @@ export function paraPayloadDeParticipante(form: CamposDoParticipante): CreatePar
     ...(opcional(form.email) ? { email: form.email.trim() } : {}),
     ...(opcional(form.telefone) ? { phone: form.telefone.trim() } : {}),
     ...(opcional(form.instituicao) ? { institution: form.instituicao.trim() } : {}),
+    ...(opcional(form.cargo) ? { role: form.cargo.trim() } : {}),
+  };
+}
+
+/** O cadete escolhido na pesquisa — só o que é preciso para o inscrever. */
+export interface CadeteSelecionado {
+  /** ID do utilizador local (cuid). Sem ele a API não aceita a inscrição. */
+  id: string;
+  login: string;
+  displayName: string;
+  email?: string | null;
+}
+
+/**
+ * Cadete (`STUDENT`): a API exige o `userId` do utilizador local e valida-o
+ * (bloqueio, PACE, inscrição repetida). Nome e email vêm da conta do cadete;
+ * do formulário só se aproveitam categoria, cargo e telefone.
+ */
+export function paraPayloadDeEstudante(
+  cadete: CadeteSelecionado,
+  form: Pick<CamposDoParticipante, "telefone" | "cargo" | "categoria">,
+): CreateParticipantPayload {
+  const opcional = (valor: string) => (valor.trim() ? valor.trim() : undefined);
+  const email = cadete.email?.trim();
+  return {
+    type: "STUDENT",
+    userId: cadete.id,
+    name: (cadete.displayName || cadete.login).trim(),
+    category: form.categoria,
+    institution: "42 Luanda",
+    ...(email ? { email } : {}),
+    ...(opcional(form.telefone) ? { phone: form.telefone.trim() } : {}),
     ...(opcional(form.cargo) ? { role: form.cargo.trim() } : {}),
   };
 }

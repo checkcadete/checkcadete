@@ -1,9 +1,10 @@
-import { apiClient } from "@/lib/http/client";
+import { apiClient, ensureSession } from "@/lib/http/client";
 import type {
   AppNotification,
   NotificationListQuery,
   NotificationListResponse,
   NotificationSettings,
+  PushTestResult,
   UpdateNotificationSettingsInput,
 } from "./types";
 
@@ -40,7 +41,7 @@ export async function fetchNotifications(
     total: res?.pagination?.total ?? (Array.isArray(res?.data) ? res.data.length : 0),
     unreadCount: typeof res?.unreadCount === "number" ? res.unreadCount : 0,
     page: res?.pagination?.page ?? 1,
-    perPage: res?.pagination?.perPage ?? 25,
+    perPage: res?.pagination?.perPage ?? query.perPage ?? 20,
     totalPages: res?.pagination?.totalPages ?? 1,
   };
 }
@@ -76,51 +77,126 @@ export async function fetchNotificationSettings(): Promise<NotificationSettings>
   return res.data;
 }
 
+/** Devolve a mensagem da API ("Preferências guardadas."). */
 export async function updateNotificationSettings(
   dto: UpdateNotificationSettingsInput,
-): Promise<void> {
-  await apiClient<void>("/notifications/settings", {
+): Promise<string | undefined> {
+  const res = await apiClient<{ success: boolean; message?: string }>("/notifications/settings", {
     method: "PUT",
     body: dto,
   });
+  return res?.message;
 }
 
-export async function sendTestPush(): Promise<void> {
-  await apiClient<void>("/notifications/push/test", {
-    method: "POST",
-    body: { app: APP_ID },
-  });
+/** Resultado do envio por dispositivo registado (enviados, removidos por já não existirem, falhados). */
+export async function sendTestPush(): Promise<PushTestResult> {
+  const res = await apiClient<{ success: boolean; data: PushTestResult }>(
+    "/notifications/push/test",
+    {
+      method: "POST",
+      body: { app: APP_ID },
+    },
+  );
+  return res.data;
+}
+
+const STREAM_RETRY_BASE_MS = 1_000;
+const STREAM_RETRY_MAX_MS = 30_000;
+
+export interface NotificationsStreamOptions {
+  /** Cada falha/fecho da ligação (inclui o fecho normal quando o access token expira). */
+  onError?: (err: Event) => void;
+  /** A sessão terminou (o refresh foi recusado): o stream pára e não volta a ligar. */
+  onSessionExpired?: () => void;
+  /** A ligação voltou depois de uma falha — útil para recuperar o que chegou entretanto. */
+  onReconnect?: () => void;
 }
 
 /**
- * Cria a ligação SSE com /api/v1/notifications/stream?app=ADMIN
- * Retorna uma função de limpeza para fechar a ligação.
+ * Cria a ligação SSE com /api/v1/notifications/stream?app=ADMIN e mantém-na viva.
+ *
+ * O EventSource não renova a sessão: a API só autentica ao abrir a ligação e fecha-a quando
+ * o access token (15 min) expira. Em qualquer erro fechamos a ligação, confirmamos/renovamos
+ * a sessão com o refresh partilhado do cliente HTTP (ensureSession) e voltamos a ligar com
+ * backoff exponencial. Pára quando a sessão acaba ou quando a função de limpeza é chamada
+ * (desmontagem / logout).
  */
 export function subscribeToNotificationsStream(
   onNotification: (notification: AppNotification) => void,
-  onError?: (err: Event) => void,
+  options: NotificationsStreamOptions = {},
 ): () => void {
   if (typeof window === "undefined" || !("EventSource" in window)) {
     return () => {};
   }
 
   const streamUrl = `/api/v1/notifications/stream?app=${APP_ID}`;
-  const source = new EventSource(streamUrl, { withCredentials: true });
+  let source: EventSource | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let failures = 0;
+  let stopped = false;
+  let hasConnected = false;
 
-  source.addEventListener("notification", (e: MessageEvent) => {
+  const handleNotification = (e: MessageEvent) => {
     try {
       const data: AppNotification = JSON.parse(e.data);
       onNotification(data);
     } catch (err) {
       console.warn("Failed to parse incoming notification SSE:", err);
     }
-  });
-
-  source.onerror = (err) => {
-    onError?.(err);
   };
 
+  const scheduleReconnect = () => {
+    if (stopped) return;
+    const backoff = Math.min(STREAM_RETRY_MAX_MS, STREAM_RETRY_BASE_MS * 2 ** failures);
+    failures += 1;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      void reconnect();
+    }, backoff + Math.random() * 1_000);
+  };
+
+  const reconnect = async () => {
+    if (stopped) return;
+    const session = await ensureSession();
+    if (stopped) return;
+
+    if (session === "valid") {
+      connect();
+    } else if (session === "expired") {
+      stopped = true;
+      options.onSessionExpired?.();
+    } else {
+      scheduleReconnect();
+    }
+  };
+
+  function connect() {
+    if (stopped) return;
+    const current = new EventSource(streamUrl, { withCredentials: true });
+    source = current;
+
+    current.onopen = () => {
+      failures = 0;
+      if (hasConnected) options.onReconnect?.();
+      hasConnected = true;
+    };
+    current.addEventListener("notification", handleNotification);
+    current.onerror = (err) => {
+      // Fechamos já: sem isto o browser religava sozinho com o cookie expirado (401) e desistia.
+      current.close();
+      if (source === current) source = null;
+      options.onError?.(err);
+      scheduleReconnect();
+    };
+  }
+
+  connect();
+
   return () => {
-    source.close();
+    stopped = true;
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+    source?.close();
+    source = null;
   };
 }

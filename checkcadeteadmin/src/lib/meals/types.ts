@@ -31,6 +31,7 @@ export interface Meal {
 
 export interface MealQuery {
   cursusId?: number;
+  type?: MealType;
   page?: number;
   perPage?: number;
 }
@@ -52,16 +53,6 @@ export interface MealReceptionStudent {
   login: string;
   displayName: string;
   imageUrl: string | null;
-  /** Só na resposta do registo. null quando não há dados de pace. */
-  pace?: MealReceptionPace | null;
-}
-
-export interface MealReceptionPace {
-  pace: number | null;
-  milestone: number | null;
-  isFrozen: boolean;
-  exempt: boolean;
-  paceUpdatedAt: string | null;
 }
 
 export interface MealReception {
@@ -70,11 +61,40 @@ export interface MealReception {
   student: MealReceptionStudent;
 }
 
-/** Dados descodificados do QR Code do estudante, enviados para o registo da recepção. */
+/**
+ * Corpo de POST /meals/:mealId/receptions: o texto lido do QR Code, sem
+ * alterações. O backend decifra-o e valida campus e curso (a chave nunca vem
+ * para o browser).
+ */
 export interface MealReceptionQrPayload {
-  intraId: number;
-  campusId: number;
-  cursusId: number;
+  qrCode: string;
+}
+
+/** `code` das recusas de POST /meals/:mealId/receptions. */
+export type MealReceptionRejectionCode =
+  | "INVALID_QR"
+  | "MEAL_NOT_FOUND"
+  | "STUDENT_NOT_FOUND"
+  | "CAMPUS_MISMATCH"
+  | "CURSUS_MISMATCH"
+  | "BLOCKED"
+  | "BENEFIT_RESTRICTED"
+  | "ALREADY_RECEIVED";
+
+/** Corpo de erro de POST /meals/:mealId/receptions (para além de `message`). */
+export interface MealReceptionRejection {
+  code?: MealReceptionRejectionCode;
+  alreadyReceived?: boolean;
+  /** Hora do primeiro levantamento (só em ALREADY_RECEIVED). */
+  receivedAt?: string | null;
+  /** Quem foi lido, quando o servidor o identificou (login/nome podem faltar). */
+  student?: {
+    id?: string;
+    intraId: number;
+    login: string | null;
+    displayName: string | null;
+    imageUrl: string | null;
+  };
 }
 
 export interface MealReceptionResult {
@@ -91,6 +111,7 @@ export interface MealReceptionResult {
 
 export interface MealReviewUser {
   id: string;
+  login: string;
   displayName: string;
   imageUrl: string | null;
 }
@@ -99,6 +120,7 @@ export interface MealReview {
   id: string;
   rating: number;
   comment: string | null;
+  isAnonymous: boolean;
   createdAt: string;
   /** null quando a avaliação foi feita de forma anónima. */
   user: MealReviewUser | null;

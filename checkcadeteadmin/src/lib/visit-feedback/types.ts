@@ -7,6 +7,8 @@
 // respostas de hora a hora — este ficheiro descreve o que ele devolve.
 // ---------------------------------------------------------------------------
 
+import type { ManagedEventStatus } from "@/lib/managed-events/types";
+
 export interface Pagination {
   page: number;
   perPage: number;
@@ -113,9 +115,15 @@ export interface VisitFeedbackQuery extends VisitFeedbackFilter {
   perPage?: number;
   sortBy?: "submittedAt" | "notaGeral" | "recomendacaoNps" | "nomeEmpresa";
   sortOrder?: "asc" | "desc";
+  /**
+   * `"details"` faz cada linha trazer todos os campos do formulário
+   * (`VisitFeedbackWithDetails`), dispensando um `GET /visit-feedback/:id`
+   * por avaliação.
+   */
+  include?: "details";
 }
 
-/** Linha da listagem — sem textos livres nem as notas detalhadas. */
+/** Linha da listagem por omissão — sem textos livres nem as notas detalhadas. */
 export interface VisitFeedbackListItem {
   id: string;
   inviteId: string | null;
@@ -200,6 +208,61 @@ export interface VisitFeedbackDetail extends Omit<VisitFeedbackListItem, "manage
     expiresAt: string;
     usedAt: string | null;
   } | null;
+}
+
+/**
+ * Linha da listagem com `include=details`: todos os campos do formulário, mas
+ * sem o participante nem o convite (esses só vêm em `GET /visit-feedback/:id`).
+ */
+export type VisitFeedbackWithDetails = Omit<
+  VisitFeedbackDetail,
+  "managedEvent" | "managedEventParticipant" | "invite"
+> & {
+  managedEvent: VisitFeedbackListItem["managedEvent"];
+};
+
+export interface VisitFeedbackWithDetailsListResponse {
+  data: VisitFeedbackWithDetails[];
+  pagination: Pagination;
+}
+
+/* ==========================================================================
+   EVENTOS DO PAINEL (GET /visit-feedback/events)
+   ========================================================================== */
+
+/**
+ * Evento gerido tal como o painel do 42Ping o vê. Vem de
+ * `GET /visit-feedback/events`, que só exige VISIT_FEEDBACK — quem vê as
+ * avaliações não precisa de acesso à gestão de eventos.
+ */
+export interface VisitFeedbackEvent {
+  id: string;
+  name: string;
+  type: string;
+  date: string;
+  location: string;
+  organizer: string;
+  status: ManagedEventStatus;
+  /** Avaliações associadas ao evento (independente dos filtros do painel). */
+  feedbackCount: number;
+}
+
+/** Os mesmos filtros de `GET /managed-events`. */
+export interface VisitFeedbackEventQuery {
+  page?: number;
+  perPage?: number;
+  /** Nome, organização ou local. */
+  search?: string;
+  status?: ManagedEventStatus;
+  type?: string;
+  /** ISO 8601. */
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface VisitFeedbackEventListResponse {
+  data: VisitFeedbackEvent[];
+  pagination: Pagination;
 }
 
 /** Taxa de resposta aos links — só depende do `managedEventId`. */

@@ -27,6 +27,15 @@ import type {
 } from "@/lib/access/types";
 import type { PermissionLevel, PermissionArea } from "@/lib/auth/types";
 
+const LEVEL_LABELS: Record<string, string> = { VIEW: "Ver", MANAGE: "Gerir" };
+const ROLE_LABELS: Record<string, string> = {
+  STUDENT: "Estudante",
+  STAFF: "Staff",
+  ADMIN: "Administrador",
+};
+const levelLabel = (level: string) => LEVEL_LABELS[level] ?? level;
+const roleLabel = (role: string) => ROLE_LABELS[role] ?? role;
+
 interface ToastState {
   title: string;
   message?: string;
@@ -121,17 +130,18 @@ export default function AccessControlPage() {
     }
   }, []);
 
-  // Initial load
+  // Initial load (a lista de staff é carregada pelo efeito da pesquisa abaixo)
   useEffect(() => {
     void loadCatalog();
-    void loadStaff();
-  }, [loadCatalog, loadStaff]);
+  }, [loadCatalog]);
 
-  // Tab change
+  // Tab change / filtro de auditoria (com debounce, para não pedir a cada tecla)
   useEffect(() => {
-    if (activeTab === "audit") {
+    if (activeTab !== "audit") return;
+    const timer = setTimeout(() => {
       void loadAudit(1, auditLoginFilter);
-    }
+    }, 300);
+    return () => clearTimeout(timer);
   }, [activeTab, loadAudit, auditLoginFilter]);
 
   // Debounced search for staff
@@ -251,9 +261,11 @@ export default function AccessControlPage() {
   // Diff comparison helper for audit log
   const renderAuditDiff = (entry: AccessAuditEntry) => {
     if (entry.action === "ROLE_CHANGED") {
-      const beforeRole = (entry.before as Record<string, string>)?.role || "—";
-      const afterRole = (entry.after as Record<string, string>)?.role || "—";
-      const isPromote = afterRole === "ADMIN";
+      const beforeRaw = (entry.before as Record<string, string> | null)?.role;
+      const afterRaw = (entry.after as Record<string, string> | null)?.role;
+      const beforeRole = beforeRaw ? roleLabel(beforeRaw) : "—";
+      const afterRole = afterRaw ? roleLabel(afterRaw) : "—";
+      const isPromote = afterRaw === "ADMIN";
       return (
         <div className="flex items-center gap-2 text-xs font-mono">
           <span className="text-text-muted">Papel:</span>
@@ -290,7 +302,7 @@ export default function AccessControlPage() {
                   key={key}
                   className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-emerald-400 border border-emerald-500/20"
                 >
-                  <span className="font-bold">{areaLabel}:</span> +{a}
+                  <span className="font-bold">{areaLabel}:</span> +{levelLabel(a)}
                 </span>
               );
             }
@@ -301,7 +313,7 @@ export default function AccessControlPage() {
                   key={key}
                   className="inline-flex items-center gap-1 rounded bg-red-500/10 px-2 py-0.5 text-red-400 border border-red-500/20"
                 >
-                  <span className="font-bold">{areaLabel}:</span> removido ({b})
+                  <span className="font-bold">{areaLabel}:</span> removido ({levelLabel(b)})
                 </span>
               );
             }
@@ -311,7 +323,7 @@ export default function AccessControlPage() {
                 key={key}
                 className="inline-flex items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-amber-400 border border-amber-500/20"
               >
-                <span className="font-bold">{areaLabel}:</span> {b} → {a}
+                <span className="font-bold">{areaLabel}:</span> {levelLabel(b)} → {levelLabel(a)}
               </span>
             );
           })}
@@ -579,7 +591,7 @@ export default function AccessControlPage() {
                                     >
                                       <span>{label}</span>
                                       <span className="text-[9px] opacity-75 font-mono uppercase">
-                                        ({level})
+                                        ({levelLabel(level)})
                                       </span>
                                     </span>
                                   );
@@ -618,6 +630,7 @@ export default function AccessControlPage() {
                                       variant="primary"
                                       iconLeft="Key"
                                       onClick={() => handleOpenEditPermissions(staff)}
+                                      disabled={isSelf || !catalog}
                                     >
                                       Permissões
                                     </Button>
@@ -626,6 +639,7 @@ export default function AccessControlPage() {
                                       variant="secondary"
                                       iconLeft="ShieldCheck"
                                       onClick={() => handleOpenRoleModal(staff, "ADMIN")}
+                                      disabled={isSelf}
                                     >
                                       Promover a Admin
                                     </Button>

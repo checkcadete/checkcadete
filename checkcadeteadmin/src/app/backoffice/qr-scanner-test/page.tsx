@@ -2,89 +2,66 @@
 
 import { useState } from "react";
 import { QrScannerScreen, type QrScanFeedback } from "@/components/ui/QrScannerScreen";
-import { decodeLegacyQr, type LegacyQrPayload } from "@/lib/legacy-qr";
+import { decodeStudentQr } from "@/lib/users/client";
+import type { DecodedStudentQr } from "@/lib/users/types";
+import { ApiError } from "@/lib/http/errors";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
 import Link from "next/link";
 
+/**
+ * Teste do leitor: o texto lido é enviado ao backend (POST /users/qr/decode),
+ * que o decifra e valida. O browser não tem a chave dos QR Codes, por isso
+ * esta página nunca decifra nada sozinha — mostra o que o servidor devolveu e
+ * o texto lido, tal como veio da câmara.
+ */
+interface ScanEntry {
+  timestamp: Date;
+  raw: string;
+  student: DecodedStudentQr | null;
+  error: string | null;
+}
+
 export default function QrScannerTestPage() {
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [scanFeedback, setScanFeedback] = useState<QrScanFeedback | null>(null);
-  const [scannedPayload, setScannedPayload] = useState<LegacyQrPayload | null>(null);
-  const [scanHistory, setScanHistory] = useState<
-    Array<{
-      timestamp: Date;
-      payload: LegacyQrPayload | null;
-      raw: string;
-    }>
-  >([]);
+  const [lastScan, setLastScan] = useState<ScanEntry | null>(null);
+  const [scanHistory, setScanHistory] = useState<ScanEntry[]>([]);
 
-  const handleScan = (rawValue: string) => {
-    const payload = decodeLegacyQr(rawValue);
+  const handleScan = async (rawValue: string) => {
+    const raw = rawValue.trim();
+    let entry: ScanEntry;
 
-    setScannedPayload(payload);
-
-    setScanHistory((prev) => [
-      { timestamp: new Date(), payload, raw: rawValue },
-      ...prev.slice(0, 9), // Manter apenas os últimos 10
-    ]);
-
-    if (!payload) {
+    try {
+      const student = await decodeStudentQr(raw);
+      entry = { timestamp: new Date(), raw, student, error: null };
+      setScanFeedback({
+        tone: "success",
+        title: "QR Code válido",
+        message: `Utilizador: ${student.displayName} (@${student.login})`,
+      });
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : "Sem ligação ao servidor. Verifique a internet e volte a ler o QR Code.";
+      entry = { timestamp: new Date(), raw, student: null, error: message };
       setScanFeedback({
         tone: "error",
-        title: "QR Code inválido",
-        message: "Código não reconhecido pelo CheckCadete.",
+        title: error instanceof ApiError && error.status === 400 ? "QR Code inválido" : "Não foi possível validar",
+        message,
       });
-      return;
     }
 
-    let message = "";
-    switch (payload.type) {
-      case "user":
-        message = `Utilizador: ${payload.displayName} (@${payload.login})`;
-        break;
-      case "event":
-        message = `Evento ID: ${payload.eventId}, Staff ID: ${payload.staffId}`;
-        break;
-      case "meal":
-        message = `Refeição ID: ${payload.mealId}, Staff ID: ${payload.staffId}`;
-        break;
-    }
-
-    setScanFeedback({
-      tone: "success",
-      title: "QR Code lido",
-      message,
-    });
+    setLastScan(entry);
+    setScanHistory((prev) => [entry, ...prev.slice(0, 9)]); // Manter apenas os últimos 10
   };
 
   const handleCloseScannerModal = () => {
     setIsScannerOpen(false);
     setScanFeedback(null);
-  };
-
-  const getPayloadTypeLabel = (type: LegacyQrPayload["type"]) => {
-    switch (type) {
-      case "user":
-        return "Utilizador";
-      case "event":
-        return "Evento";
-      case "meal":
-        return "Refeição";
-    }
-  };
-
-  const getPayloadTypeColor = (type: LegacyQrPayload["type"]) => {
-    switch (type) {
-      case "user":
-        return "success";
-      case "event":
-        return "info";
-      case "meal":
-        return "warning";
-    }
   };
 
   return (
@@ -120,8 +97,8 @@ export default function QrScannerTestPage() {
               Scanner de QR Code
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
-              Teste a leitura de QR codes gerados pela app CheckCadete antiga (utilizador, evento e
-              refeição).
+              Teste a leitura da credencial CheckCadete de um estudante. A validação é feita pelo
+              servidor; nada é registado.
             </p>
           </div>
           <Button
@@ -130,7 +107,7 @@ export default function QrScannerTestPage() {
             iconLeft="Camera"
             onClick={() => {
               setScanFeedback(null);
-              setScannedPayload(null);
+              setLastScan(null);
               setIsScannerOpen(true);
             }}
             className="shrink-0"
@@ -141,99 +118,50 @@ export default function QrScannerTestPage() {
       </div>
 
       {/* Resultado da Última Leitura */}
-      {scannedPayload && (
+      {lastScan && (
         <Card elevation="md" radius="lg" cutCorner>
           <CardHeader>
             <CardTitle>ÚLTIMO QR CODE LIDO</CardTitle>
-            <CardDescription>Detalhes do payload decodificado.</CardDescription>
+            <CardDescription>Resposta do servidor e texto lido pela câmara.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
-                <Badge variant={getPayloadTypeColor(scannedPayload.type)} size="sm">
-                  {getPayloadTypeLabel(scannedPayload.type)}
+                <Badge variant={lastScan.student ? "success" : "error"} size="sm">
+                  {lastScan.student ? "Estudante" : "Inválido"}
                 </Badge>
                 <span className="text-text-muted text-sm">
-                  Lido às {new Date().toLocaleTimeString("pt-BR")}
+                  Lido às {lastScan.timestamp.toLocaleTimeString("pt-PT")}
                 </span>
               </div>
 
-              {scannedPayload.type === "user" && (
+              {lastScan.student ? (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Nome
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.displayName}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Login
-                    </p>
-                    <p className="text-text-primary font-bold break-all">@{scannedPayload.login}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      ID Intra
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.intraId}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Cursus ID
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.cursusId}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Campus ID
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.campusId}</p>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      URL da Imagem
-                    </p>
-                    <p className="text-text-primary truncate font-bold">
-                      {scannedPayload.imageUrl || "—"}
-                    </p>
-                  </div>
+                  {[
+                    ["Nome", lastScan.student.displayName],
+                    ["Login", `@${lastScan.student.login}`],
+                    ["ID Intra", String(lastScan.student.intraId)],
+                    ["Cursus ID", String(lastScan.student.cursusId)],
+                    ["Campus ID", String(lastScan.student.campusId)],
+                  ].map(([label, value]) => (
+                    <div key={label} className="min-w-0">
+                      <p className="text-text-muted text-xs font-black tracking-wider uppercase">
+                        {label}
+                      </p>
+                      <p className="text-text-primary font-bold break-all">{value}</p>
+                    </div>
+                  ))}
                 </div>
+              ) : (
+                <p className="text-sm font-bold text-red-400">{lastScan.error}</p>
               )}
 
-              {scannedPayload.type === "event" && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Event ID
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.eventId}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Staff ID
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.staffId}</p>
-                  </div>
-                </div>
-              )}
-
-              {scannedPayload.type === "meal" && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Meal ID
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.mealId}</p>
-                  </div>
-                  <div>
-                    <p className="text-text-muted text-xs font-black tracking-wider uppercase">
-                      Staff ID
-                    </p>
-                    <p className="text-text-primary font-bold">{scannedPayload.staffId}</p>
-                  </div>
-                </div>
-              )}
+              <div className="min-w-0">
+                <p className="text-text-muted text-xs font-black tracking-wider uppercase">
+                  Texto lido ({lastScan.raw.length} caracteres)
+                </p>
+                <p className="text-text-secondary font-mono text-xs break-all">{lastScan.raw || "—"}</p>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -254,14 +182,11 @@ export default function QrScannerTestPage() {
                   className="border-border flex items-center justify-between gap-3 border-b p-3 last:border-b-0"
                 >
                   <div className="flex shrink-0 items-center gap-3">
-                    <Badge
-                      variant={entry.payload ? getPayloadTypeColor(entry.payload.type) : "error"}
-                      size="sm"
-                    >
-                      {entry.payload ? getPayloadTypeLabel(entry.payload.type) : "Inválido"}
+                    <Badge variant={entry.student ? "success" : "error"} size="sm">
+                      {entry.student ? `@${entry.student.login}` : "Inválido"}
                     </Badge>
                     <span className="text-text-secondary text-sm">
-                      {entry.timestamp.toLocaleTimeString("pt-BR")}
+                      {entry.timestamp.toLocaleTimeString("pt-PT")}
                     </span>
                   </div>
                   <span className="text-text-muted max-w-[200px] min-w-0 truncate font-mono text-xs">
@@ -292,15 +217,15 @@ export default function QrScannerTestPage() {
             <div className="flex items-start gap-3">
               <Icon name="Scan" size="sm" className="mt-0.5 text-[#14E8C4]" />
               <p className="text-text-secondary">
-                Aponte a câmara para um QR code gerado pela app CheckCadete. O scanner aceita QR
-                codes de utilizador, evento e refeição.
+                Aponte a câmara para o QR Code de credencial de um estudante (app CheckCadete ou
+                PDF da turma).
               </p>
             </div>
             <div className="flex items-start gap-3">
               <Icon name="CheckCircle2" size="sm" className="mt-0.5 text-[#14E8C4]" />
               <p className="text-text-secondary">
-                O payload será decodificado automaticamente e os detalhes serão exibidos acima. O
-                histórico mantém as últimas 10 leituras.
+                O texto lido é validado pelo servidor e o resultado aparece acima. O histórico
+                mantém as últimas 10 leituras.
               </p>
             </div>
           </div>

@@ -27,7 +27,7 @@ export function attendanceDetails(
 /** Hora curta (HH:MM) para os cartões do scanner. */
 export function formatScanTime(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Luanda" });
 }
 
 /** O backend só conhece quem já entrou uma vez no CheckCadete (404 no scan). */
@@ -52,7 +52,8 @@ export function unexpectedScanFeedback(error: unknown, person?: QrScanPerson): Q
       return {
         tone: "error",
         title: "Sem permissão",
-        message: "A sua conta não tem permissão para fazer este registo.",
+        // O RolesGuard explica qual a permissão em falta (ex.: gerir "Refeições").
+        message: error.message || "A sua conta não tem permissão para fazer este registo.",
         person,
       };
     }

@@ -63,12 +63,111 @@ export function todayLuanda(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Luanda" }).format(new Date());
 }
 
+/** Fuso por omissão da PlayStation (igual ao valor por defeito de settings.timezone na API). */
+export const DEFAULT_PS_TIME_ZONE = "Africa/Luanda";
+
+// Africa/Luanda é UTC+1 todo o ano (sem horário de Verão)
+const DEFAULT_OFFSET_MIN = 60;
+
 /**
- * Junta uma data (YYYY-MM-DD) e hora (HH:mm) para envio à API com o fuso +01:00.
+ * Diferença (em minutos) entre a hora local do fuso e UTC no instante indicado.
+ * Lança RangeError se o fuso for inválido.
  */
-export function toApiDateTime(date: string, time: string): string {
+function zoneOffsetMinutes(utcMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(utcMs));
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const localAsUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+    get("second"),
+  );
+  return Math.round((localAsUtc - utcMs) / 60_000);
+}
+
+function formatOffset(offsetMin: number): string {
+  const sign = offsetMin < 0 ? "-" : "+";
+  const abs = Math.abs(offsetMin);
+  const hh = String(Math.floor(abs / 60)).padStart(2, "0");
+  const mm = String(abs % 60).padStart(2, "0");
+  return `${sign}${hh}:${mm}`;
+}
+
+/**
+ * Junta uma data (YYYY-MM-DD) e hora (HH:mm[:ss]) de parede no fuso indicado (por omissão,
+ * Africa/Luanda) e devolve-as em ISO 8601 com o desvio correcto, como a API exige
+ * (ex.: "2026-10-12T08:00:00+01:00"). O desvio é calculado com Intl para essa data concreta,
+ * pelo que respeita fusos com horário de Verão. Um fuso inválido recai em Africa/Luanda.
+ */
+export function toApiDateTime(
+  date: string,
+  time: string,
+  timeZone: string = DEFAULT_PS_TIME_ZONE,
+): string {
   const cleanTime = time.length === 5 ? `${time}:00` : time;
-  return `${date}T${cleanTime}+01:00`;
+  const [year, month, day] = date.split("-").map(Number);
+  const [hour, minute, second] = cleanTime.split(":").map(Number);
+  // A hora de parede lida como se fosse UTC; o desvio converte-a no instante real
+  const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute, second || 0);
+
+  const offsetFor = (zone: string) => {
+    // Duas passagens: o desvio no instante aproximado e, depois, no instante corrigido
+    // (só difere perto de uma mudança de hora)
+    const first = zoneOffsetMinutes(wallAsUtc, zone);
+    return zoneOffsetMinutes(wallAsUtc - first * 60_000, zone);
+  };
+
+  let offsetMin = DEFAULT_OFFSET_MIN;
+  try {
+    offsetMin = offsetFor(timeZone || DEFAULT_PS_TIME_ZONE);
+  } catch {
+    try {
+      offsetMin = offsetFor(DEFAULT_PS_TIME_ZONE);
+    } catch {
+      offsetMin = DEFAULT_OFFSET_MIN;
+    }
+  }
+
+  return `${date}T${cleanTime}${formatOffset(offsetMin)}`;
+}
+
+/** Mesmo formato de login que a API valida (LOGIN em common.dto.ts). */
+const LOGIN_PATTERN = /^[a-z0-9_-]{1,40}$/i;
+
+export function isValidLogin(login: string): boolean {
+  return LOGIN_PATTERN.test(login);
+}
+
+export const INVALID_LOGIN_MESSAGE = "Login inválido: use só letras, números, \"-\" ou \"_\".";
+
+/**
+ * Opções de prolongamento (Art. 4.º-f): múltiplos de slotStepMin até ao que resta de
+ * maxExtensionMin, descontando o que a sessão já foi prolongada.
+ */
+export function extensionOptions(
+  slotStepMin: number,
+  maxExtensionMin: number,
+  alreadyExtendedMin: number = 0,
+): number[] {
+  const step = Math.max(1, Math.floor(slotStepMin));
+  const remaining = Math.max(0, maxExtensionMin - alreadyExtendedMin);
+  const options: number[] = [];
+  for (let minutes = step; minutes <= remaining; minutes += step) {
+    options.push(minutes);
+  }
+  return options;
 }
 
 /**

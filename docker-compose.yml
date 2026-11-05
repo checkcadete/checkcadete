@@ -175,9 +175,7 @@ services:
         # Vazio = o browser usa /api/v1 no próprio domínio do admin (proxy).
         NEXT_PUBLIC_API_URL: ''
         NEXT_PUBLIC_APP_URL: ${ADMIN_FRONTEND_URL:-https://admincheckcadete.42luanda.com}
-        NEXT_PUBLIC_CADET_APP_URL: ${APP_FRONTEND_URL:-https://checkcadete.42luanda.com}
         NEXT_PUBLIC_MEAL_IMAGE_BASE_URL: ${NEXT_PUBLIC_MEAL_IMAGE_BASE_URL:-}
-        NEXT_PUBLIC_LEGACY_QR_AES_KEY: ${NEXT_PUBLIC_LEGACY_QR_AES_KEY:-}
         API_URL: http://api:3000
         STORAGE_INTERNAL_URL: http://minio:9000
     restart: unless-stopped
@@ -186,7 +184,7 @@ services:
       PORT: 3002
       HOSTNAME: 0.0.0.0
       API_URL: http://api:3000
-      # O proxy do admin valida o access_token com este segredo.
+      # O proxy do admin valida o access_token com este segredo (o mesmo JWT_SECRET da API).
       JWT_SECRET: ${JWT_SECRET:?}
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-.42luanda.com}
     depends_on:

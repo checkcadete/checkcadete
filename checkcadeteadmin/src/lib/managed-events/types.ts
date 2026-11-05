@@ -300,3 +300,48 @@ export interface QrPayload {
   type: "MANAGED_EVENT_PARTICIPANT";
   token: string;
 }
+
+/* ==========================================================================
+   MODELO DO ECRÃ
+   O que a página de Gestão de Eventos usa depois de passar pelo `mapper.ts`.
+   ========================================================================== */
+
+export type EventoEstado = "Planeado" | "Ativo" | "Concluído" | "Cancelado";
+
+export interface GestaoEvento {
+  id: string;
+  nome: string;
+  /**
+   * Texto livre: o backend guarda o tipo como string. `EVENT_TYPES` é a lista
+   * que o formulário oferece; eventos antigos podem ter outros valores.
+   */
+  tipo: string;
+  descricao: string;
+  local: string; // espaço dentro do campus 42 Luanda — os eventos acontecem sempre na escola
+  data: string; // YYYY-MM-DD
+  hora: string; // HH:MM
+  organizador: string;
+  estado: EventoEstado;
+  /**
+   * Total de participantes, vindo do `_count` da API. Evita ter de carregar
+   * os participantes de todos os eventos só para mostrar um número na lista.
+   */
+  totalParticipantes?: number;
+}
+
+export interface GestaoParticipante {
+  id: string;
+  eventoId: string;
+  /** `STUDENT` é um cadete com conta local (`userId`); `EXTERNAL` é um convidado. */
+  tipo: ManagedEventParticipantType;
+  userId: string | null;
+  nome: string;
+  email: string;
+  telefone: string;
+  instituicao: string;
+  cargo: string;
+  categoria: string;
+  checkinAt: string | null;
+  checkoutAt: string | null;
+  convites: { email: boolean };
+}

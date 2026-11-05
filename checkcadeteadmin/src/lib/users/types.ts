@@ -3,9 +3,16 @@
  *
  * O backend tem duas origens para esta lista:
  *  - status "all": dados do Intra enriquecidos com o estado de bloqueio local
- *    (traz `grade`/`level`; `id` só existe se o estudante já foi criado localmente);
+ *    (traz `grade`/`level`/`beginAt`/`cursusName`/`active`; `id` só existe se o
+ *    estudante já foi criado localmente);
  *  - status "blocked" | "active": apenas a base de dados local
- *    (traz sempre `id`, mas não traz `grade`/`level`).
+ *    (traz sempre `id`, mas não traz `grade`/`level`/`beginAt`/`cursusName`/`active`).
+ *    "blocked" só traz bloqueios com efeito; um temporário já expirado conta
+ *    como "active" (mesma regra de `isManualBlockActive` no backend).
+ *
+ * `isBlocked` é o valor guardado: um bloqueio temporário já expirado continua
+ * `true` até ser levantado. Use `isBlockActive()` (lib/users/block.ts) para
+ * saber se o bloqueio ainda conta.
  */
 export interface Student {
   /** ID interno (cuid). Ausente enquanto o estudante nunca interagiu com o CheckCadete. */
@@ -24,6 +31,10 @@ export interface Student {
   level?: number | null;
   /** Data em que o estudante começou o cursus. Só vem do Intra (status "all"). */
   beginAt?: string | null;
+  /** Nome do cursus. Só vem do Intra (status "all"). */
+  cursusName?: string | null;
+  /** `false` quando o estudante já terminou ou saiu do cursus. Só vem do Intra (status "all"). */
+  active?: boolean;
   isBlocked: boolean;
   blockedUntil?: string | null;
   blockedReason?: string | null;
@@ -132,4 +143,48 @@ export interface BlockStudentResult {
   success: boolean;
   message: string;
   data: BlockedStudent;
+}
+
+/** Estudante devolvido por GET /users/blocked. */
+export interface BlockedStudentRow extends Student {
+  id: string;
+  /** O bloqueio ainda tem efeito (permanente, ou temporário com data futura). */
+  isBlockActive: boolean;
+  /** Bloqueio temporário cuja data já passou: já não tem efeito. */
+  isExpired: boolean;
+}
+
+export interface BlockedStudentQuery {
+  page?: number;
+  perPage?: number;
+  /** Login, nome, email ou motivo. */
+  search?: string;
+  /** Inclui os bloqueios temporários já expirados (por omissão só os activos). */
+  includeExpired?: boolean;
+}
+
+export interface BlockedStudentsResponse {
+  success: boolean;
+  data: BlockedStudentRow[];
+  pagination: StudentPagination;
+}
+
+/** GET /users/courses/:cursusId/students/:login/qr */
+export interface StudentQr {
+  /** Conteúdo do QR Code, já cifrado pelo backend. Só se desenha. */
+  qrCode: string;
+  intraId: number;
+  login: string;
+  displayName: string;
+  cursusId: number;
+  campusId: number;
+}
+
+/** POST /users/qr/decode */
+export interface DecodedStudentQr {
+  intraId: number;
+  login: string;
+  displayName: string;
+  cursusId: number;
+  campusId: number;
 }

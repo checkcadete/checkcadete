@@ -26,17 +26,23 @@ export type RawMeal = {
   receivedCount?: number;
 };
 
+// O backend envia a data como YYYY-MM-DD. `new Date("YYYY-MM-DD")` lê-a como
+// meia-noite UTC, o que a fusos a oeste de UTC mostra o dia anterior: a data
+// é montada no fuso local para o eixo e as etiquetas baterem com o dia certo.
 const parseMealDate = (meal: RawMeal) => {
   const raw = meal?.createdDate ?? "";
   if (!raw) return null;
-  const dateStr = String(raw).replace(" at", "");
-  const ts = new Date(dateStr).getTime();
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw));
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(String(raw));
+  const ts = date.getTime();
   if (isNaN(ts)) return null;
   return {
     raw: String(raw),
-    dateStr,
+    date,
     ts,
-    dateLabel: dateStr.split(" at ")[0],
+    dateLabel: date.toLocaleDateString("pt-BR"),
   };
 };
 
@@ -195,7 +201,7 @@ export function BarChartMeal({ meals }: { meals: RawMeal[] }) {
     .map((meal: RawMeal) => {
       const parsed = parseMealDate(meal);
       if (!parsed) return null;
-      const date = new Date(parsed.dateStr);
+      const date = parsed.date;
       const day = date.getDate();
       const month = date.toLocaleString("pt-BR", { month: "short" });
       return {
@@ -249,7 +255,7 @@ export function BarChartMeal({ meals }: { meals: RawMeal[] }) {
                   </div>
                   <div style={{ fontWeight: 900, marginBottom: 4 }}>{data.dateLabel}</div>
                   <div style={{ fontSize: 13, fontWeight: "bold" }}>{data.mealName}</div>
-                  <div style={{ fontSize: 12, color: "#E2D9F3" }}>{data.refeicoes} inscrições</div>
+                  <div style={{ fontSize: 12, color: "#E2D9F3" }}>{data.refeicoes} levantamentos</div>
                 </div>
               );
             }
@@ -307,7 +313,7 @@ export const UserPieChart = ({ meals }: { meals: RawMeal[] }) => {
                   }}
                 >
                   <div style={{ fontWeight: 900, fontSize: 13 }}>{name}</div>
-                  <div style={{ fontSize: 12, color: "#14E8C4" }}>{value} inscrições</div>
+                  <div style={{ fontSize: 12, color: "#14E8C4" }}>{value} levantamentos</div>
                 </div>
               );
             }

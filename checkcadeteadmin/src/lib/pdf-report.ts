@@ -1,87 +1,27 @@
 import type { jsPDF } from "jspdf";
+import { PDF_MARGIN, PDF_PAGE_HEIGHT, PDF_TABLE_WIDTH } from "./reports/pdf-kit";
 
-// Helpers partilhados para gerar PDFs de relatório no backoffice: cabeçalho
-// com o logótipo da 42 Luanda, cartões de estatística, títulos de secção e
-// tabelas com paginação automática.
+// Compatibilidade: as primitivas de PDF do backoffice vivem em
+// `@/lib/reports/pdf-kit`. Este módulo só as reexporta para as páginas que
+// ainda o importam (detalhe de evento e de refeição). Código novo deve
+// importar directamente de `@/lib/reports/pdf-kit`.
+export {
+  PDF_PAGE_WIDTH,
+  PDF_PAGE_HEIGHT,
+  PDF_MARGIN,
+  PDF_TABLE_WIDTH,
+  loadPdfLogo,
+  drawPdfHeader,
+  drawPdfSectionTitle,
+  drawPdfStatBoxes,
+} from "./reports/pdf-kit";
 
-export const PDF_PAGE_WIDTH = 210;
-export const PDF_PAGE_HEIGHT = 297;
-export const PDF_MARGIN = 15;
-export const PDF_TABLE_WIDTH = PDF_PAGE_WIDTH - PDF_MARGIN * 2;
-
-export const loadPdfLogo = () =>
-  new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext("2d")?.drawImage(image, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    image.onerror = () => reject(new Error("Não foi possível carregar o logótipo 42 Luanda."));
-    image.src = "/42logo.png";
-  });
-
-export function drawPdfHeader(pdf: jsPDF, logo: string, title: string, subtitle: string): number {
-  pdf.setFillColor(250, 250, 250);
-  pdf.rect(0, 0, PDF_PAGE_WIDTH, 32, "F");
-  pdf.setDrawColor(190, 190, 190);
-  pdf.line(0, 32, PDF_PAGE_WIDTH, 32);
-  pdf.addImage(logo, "PNG", PDF_MARGIN, 8, 33, 15.1);
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(12);
-  pdf.text(title.toUpperCase(), PDF_PAGE_WIDTH - PDF_MARGIN, 15, { align: "right" });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.setTextColor(85, 85, 85);
-  pdf.text(
-    `${subtitle}  •  Emitido em ${new Date().toLocaleString("pt-BR")}`,
-    PDF_PAGE_WIDTH - PDF_MARGIN,
-    21,
-    { align: "right" },
-  );
-  return 44;
-}
-
-export function drawPdfSectionTitle(pdf: jsPDF, y: number, text: string): number {
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text(text, PDF_MARGIN, y);
-  pdf.setDrawColor(20, 232, 196);
-  pdf.setLineWidth(0.6);
-  pdf.line(PDF_MARGIN, y + 2, PDF_MARGIN + 30, y + 2);
-  return y + 9;
-}
-
-export function drawPdfStatBoxes(
-  pdf: jsPDF,
-  y: number,
-  stats: { label: string; value: string }[],
-): number {
-  const gap = 4;
-  const boxHeight = 18;
-  const boxWidth = (PDF_TABLE_WIDTH - gap * (stats.length - 1)) / stats.length;
-  stats.forEach((stat, index) => {
-    const x = PDF_MARGIN + index * (boxWidth + gap);
-    pdf.setFillColor(250, 250, 250);
-    pdf.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "F");
-    pdf.setDrawColor(210, 210, 210);
-    pdf.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "S");
-    pdf.setTextColor(35, 35, 35);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(12);
-    pdf.text(stat.value, x + boxWidth / 2, y + 9, { align: "center", maxWidth: boxWidth - 4 });
-    pdf.setTextColor(85, 85, 85);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6.5);
-    pdf.text(stat.label, x + boxWidth / 2, y + 14.5, { align: "center", maxWidth: boxWidth - 4 });
-  });
-  return y + boxHeight + 8;
-}
-
+/**
+ * Variante antiga da tabela, mantida só para estas páginas: as células longas
+ * quebram linha (`maxWidth`) em vez de serem cortadas com reticências, como
+ * faz `drawPdfTable` de `@/lib/reports/pdf-kit`. Ao migrar uma página para o
+ * pdf-kit, confirmar que o corte não esconde informação que lá era lida.
+ */
 export function drawPdfTable(
   pdf: jsPDF,
   startY: number,

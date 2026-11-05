@@ -20,11 +20,15 @@ import type {
 
 import { BlockUserDto } from './dto/block-user.dto';
 import { isManualBlockActive } from './utils/block.util';
-import { buildStudentQrData, STUDENT_QR_OPTIONS } from './utils/student-qr.util';
+import {
+  STUDENT_QR_CAMPUS_ID,
+  STUDENT_QR_OPTIONS,
+} from './utils/student-qr.util';
+import { decodeStudentQr, encodeStudentQr } from './utils/student-qr.codec';
 import { StudentQueryDto } from './dto/student-query.dto';
+import { BlockedStudentQueryDto } from './dto/blocked-student-query.dto';
 
 import { IntraService } from '../integrations/intra/intra.service';
-import { encrypt } from './utils/AESUtil';
 
 import { ConfigService } from '@nestjs/config';
 import { AccountNotificationsService } from './account-notifications.service';
@@ -57,7 +61,7 @@ export class UsersService {
     private readonly intraService: IntraService,
     private readonly config: ConfigService,
     private readonly accountNotifications: AccountNotificationsService,
-  ) { }
+  ) {}
 
   // Só aceita fotos do CDN da Intra, para o endpoint não servir de proxy aberto.
   async getIntraPhoto(userId: string, url: string) {
@@ -170,11 +174,12 @@ export class UsersService {
 
   private selectPrimaryCampusId(data: IntraUserProfile): number | null {
     // Procura o campus principal do usuário no array campus_users e retorna o campus_id correspondente. Se não houver um campus principal, retorna null.
-    return data.campus_users.find((campus) => campus.is_primary)?.campus_id ?? null;
+    return (
+      data.campus_users.find((campus) => campus.is_primary)?.campus_id ?? null
+    );
   }
 
   private selectCurrentCursusId(data: IntraUserProfile): number | null {
-
     // Filtra os cursus activos do usuário (aqueles que não possuem data de término) e cria um conjunto de IDs de cursus activos.
     const activeCursusIds = new Set(
       data.cursus_users
@@ -194,7 +199,10 @@ export class UsersService {
 
     // Ordena os projectos do usuário com base na actividade mais recente (data de actualização, data de marcação ou data de criação) e procura o primeiro projecto que corresponda a um dos cursus activos. Retorna o ID do cursus correspondente ao projecto encontrado. Se não houver nenhum projeto correspondente, retorna null.
     const currentProject = [...data.projects_users]
-      .sort((left, right) => this.projectActivityAt(right) - this.projectActivityAt(left))
+      .sort(
+        (left, right) =>
+          this.projectActivityAt(right) - this.projectActivityAt(left),
+      )
       .find((project) => {
         const matchingCursus = project.cursus_ids.filter((id) =>
           activeCursusIds.has(id),
@@ -206,7 +214,9 @@ export class UsersService {
       return null;
     }
     // Retorna o primeiro ID de cursus do projecto actual que corresponde a um dos cursus activos. Se não houver correspondência, retorna null.
-    return currentProject.cursus_ids.find((id) => activeCursusIds.has(id)) ?? null;
+    return (
+      currentProject.cursus_ids.find((id) => activeCursusIds.has(id)) ?? null
+    );
   }
 
   private projectActivityAt(project: IntraProjectUser): number {
@@ -270,21 +280,12 @@ export class UsersService {
       );
     }
 
-    const encrypted = encrypt(
-      buildStudentQrData({
-        intraId: user.intraId,
-        login: user.login,
-        displayName: user.displayName,
-        cursusId: user.cursusId,
-      }),
-      this.config,
-    );
-
-    if (!encrypted) {
-      throw new InternalServerErrorException(
-        'Não foi possível gerar o QR Code.',
-      );
-    }
+    const encrypted = this.encodeQrOrThrow({
+      intraId: user.intraId,
+      login: user.login,
+      displayName: user.displayName,
+      cursusId: user.cursusId,
+    });
 
     return QRCode.toBuffer(encrypted, {
       ...STUDENT_QR_OPTIONS,
@@ -293,10 +294,169 @@ export class UsersService {
     });
   }
 
-  async blockUser(
-    userId: string,
-    dto: BlockUserDto,
-  ) {
+  /*
+   * QR Code de um estudante para o staff (ex.: reimprimir a credencial de um cadete).
+   * Os dados vêm sempre do Intra — nunca do cliente — para que este endpoint
+   * não sirva para cifrar uma identidade arbitrária.
+   * Devolve o valor cifrado; o admin desenha a imagem (com o logótipo da 42).
+   */
+  async getStudentQr(userId: string, cursusId: number, login: string) {
+    const student = await this.findIntraStudentInCourse(
+      userId,
+      login,
+      cursusId,
+    );
+
+    if (
+      !student.profile.campus_users?.some(
+        (campus) => campus.campus_id === STUDENT_QR_CAMPUS_ID,
+      )
+    ) {
+      throw new NotFoundException(
+        'O estudante não pertence ao campus 42 Luanda.',
+      );
+    }
+
+    const displayName =
+      student.profile.displayname ??
+      `${student.profile.first_name ?? ''} ${student.profile.last_name ?? ''}`.trim();
+
+    const qrCode = this.encodeQrOrThrow({
+      intraId: student.profile.id,
+      login: student.profile.login,
+      displayName,
+      cursusId: student.cursusUser.cursus_id,
+    });
+
+    return {
+      success: true,
+      data: {
+        qrCode,
+        intraId: student.profile.id,
+        login: student.profile.login,
+        displayName,
+        cursusId: student.cursusUser.cursus_id,
+        campusId: STUDENT_QR_CAMPUS_ID,
+      },
+    };
+  }
+
+  // Decifra o QR Code lido por um scanner do painel (400 INVALID_QR se não for válido).
+  decodeStudentQr(qrCode: string) {
+    return {
+      success: true,
+      data: decodeStudentQr(qrCode, this.config),
+    };
+  }
+
+  private encodeQrOrThrow(student: {
+    intraId: number;
+    login: string;
+    displayName: string;
+    cursusId: number;
+  }): string {
+    if (!student.login?.trim() || !student.displayName?.trim()) {
+      throw new BadRequestException(
+        'Faltam dados de identidade do estudante no Intra para gerar o QR Code.',
+      );
+    }
+
+    const encrypted = encodeStudentQr(student, this.config);
+
+    if (!encrypted) {
+      throw new InternalServerErrorException(
+        'Não foi possível gerar o QR Code.',
+      );
+    }
+
+    return encrypted;
+  }
+
+  // Um bloqueio só conta enquanto isManualBlockActive o considerar activo:
+  // permanente (blockedUntil null) ou temporário com data futura.
+  private activeBlockWhere(now: Date): Prisma.UserWhereInput {
+    return {
+      isBlocked: true,
+      OR: [{ blockedUntil: null }, { blockedUntil: { gt: now } }],
+    };
+  }
+
+  // Lista global de bloqueios manuais (todos os cursos), a partir da base de dados local.
+  async findBlockedStudents(query: BlockedStudentQueryDto) {
+    const { page = 1, perPage = 30, search, includeExpired = false } = query;
+
+    const now = new Date();
+    // Sem filtro de role: qualquer conta bloqueada tem de aparecer para poder ser desbloqueada.
+    const conditions: Prisma.UserWhereInput[] = [
+      includeExpired ? { isBlocked: true } : this.activeBlockWhere(now),
+    ];
+
+    const term = search?.trim();
+
+    if (term) {
+      conditions.push({
+        OR: [
+          { displayName: { contains: term, mode: 'insensitive' } },
+          { firstName: { contains: term, mode: 'insensitive' } },
+          { lastName: { contains: term, mode: 'insensitive' } },
+          { login: { contains: term, mode: 'insensitive' } },
+          { email: { contains: term, mode: 'insensitive' } },
+          { blockedReason: { contains: term, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    const where: Prisma.UserWhereInput = { AND: conditions };
+
+    const [students, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        skip: (page - 1) * perPage,
+        take: perPage,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          intraId: true,
+          login: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          displayName: true,
+          imageUrl: true,
+          cursusId: true,
+          isBlocked: true,
+          blockedUntil: true,
+          blockedReason: true,
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / perPage);
+
+    return {
+      success: true,
+      data: students.map((student) => {
+        const isBlockActive = isManualBlockActive(student, now);
+
+        return {
+          ...student,
+          isBlockActive,
+          isExpired: !isBlockActive,
+        };
+      }),
+      pagination: {
+        page,
+        perPage,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    };
+  }
+
+  async blockUser(userId: string, dto: BlockUserDto) {
     const existingUser = await this.prisma.user.findUnique({
       where: {
         id: userId,
@@ -310,9 +470,7 @@ export class UsersService {
     });
 
     // Bloqueia o estudante, definindo a data de bloqueio e o motivo. Se a data de bloqueio não for fornecida, o estudante será bloqueado permanentemente.
-    const blockedUntil = dto.blockedUntil
-      ? new Date(dto.blockedUntil)
-      : null;
+    const blockedUntil = dto.blockedUntil ? new Date(dto.blockedUntil) : null;
 
     const blockData = {
       isBlocked: true,
@@ -322,18 +480,18 @@ export class UsersService {
 
     const updatedUser = existingUser
       ? await this.prisma.user.update({
-        where: { id: existingUser.id },
-        data: blockData,
-        select: {
-          id: true,
-          intraId: true,
-          login: true,
-          displayName: true,
-          isBlocked: true,
-          blockedUntil: true,
-          blockedReason: true,
-        },
-      })
+          where: { id: existingUser.id },
+          data: blockData,
+          select: {
+            id: true,
+            intraId: true,
+            login: true,
+            displayName: true,
+            isBlocked: true,
+            blockedUntil: true,
+            blockedReason: true,
+          },
+        })
       : await this.createBlockedUser(dto, blockData);
 
     this.accountNotifications.blocked(updatedUser.id);
@@ -408,7 +566,9 @@ export class UsersService {
       where: {
         OR: [
           { id: userId },
-          ...(Number.isInteger(parsedIntraId) ? [{ intraId: parsedIntraId }] : []), // Se o userId puder ser convertido para um número inteiro, adiciona uma condição para procurar pelo intraId correspondente. Caso contrário, apenas procura pelo id do usuário.
+          ...(Number.isInteger(parsedIntraId)
+            ? [{ intraId: parsedIntraId }]
+            : []), // Se o userId puder ser convertido para um número inteiro, adiciona uma condição para procurar pelo intraId correspondente. Caso contrário, apenas procura pelo id do usuário.
         ],
       },
       select: {
@@ -420,9 +580,7 @@ export class UsersService {
     });
 
     if (!user) {
-      throw new NotFoundException(
-        'Estudante não encontrado.',
-      );
+      throw new NotFoundException('Estudante não encontrado.');
     }
 
     const updatedUser = await this.prisma.user.update({
@@ -459,43 +617,42 @@ export class UsersService {
     cursusId: number,
     query: StudentQueryDto,
   ) {
-    const {
-      page = 1,
-      perPage = 30,
-      search,
-      status,
-      rangeBegin,
-    } = query;
+    const { page = 1, perPage = 30, search, status, rangeBegin } = query;
 
     // console.log('Searching students with status:', status, 'and search term:', search);
 
     if (status !== 'all') {
       const skip = (page - 1) * perPage;
-      const where: Prisma.UserWhereInput = {
-        role: Role.STUDENT,
-        cursusId,
-        isBlocked: status === 'blocked',
-      };
+      const activeBlock = this.activeBlockWhere(new Date());
+
+      // "blocked" = bloqueio com efeito (isManualBlockActive); "active" = o resto,
+      // incluindo bloqueios temporários já expirados, que já não contam.
+      const conditions: Prisma.UserWhereInput[] = [
+        { role: Role.STUDENT, cursusId },
+        status === 'blocked' ? activeBlock : { NOT: activeBlock },
+      ];
+
       if (search?.trim()) {
         const term = search.trim();
-        where.OR = [
-          { displayName: { contains: term, mode: 'insensitive' } },
-          { firstName: { contains: term, mode: 'insensitive' } },
-          { lastName: { contains: term, mode: 'insensitive' } },
-          { login: { contains: term, mode: 'insensitive' } },
-          { email: { contains: term, mode: 'insensitive' } },
-        ];
+        conditions.push({
+          OR: [
+            { displayName: { contains: term, mode: 'insensitive' } },
+            { firstName: { contains: term, mode: 'insensitive' } },
+            { lastName: { contains: term, mode: 'insensitive' } },
+            { login: { contains: term, mode: 'insensitive' } },
+            { email: { contains: term, mode: 'insensitive' } },
+          ],
+        });
       }
+
+      const where: Prisma.UserWhereInput = { AND: conditions };
 
       const [students, total] = await this.prisma.$transaction([
         this.prisma.user.findMany({
           where,
           skip,
           take: perPage,
-          orderBy: [
-            { firstName: 'asc' },
-            { lastName: 'asc' },
-          ],
+          orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
           select: {
             id: true,
             intraId: true,
@@ -543,18 +700,19 @@ export class UsersService {
       student.user?.id ? [student.user.id] : [],
     );
 
-    const localUsers = intraIds.length > 0
-      ? await this.prisma.user.findMany({
-        where: { intraId: { in: intraIds } },
-        select: {
-          id: true,
-          intraId: true,
-          isBlocked: true,
-          blockedUntil: true,
-          blockedReason: true,
-        },
-      })
-      : [];
+    const localUsers =
+      intraIds.length > 0
+        ? await this.prisma.user.findMany({
+            where: { intraId: { in: intraIds } },
+            select: {
+              id: true,
+              intraId: true,
+              isBlocked: true,
+              blockedUntil: true,
+              blockedReason: true,
+            },
+          })
+        : [];
 
     const localUsersIndexed = new Map(
       localUsers.map((user) => [user.intraId, user]),
@@ -570,7 +728,9 @@ export class UsersService {
         email: student.user?.email,
         firstName: student.user?.first_name,
         lastName: student.user?.last_name,
-        displayName: student.user?.displayname ?? `${student.user?.first_name} ${student.user?.last_name}`,
+        displayName:
+          student.user?.displayname ??
+          `${student.user?.first_name} ${student.user?.last_name}`,
         imageUrl: student.user?.image?.link,
         cursusId: student.cursus_id,
         cursusName: student.cursus?.name ?? null,
@@ -601,39 +761,50 @@ export class UsersService {
     };
   }
 
-  async findStudentsByUser(
+  // Perfil do estudante na Intra, garantindo que está inscrito no cursus pedido.
+  private async findIntraStudentInCourse(
     userId: string,
     login: string,
     cursusId: number,
-  ) {
-
+  ): Promise<{ profile: IntraUserProfile; cursusUser: IntraCursusUser }> {
     if (!login || !login.trim()) {
       throw new BadRequestException('O login do estudante é obrigatório.');
     }
 
-    const result = await this.intraService.getUserProfileByUser(
+    // O login vai no caminho do pedido à Intra (/v2/users/:login): só caracteres de um login válido.
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(login.trim())) {
+      throw new BadRequestException('Login do estudante inválido.');
+    }
+
+    // 404 da Intra -> NotFoundException('Estudante não encontrado na Intra.')
+    const profile = await this.intraService.getUserProfileByUser(
       userId,
       login,
       cursusId,
     );
 
-    const student = result as IntraUserProfile;
-
-    if (!student || !student.id) {
+    if (!profile || !profile.id) {
       throw new NotFoundException(
         'Estudante não encontrado no curso especificado.',
       );
     }
 
-    const cursusStudent = student.cursus_users.find(
-      (cursusUser) => cursusUser.cursus_id === cursusId,
+    const cursusUser = (profile.cursus_users ?? []).find(
+      (entry) => entry.cursus_id === cursusId,
     );
 
-    if (!cursusStudent) {
+    if (!cursusUser) {
       throw new NotFoundException(
         'Estudante não encontrado no curso especificado.',
       );
     }
+
+    return { profile, cursusUser };
+  }
+
+  async findStudentsByUser(userId: string, login: string, cursusId: number) {
+    const { profile: student, cursusUser: cursusStudent } =
+      await this.findIntraStudentInCourse(userId, login, cursusId);
 
     const localUser = await this.prisma.user.findUnique({
       where: { intraId: student.id },
@@ -654,7 +825,8 @@ export class UsersService {
         email: student.email,
         firstName: student.first_name,
         lastName: student.last_name,
-        displayName: student.displayname ?? `${student.first_name} ${student.last_name}`,
+        displayName:
+          student.displayname ?? `${student.first_name} ${student.last_name}`,
         imageUrl: student.image?.link,
         cursusId: cursusStudent.cursus_id,
         cursusName: cursusStudent.cursus?.name ?? null,
@@ -690,20 +862,17 @@ export class UsersService {
     let totalPages = 1;
 
     do {
-      const result =
-        await this.intraService.getCursusUsers(
-          userId,
-          cursusId,
-          rangeBegin,
-          page,
-          100, // Limite máximo de estudantes por página definido pela API da Intra.
-        );
+      const result = await this.intraService.getCursusUsers(
+        userId,
+        cursusId,
+        rangeBegin,
+        page,
+        100, // Limite máximo de estudantes por página definido pela API da Intra.
+      );
 
       students.push(...result.data);
 
-      const total = Number(
-        result.headers['x-total'] ?? 0,
-      );
+      const total = Number(result.headers['x-total'] ?? 0);
 
       totalPages = Math.ceil(total / 100);
 
@@ -732,15 +901,13 @@ export class UsersService {
     });
 
     // Promise que será resolvida quando o PDF estiver completamente gerado. O evento 'end' é acionado quando o PDF é finalizado, e nesse momento concatenamos todos os chunks em um único Buffer e resolvemos a Promise com esse Buffer.
-    const pdfPromise = new Promise<Buffer>(
-      (resolve, reject) => {
-        doc.on('end', () => {
-          resolve(Buffer.concat(chunks));
-        });
+    const pdfPromise = new Promise<Buffer>((resolve, reject) => {
+      doc.on('end', () => {
+        resolve(Buffer.concat(chunks));
+      });
 
-        doc.on('error', reject);
-      },
-    );
+      doc.on('error', reject);
+    });
 
     /*
      * ============================================================
@@ -748,10 +915,7 @@ export class UsersService {
      * ============================================================
      */
 
-    doc
-      .fontSize(18)
-      .font('Helvetica-Bold')
-      .text('CheckCadete');
+    doc.fontSize(18).font('Helvetica-Bold').text('CheckCadete');
 
     doc
       .moveDown(0.3)
@@ -772,15 +936,9 @@ export class UsersService {
 
     doc
       .moveDown(0.2)
-      .text(
-        `Intervalo de datas: ${rangeBegin ?? 'Não especificado'}`,
-      );
+      .text(`Intervalo de datas: ${rangeBegin ?? 'Não especificado'}`);
 
-    doc
-      .moveDown(0.2)
-      .text(
-        `Total de estudantes: ${students.length}`,
-      );
+    doc.moveDown(0.2).text(`Total de estudantes: ${students.length}`);
 
     doc.moveDown(1);
 
@@ -791,9 +949,7 @@ export class UsersService {
      */
 
     const pageWidth =
-      doc.page.width -
-      doc.page.margins.left -
-      doc.page.margins.right;
+      doc.page.width - doc.page.margins.left - doc.page.margins.right;
 
     const columns = 3;
 
@@ -814,20 +970,13 @@ export class UsersService {
      * ============================================================
      */
 
-    for (
-      let index = 0;
-      index < students.length;
-      index++
-    ) {
+    for (let index = 0; index < students.length; index++) {
       const student = students[index];
 
       /*
        * Nova página quando necessário
        */
-      if (
-        currentY + cardHeight >
-        doc.page.height - doc.page.margins.bottom
-      ) {
+      if (currentY + cardHeight > doc.page.height - doc.page.margins.bottom) {
         doc.addPage();
 
         currentX = startX;
@@ -835,66 +984,51 @@ export class UsersService {
       }
 
       /*
-       * Payload mínimo do QR
+       * Conteúdo cifrado do QR (mesmo formato de GET /users/me/qr)
        */
-      const qrPayload = JSON.stringify({
-        studentId: student.user?.id,
-        campusId: 68,
-        cursusId: student.cursus_id,
-      });
+      const encryptedQr = encodeStudentQr(
+        {
+          intraId: student.user?.id,
+          login: student.user?.login,
+          displayName: student.user?.displayname,
+          cursusId: student.cursus_id,
+        },
+        this.config,
+      );
 
-      const qrData = buildStudentQrData({
-        intraId: student.user?.id,
-        login: student.user?.login,
-        displayName: student.user?.displayname,
-        cursusId: student.cursus_id,
-      });
-
-      const qrDataUrl =
-        await QRCode.toDataURL(encrypt(qrData, this.config), {
-          ...STUDENT_QR_OPTIONS,
-          width: qrSize,
-        });
-
-      const base64Data =
-        qrDataUrl.replace(
-          /^data:image\/png;base64,/,
-          '',
+      if (!encryptedQr) {
+        throw new InternalServerErrorException(
+          'Não foi possível gerar os QR Codes.',
         );
+      }
 
-      const qrBuffer =
-        Buffer.from(base64Data, 'base64');
+      const qrDataUrl = await QRCode.toDataURL(encryptedQr, {
+        ...STUDENT_QR_OPTIONS,
+        width: qrSize,
+      });
+
+      const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, '');
+
+      const qrBuffer = Buffer.from(base64Data, 'base64');
 
       /*
        * Caixa do estudante
        */
 
       doc
-        .rect(
-          currentX + 5,
-          currentY,
-          cardWidth - 10,
-          cardHeight - 10,
-        )
+        .rect(currentX + 5, currentY, cardWidth - 10, cardHeight - 10)
         .stroke();
 
       /*
        * QR
        */
 
-      const qrX =
-        currentX +
-        (cardWidth - qrSize) / 2;
+      const qrX = currentX + (cardWidth - qrSize) / 2;
 
-      doc.image(
-        qrBuffer,
-        qrX,
-        currentY + 10,
-        {
-          width: qrSize,
-          height: qrSize,
-        },
-      );
+      doc.image(qrBuffer, qrX, currentY + 10, {
+        width: qrSize,
+        height: qrSize,
+      });
 
       /*
        * Nome
@@ -902,21 +1036,17 @@ export class UsersService {
 
       const displayName =
         student.user?.displayname ??
-        `${student.user?.first_name ?? ''} ${student.user?.last_name ?? ''
-          }`.trim();
+        `${student.user?.first_name ?? ''} ${
+          student.user?.last_name ?? ''
+        }`.trim();
 
       doc
         .font('Helvetica-Bold')
         .fontSize(9)
-        .text(
-          displayName,
-          currentX + 10,
-          currentY + 135,
-          {
-            width: cardWidth - 20,
-            align: 'center',
-          },
-        );
+        .text(displayName, currentX + 10, currentY + 135, {
+          width: cardWidth - 20,
+          align: 'center',
+        });
 
       /*
        * Login
@@ -925,15 +1055,10 @@ export class UsersService {
       doc
         .font('Helvetica')
         .fontSize(8)
-        .text(
-          `@${student.user?.login}`,
-          currentX + 10,
-          currentY + 150,
-          {
-            width: cardWidth - 20,
-            align: 'center',
-          },
-        );
+        .text(`@${student.user?.login}`, currentX + 10, currentY + 150, {
+          width: cardWidth - 20,
+          align: 'center',
+        });
 
       /*
        * ID
@@ -942,15 +1067,10 @@ export class UsersService {
       doc
         .fontSize(7)
         .fillColor('#555555')
-        .text(
-          `ID: ${student.user?.id}`,
-          currentX + 10,
-          currentY + 165,
-          {
-            width: cardWidth - 20,
-            align: 'center',
-          },
-        )
+        .text(`ID: ${student.user?.id}`, currentX + 10, currentY + 165, {
+          width: cardWidth - 20,
+          align: 'center',
+        })
         .fillColor('#000000');
 
       /*
@@ -970,12 +1090,7 @@ export class UsersService {
      */
 
     if (students.length === 0) {
-      doc
-        .font('Helvetica')
-        .fontSize(12)
-        .text(
-          'Nenhum estudante encontrado.',
-        );
+      doc.font('Helvetica').fontSize(12).text('Nenhum estudante encontrado.');
     }
 
     doc.end();

@@ -3,6 +3,8 @@ import { Type } from 'class-transformer';
 import { IsDateString, IsEnum, IsInt, IsOptional, Min } from 'class-validator';
 import { MealType } from '../../../../generated/prisma/enums';
 
+// Cursus de referência para o nível e a situação lidos da Intra quando o
+// relatório não filtra por cursus (42cursus).
 export const DEFAULT_REPORT_CURSUS_ID = 21;
 
 // Período obrigatório: estes relatórios listam pessoas e só fazem sentido num intervalo fechado
@@ -25,15 +27,15 @@ export class MealsRecipientsQueryDto {
 
   @ApiPropertyOptional({
     example: 21,
-    default: DEFAULT_REPORT_CURSUS_ID,
     description:
-      'Cursus das refeições. Também é o cursus usado para o nível e a situação na Intra.',
+      'Cursus das refeições. Sem valor = todos os cursus (como em GET /reports/meals). ' +
+      `Também é o cursus usado para o nível e a situação na Intra; sem valor usa-se o ${DEFAULT_REPORT_CURSUS_ID} (42cursus).`,
   })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  cursusId: number = DEFAULT_REPORT_CURSUS_ID;
+  cursusId?: number;
 
   @ApiPropertyOptional({
     enum: MealType,

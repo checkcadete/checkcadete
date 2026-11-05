@@ -16,9 +16,8 @@ import {
   exportMealsRecipientsSummaryCsv,
   exportMealsReceptionsDetailCsv,
   formatSituation,
-  formatLuandaDate,
-  formatLuandaDateTime,
   formatMonthLabel,
+  monthsSpanYears,
   MEALS_RECIPIENT_TYPE_LABELS,
 } from "@/lib/reports/meals-recipients-export";
 import type {
@@ -97,7 +96,8 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
       setStartDate(formatDateInput(from));
       setEndDate(formatDateInput(to));
     } else if (preset === "last2Months") {
-      const from = new Date(currYear, currMonth - 2, 1);
+      // Mês passado + mês corrente, igual ao intervalo inicial.
+      const from = new Date(currYear, currMonth - 1, 1);
       const to = new Date(currYear, currMonth + 1, 0);
       setStartDate(formatDateInput(from));
       setEndDate(formatDateInput(to));
@@ -127,6 +127,8 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
 
       setReport(data);
     } catch (err) {
+      // Não deixa no ecrã (nem nas exportações) o relatório de outro período.
+      setReport(null);
       const msg = err instanceof ApiError ? err.message : "Erro ao gerar relatório de refeições recebidas.";
       showToast("Erro ao carregar", msg, "error");
     } finally {
@@ -201,6 +203,10 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
     );
   }, [report, studentSearch]);
 
+  const monthsWithYear = report ? monthsSpanYears(report.months) : false;
+  // Nº, Cadete, Email, Nível, Situação + tipos + meses + Total
+  const tableColSpan = 6 + (report?.mealTypes.length ?? 0) + (report?.months.length ?? 0);
+
   const situationBadgeVariant = (situation: string | null) => {
     switch (situation) {
       case "ACTIVE":
@@ -262,7 +268,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                 onClick={() => applyPreset("last2Months")}
                 className="rounded bg-surface-secondary px-2.5 py-1 text-xs font-bold text-text-muted hover:text-text-primary transition-colors border border-border"
               >
-                Últimos 2 Mês
+                Últimos 2 Meses
               </button>
             </div>
           </div>
@@ -497,7 +503,9 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                       key={m}
                       className="rounded border border-border/80 bg-surface-secondary/40 p-2.5 text-xs"
                     >
-                      <div className="font-bold text-text-primary capitalize">{formatMonthLabel(m)}</div>
+                      <div className="font-bold text-text-primary capitalize">
+                        {formatMonthLabel(m, { withYear: monthsWithYear })}
+                      </div>
                       <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-1">
                         <span className="text-base font-black text-[#E040FB]">{count}</span>
                         <span className="text-[10px] text-text-muted">sobras: {remaining}</span>
@@ -563,7 +571,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                 {/* Colunas dos meses */}
                 {report?.months.map((m) => (
                   <th key={m} className="px-2.5 py-3 text-center whitespace-nowrap capitalize">
-                    {formatMonthLabel(m)}
+                    {formatMonthLabel(m, { withYear: monthsWithYear, short: true })}
                   </th>
                 ))}
 
@@ -575,7 +583,7 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
             <tbody className="divide-y divide-border">
               {isLoading ? (
                 <tr>
-                  <td colSpan={15} className="py-16 text-center text-text-muted">
+                  <td colSpan={tableColSpan} className="py-16 text-center text-text-muted">
                     <div className="inline-flex items-center gap-2">
                       <Icon name="Loader2" size="sm" className="animate-spin text-brand-turquoise" />
                       <span>A carregar lista nominal de cadetes...</span>
@@ -584,10 +592,16 @@ export function MealsRecipientsSection({ courses = [] }: MealsRecipientsSectionP
                 </tr>
               ) : !report || filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="py-16 text-center text-text-muted">
+                  <td colSpan={tableColSpan} className="py-16 text-center text-text-muted">
                     <Icon name="Inbox" size="lg" className="mx-auto mb-2 opacity-50" />
-                    <p className="font-semibold">Nenhum registo de refeições no período</p>
-                    <p className="text-[11px] mt-0.5">Tente expandir o intervalo de datas ou alterar os filtros.</p>
+                    {report && report.students.length > 0 ? (
+                      <p className="font-semibold">Nenhum estudante corresponde a &quot;{studentSearch}&quot;</p>
+                    ) : (
+                      <>
+                        <p className="font-semibold">Nenhum registo de refeições no período</p>
+                        <p className="text-[11px] mt-0.5">Tente expandir o intervalo de datas ou alterar os filtros.</p>
+                      </>
+                    )}
                   </td>
                 </tr>
               ) : (

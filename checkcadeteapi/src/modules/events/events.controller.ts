@@ -59,18 +59,24 @@ import {
 } from './dto/event-response-wrappers.dto';
 
 @ApiTags('Eventos') // Define a tag para o Swagger, agrupando os endpoints relacionados a eventos sob o título "Eventos" na documentação da API.
+// A cache HTTP é aplicada rota a rota (e não no controller inteiro): presenças,
+// "a minha avaliação" e "o meu comentário" mudam com os POST deste controller e
+// não podem ficar presas na cache durante minutos.
 @Controller('events')
 @UseGuards(JwtAuthGuard)
-@UseInterceptors(HttpCacheInterceptor) // Aplica para TODAS as rotas GET deste controller
 export class EventsController {
-  constructor(private readonly eventsService: EventsService) { }
-  
+  constructor(private readonly eventsService: EventsService) {}
+
   @Get()
   @ApiCookieAuth('accessTokenCookie') // Indica que o endpoint requer autenticação via cookie, permitindo que o Swagger gere a documentação adequada para endpoints protegidos por autenticação baseada em cookies.
   @ApiUnauthorizedResponse({
     description: 'Utilizador não autenticado.',
   })
-  @ApiOperation({ operationId: 'listEvents', summary: 'Lista de eventos', description: 'Retorna uma lista de eventos com paginação.' }) // Fornece uma breve descrição do endpoint, explicando que ele retorna uma lista de eventos.
+  @ApiOperation({
+    operationId: 'listEvents',
+    summary: 'Lista de eventos',
+    description: 'Retorna uma lista de eventos com paginação.',
+  }) // Fornece uma breve descrição do endpoint, explicando que ele retorna uma lista de eventos.
   @ApiQuery({
     name: 'page',
     required: false,
@@ -106,9 +112,48 @@ export class EventsController {
   @ApiNoContentResponse({
     description: 'Nenhum evento encontrado para os critérios fornecidos.',
   }) // Documenta a resposta HTTP 204 (No Content), indicando que a operação foi bem-sucedida, mas não há eventos correspondentes aos critérios fornecidos.
+  @UseInterceptors(HttpCacheInterceptor)
   @CacheTTL(300000) // 5 minutos em milissegundos
   async findAll(@Req() request, @Query() query: EventQueryDto) {
     return this.eventsService.findAll(request.user, query);
+  }
+
+  @Get(':eventId')
+  @ApiCookieAuth('accessTokenCookie')
+  @ApiOperation({
+    operationId: 'getEvent',
+    summary: 'Detalhe de um evento',
+    description:
+      'Retorna um evento da Intra pelo ID, com o mesmo formato e o mesmo âmbito (campus/cursus) da listagem de eventos.',
+  })
+  @ApiParam({
+    name: 'eventId',
+    description: 'ID do evento no Intra.',
+    type: Number,
+    example: 123,
+  })
+  @ApiOkResponse({
+    description: 'Evento retornado com sucesso.',
+    type: EventResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Evento não encontrado.',
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Utilizador não autenticado ou sessão do Intra expirada.',
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'Não foi possível obter o evento da Intra.',
+  })
+  @UseInterceptors(HttpCacheInterceptor)
+  @CacheTTL(300000) // 5 minutos em milissegundos
+  async findOne(
+    @Req() request,
+    @Param('eventId', ParseIntPipe) eventId: number,
+  ) {
+    return this.eventsService.findOne(request.user, eventId);
   }
 
   @Post(':eventId/rating') // : Define que o endpoint aceita requisições POST para a rota /events/:eventId/rating, onde :eventId é um parâmetro de rota que representa o ID do evento a ser avaliado.
@@ -212,6 +257,7 @@ export class EventsController {
     status: 404,
     description: 'Evento não encontrado.',
   })
+  @UseInterceptors(HttpCacheInterceptor)
   @CacheTTL(300000) // 5 minutos em milissegundos
   async getEventRating(@Param('eventId', ParseIntPipe) eventId: number) {
     return this.eventsService.getEventRating(eventId);
@@ -256,15 +302,13 @@ export class EventsController {
     status: 404,
     description: 'Evento não encontrado.',
   })
+  @UseInterceptors(HttpCacheInterceptor)
   @CacheTTL(300000) // 5 minutos em milissegundos
   async getEventCommentsPaginated(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Query() query: EventCommentQueryDto,
   ) {
-    return this.eventsService.getEventCommentsPaginated(
-      eventId,
-      query,
-    );
+    return this.eventsService.getEventCommentsPaginated(eventId, query);
   }
 
   @Get('deprecated/:eventId/comments')
@@ -289,6 +333,7 @@ export class EventsController {
     description: 'Comentários retornados com sucesso.',
     type: [EventCommentResponseDto],
   })
+  @UseInterceptors(HttpCacheInterceptor)
   @CacheTTL(300000) // 5 minutos em milissegundos
   async getEventComments(@Param('eventId', ParseIntPipe) eventId: number) {
     return this.eventsService.getEventComments(eventId);
@@ -322,10 +367,7 @@ export class EventsController {
     @Param('eventId', ParseIntPipe) eventId: number,
     @CurrentUser() user: { id: string },
   ) {
-    return this.eventsService.getMyEventRating(
-      user.id,
-      eventId,
-    );
+    return this.eventsService.getMyEventRating(user.id, eventId);
   }
 
   @Get(':eventId/my-comment')
@@ -356,10 +398,7 @@ export class EventsController {
     @Param('eventId', ParseIntPipe) eventId: number,
     @CurrentUser() user: { id: string },
   ) {
-    return this.eventsService.getMyEventComment(
-      user.id,
-      eventId,
-    );
+    return this.eventsService.getMyEventComment(user.id, eventId);
   }
 
   @Get(':eventId/users')
@@ -398,17 +437,13 @@ export class EventsController {
       'Lista paginada de estudantes em um evento retornada com sucesso.',
     type: EventUserPresenceListResponseDto,
   })
-  @CacheTTL(300000) // 5 minutos em milissegundos
+  // Sem cache: o check-in/checkout feito no scanner tem de aparecer logo na lista.
   async getEventUsers(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Query() query: EventUsersQueryDto,
     @CurrentUser() user: { id: string },
   ) {
-    return this.eventsService.getEventUsers(
-      user.id,
-      eventId,
-      query,
-    );
+    return this.eventsService.getEventUsers(user.id, eventId, query);
   }
 
   @RequirePermission(StaffArea.EVENTS, AccessLevel.MANAGE)
@@ -438,19 +473,14 @@ export class EventsController {
     type: AttendanceActionResponseDto,
   })
   @ApiConflictResponse({
-    description:
-      'O estudante já realizou o check-in.',
+    description: 'O estudante já realizou o check-in.',
   })
   async checkIn(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() dto: EventAttendanceScanDto,
     @CurrentUser() user: { id: string },
   ) {
-    return this.eventsService.checkIn(
-      user.id,
-      eventId,
-      dto,
-    );
+    return this.eventsService.checkIn(user.id, eventId, dto);
   }
 
   @RequirePermission(StaffArea.EVENTS, AccessLevel.MANAGE)
@@ -480,18 +510,13 @@ export class EventsController {
     type: AttendanceActionResponseDto,
   })
   @ApiConflictResponse({
-    description:
-      'O estudante ainda não fez check-in ou já fez checkout.',
+    description: 'O estudante ainda não fez check-in ou já fez checkout.',
   })
   async checkOut(
     @Param('eventId', ParseIntPipe) eventId: number,
     @Body() dto: EventAttendanceScanDto,
     @CurrentUser() user: { id: string },
   ) {
-    return this.eventsService.checkOut(
-      user.id,
-      eventId,
-      dto,
-    );
+    return this.eventsService.checkOut(user.id, eventId, dto);
   }
 }

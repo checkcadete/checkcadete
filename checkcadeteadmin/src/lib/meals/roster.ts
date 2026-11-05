@@ -1,4 +1,5 @@
 import { fetchAllCourseStudents } from "../users/client";
+import { isBlockActive } from "../users/block";
 import type { Student } from "../users/types";
 import { fetchAllMealReceptions } from "./client";
 import type { MealReception } from "./types";
@@ -31,7 +32,8 @@ function toRow(student: Student, receivedAt: string | null): MealRosterRow {
     login: student.login,
     displayName: student.displayName,
     imageUrl: student.imageUrl,
-    isBlocked: student.isBlocked,
+    // Um bloqueio temporário já expirado não impede o levantamento (a API aceita o scan).
+    isBlocked: isBlockActive(student),
     blockedUntil: student.blockedUntil,
     blockedReason: student.blockedReason,
     receivedAt,

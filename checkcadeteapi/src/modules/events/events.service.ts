@@ -3,6 +3,8 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { decodeStudentQr } from '../users/utils/student-qr.codec';
 
 import { IntraService } from '../integrations/intra/intra.service';
 
@@ -25,16 +27,36 @@ import { EventUsersQueryDto } from './dto/event-users-query.dto';
 import { EventUserPresenceResponseDto } from './dto/event-user-presence-response.dto';
 import { EventAttendanceScanDto } from './dto/event-attendance-scan.dto';
 
+/** Campos do `request.user` (JwtStrategy) usados para delimitar os eventos visíveis. */
+export interface EventViewer {
+  id: string;
+  campusId: number | null;
+  cursusId: number | null;
+  role: string;
+}
+
 @Injectable()
 export class EventsService {
   constructor(
     private readonly intraService: IntraService,
     private readonly mapper: EventMapper,
     private readonly prisma: PrismaService,
+    private readonly config: ConfigService,
   ) {}
 
+  /**
+   * Identifica o estudante do check-in/checkout: pelo QR Code (decifrado aqui, a chave
+   * só existe no servidor) ou pelo intraId do registo manual.
+   */
+  private resolveScanIntraId(dto: EventAttendanceScanDto): number {
+    if (dto.qrCode !== undefined) {
+      return decodeStudentQr(dto.qrCode, this.config).intraId;
+    }
+    return dto.intraId as number; // garantido pelo DTO quando não há qrCode
+  }
+
   async findAll(
-    user: any,
+    user: EventViewer,
     query: EventQueryDto,
   ): Promise<PaginatedResponse<EventResponseDto>> {
     const response = await this.intraService.getEvents(
@@ -48,6 +70,44 @@ export class EventsService {
       data: this.mapper.toResponseList(response.data), // Converte a lista de eventos retornada pela API do Intra para o formato de resposta esperado pelo cliente, utilizando o EventMapper.
       pagination: this.toPagination(response.headers, query), // Constrói os metadados de paginação com base nos cabeçalhos da resposta HTTP e nos parâmetros de consulta fornecidos pelo cliente, garantindo que a resposta contenha informações sobre a página actual, o número de itens por página, o total de itens e o total de páginas disponíveis.
     };
+  }
+
+  /**
+   * Detalhe de um evento da Intra. Aplica o mesmo âmbito da listagem: um
+   * evento de outro campus (ou, para estudantes, de outro cursus) não aparece
+   * em GET /events e por isso também não é devolvido aqui.
+   */
+  async findOne(user: EventViewer, eventId: number): Promise<EventResponseDto> {
+    const event = await this.intraService.getEventById(user.id, eventId);
+
+    if (!this.isVisibleTo(event, user)) {
+      throw new NotFoundException('Evento não encontrado.');
+    }
+
+    return this.mapper.toResponse(event);
+  }
+
+  private isVisibleTo(event: IntraEvent, user: EventViewer): boolean {
+    const campusIds = event.campus_ids ?? [];
+    if (
+      user.campusId &&
+      campusIds.length > 0 &&
+      !campusIds.includes(user.campusId)
+    ) {
+      return false;
+    }
+
+    // O staff vê os eventos do campus inteiro (ver IntraService.getEvents).
+    if (user.role !== 'STUDENT') {
+      return true;
+    }
+
+    const cursusIds = event.cursus_ids ?? [];
+    return (
+      !user.cursusId ||
+      cursusIds.length === 0 ||
+      cursusIds.includes(user.cursusId)
+    );
   }
 
   private toPagination(
@@ -86,7 +146,11 @@ export class EventsService {
     return Number.isFinite(number) ? number : fallback;
   }
 
-  async rateEvent(userId: string, eventId: number, dto: CreateEventRatingDto): Promise<EventRatingResponseDto> {
+  async rateEvent(
+    userId: string,
+    eventId: number,
+    dto: CreateEventRatingDto,
+  ): Promise<EventRatingResponseDto> {
     await this.ensureEventExists(userId, eventId);
     const existingRating = await this.prisma.eventRating.findUnique({
       where: {
@@ -151,33 +215,33 @@ export class EventsService {
   }
 
   async getEventRating(eventId: number): Promise<EventRatingTotalResponseDto> {
-    const [averageResult, distributionResult] =
-      await Promise.all([
-        this.prisma.eventRating.aggregate({ // aggregate é um método do Prisma que permite realizar operações de agregação em um conjunto de registros, como calcular a média, soma, contagem, etc. Neste caso, ele está sendo usado para calcular a média e a contagem das avaliações (ratings) de um evento específico.
-          where: {
-            eventId,
-          },
-          _avg: {
-            rating: true,
-          },
-          _count: {
-            rating: true,
-          },
-        }),
+    const [averageResult, distributionResult] = await Promise.all([
+      this.prisma.eventRating.aggregate({
+        // aggregate é um método do Prisma que permite realizar operações de agregação em um conjunto de registros, como calcular a média, soma, contagem, etc. Neste caso, ele está sendo usado para calcular a média e a contagem das avaliações (ratings) de um evento específico.
+        where: {
+          eventId,
+        },
+        _avg: {
+          rating: true,
+        },
+        _count: {
+          rating: true,
+        },
+      }),
 
-        this.prisma.eventRating.groupBy({
-          by: ['rating'],
-          where: {
-            eventId,
-          },
-          _count: {
-            rating: true,
-          },
-          orderBy: {
-            rating: 'desc',
-          },
-        }),
-      ]);
+      this.prisma.eventRating.groupBy({
+        by: ['rating'],
+        where: {
+          eventId,
+        },
+        _count: {
+          rating: true,
+        },
+        orderBy: {
+          rating: 'desc',
+        },
+      }),
+    ]);
 
     const distribution = {
       5: 0,
@@ -233,12 +297,11 @@ export class EventsService {
     }));
   }
 
+  // O IntraClient já traduz o 404 da Intra para NotFoundException ("Evento não
+  // encontrado.") e devolve 401/502 nos restantes casos — antes, qualquer
+  // falha (sessão expirada, Intra em baixo) passava por "evento inexistente".
   private async ensureEventExists(userId: string, eventId: number) {
-    try {
-      return await this.intraService.getEventById(userId, eventId);
-    } catch {
-      throw new NotFoundException('Evento não encontrado.');
-    }
+    return this.intraService.getEventById(userId, eventId);
   }
 
   async getEventCommentsPaginated(
@@ -265,7 +328,8 @@ export class EventsService {
           isAnonymous: true,
           createdAt: true,
 
-          user: { // Seleciona os campos do usuário associado ao comentário, caso o comentário não seja anônimo. Isso permite que as informações do autor sejam incluídas na resposta, a menos que o comentário tenha sido feito anonimamente.
+          user: {
+            // Seleciona os campos do usuário associado ao comentário, caso o comentário não seja anônimo. Isso permite que as informações do autor sejam incluídas na resposta, a menos que o comentário tenha sido feito anonimamente.
             select: {
               id: true,
               login: true,
@@ -288,9 +352,7 @@ export class EventsService {
       id: comment.id,
       content: comment.content,
       isAnonymous: comment.isAnonymous,
-      author: comment.isAnonymous
-        ? null
-        : comment.user,
+      author: comment.isAnonymous ? null : comment.user,
       createdAt: comment.createdAt,
     }));
 
@@ -307,10 +369,7 @@ export class EventsService {
     };
   }
 
-  async getMyEventRating(
-    userId: string,
-    eventId: number,
-  ) {
+  async getMyEventRating(userId: string, eventId: number) {
     return this.prisma.eventRating.findUnique({
       where: {
         eventId_userId: {
@@ -326,10 +385,7 @@ export class EventsService {
     });
   }
 
-  async getMyEventComment(
-    userId: string,
-    eventId: number,
-  ) {
+  async getMyEventComment(userId: string, eventId: number) {
     return this.prisma.eventComment.findUnique({
       where: {
         eventId_userId: {
@@ -351,113 +407,85 @@ export class EventsService {
     userId: string,
     eventId: number,
     query: EventUsersQueryDto,
-  ): Promise<
-    PaginatedResponse<EventUserPresenceResponseDto>
-  > {
-    const response =
-      await this.intraService.getEventUsers(
-        userId,
-        eventId,
-        query.page,
-        query.perPage,
-      );
+  ): Promise<PaginatedResponse<EventUserPresenceResponseDto>> {
+    const response = await this.intraService.getEventUsers(
+      userId,
+      eventId,
+      query.page,
+      query.perPage,
+    );
 
     const intraUsers = response.data;
 
     // Obter os IDs dos usuários do Intra
-    const intraIds = intraUsers.map(
-      (user) => user.id,
-    );
+    const intraIds = intraUsers.map((user) => user.id);
 
     // Obter os usuários locais correspondentes aos IDs do Intra
-    const localUsers =
-      await this.prisma.user.findMany({
-        where: {
-          intraId: {
-            in: intraIds,
-          },
+    const localUsers = await this.prisma.user.findMany({
+      where: {
+        intraId: {
+          in: intraIds,
         },
-        select: {
-          id: true,
-          intraId: true,
-        },
-      });
+      },
+      select: {
+        id: true,
+        intraId: true,
+      },
+    });
 
     const localUserMap = new Map(
-      localUsers.map((user) => [
-        user.intraId,
-        user.id,
-      ]),
+      localUsers.map((user) => [user.intraId, user.id]),
     );
 
-    const localUserIds = localUsers.map(
-      (user) => user.id,
-    );
+    const localUserIds = localUsers.map((user) => user.id);
 
-    const attendances =
-      await this.prisma.eventAttendance.findMany({
-        where: {
-          eventId,
-          userId: {
-            in: localUserIds,
-          },
+    const attendances = await this.prisma.eventAttendance.findMany({
+      where: {
+        eventId,
+        userId: {
+          in: localUserIds,
         },
-        select: {
-          userId: true,
-          checkedInAt: true,
-          checkedOutAt: true,
-        },
-      });
+      },
+      select: {
+        userId: true,
+        checkedInAt: true,
+        checkedOutAt: true,
+      },
+    });
 
     const attendanceMap = new Map(
-      attendances.map((attendance) => [
-        attendance.userId,
-        attendance,
-      ]),
+      attendances.map((attendance) => [attendance.userId, attendance]),
     );
 
-    const data =
-      intraUsers.map((user) => {
-        const localUserId =
-          localUserMap.get(user.id);
+    const data = intraUsers.map((user) => {
+      const localUserId = localUserMap.get(user.id);
 
-        const attendance = localUserId
-          ? attendanceMap.get(localUserId)
-          : undefined;
+      const attendance = localUserId
+        ? attendanceMap.get(localUserId)
+        : undefined;
 
-        return {
-          intraId: user.id,
-          login: user.login,
-          displayName:
-            user.displayname ??
-            `${user.first_name ?? ''} ${
-              user.last_name ?? ''
-            }`.trim(),
-          imageUrl:
-            user.image?.link ??
-            null,
+      return {
+        intraId: user.id,
+        login: user.login,
+        displayName:
+          user.displayname ??
+          `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim(),
+        imageUrl: user.image?.link ?? null,
 
-          checkedIn:
-            !!attendance?.checkedInAt,
+        checkedIn: !!attendance?.checkedInAt,
 
-          checkedOut:
-            !!attendance?.checkedOutAt,
+        checkedOut: !!attendance?.checkedOutAt,
 
-          checkedInAt:
-            attendance?.checkedInAt ?? null,
+        checkedInAt: attendance?.checkedInAt ?? null,
 
-          checkedOutAt:
-            attendance?.checkedOutAt ?? null,
-        };
-      });
+        checkedOutAt: attendance?.checkedOutAt ?? null,
+      };
+    });
 
     return {
       data,
 
-      pagination: this.toPagination(
-        response.headers,
-        query,
-      ),
+      pagination: this.toPagination(response.headers, query),
     };
   }
 
@@ -466,57 +494,50 @@ export class EventsService {
     eventId: number,
     dto: EventAttendanceScanDto,
   ) {
-    const user =
-      await this.prisma.user.findUnique({
-        where: {
-          intraId: dto.intraId,
-        },
-        select: {
-          id: true,
-          intraId: true,
-          displayName: true,
-        },
-      });
+    const user = await this.prisma.user.findUnique({
+      where: {
+        intraId: this.resolveScanIntraId(dto),
+      },
+      select: {
+        id: true,
+        intraId: true,
+        displayName: true,
+      },
+    });
 
     if (!user) {
-      throw new NotFoundException(
-        'Estudante não encontrado no sistema.',
-      );
+      throw new NotFoundException('Estudante não encontrado no sistema.');
     }
 
-    const existing =
-      await this.prisma.eventAttendance.findUnique({
-        where: {
-          eventId_userId: {
-            eventId,
-            userId: user.id,
-          },
+    const existing = await this.prisma.eventAttendance.findUnique({
+      where: {
+        eventId_userId: {
+          eventId,
+          userId: user.id,
         },
-      });
+      },
+    });
 
     if (existing?.checkedInAt) {
-      throw new ConflictException(
-        'O estudante já realizou o check-in.',
-      );
+      throw new ConflictException('O estudante já realizou o check-in.');
     }
 
-    const attendance =
-      existing
-        ? await this.prisma.eventAttendance.update({
-            where: {
-              id: existing.id,
-            },
-            data: {
-              checkedInAt: new Date(),
-            },
-          })
-        : await this.prisma.eventAttendance.create({
-            data: {
-              eventId,
-              userId: user.id,
-              checkedInAt: new Date(),
-            },
-          });
+    const attendance = existing
+      ? await this.prisma.eventAttendance.update({
+          where: {
+            id: existing.id,
+          },
+          data: {
+            checkedInAt: new Date(),
+          },
+        })
+      : await this.prisma.eventAttendance.create({
+          data: {
+            eventId,
+            userId: user.id,
+            checkedInAt: new Date(),
+          },
+        });
 
     return {
       message: 'Check-in realizado com sucesso.',
@@ -536,61 +557,50 @@ export class EventsService {
     eventId: number,
     dto: EventAttendanceScanDto,
   ) {
-    const user =
-      await this.prisma.user.findUnique({
-        where: {
-          intraId: dto.intraId,
-        },
-        select: {
-          id: true,
-          intraId: true,
-          displayName: true,
-        },
-      });
+    const user = await this.prisma.user.findUnique({
+      where: {
+        intraId: this.resolveScanIntraId(dto),
+      },
+      select: {
+        id: true,
+        intraId: true,
+        displayName: true,
+      },
+    });
 
     if (!user) {
-      throw new NotFoundException(
-        'Estudante não encontrado no sistema.',
-      );
+      throw new NotFoundException('Estudante não encontrado no sistema.');
     }
 
-    const attendance =
-      await this.prisma.eventAttendance.findUnique({
-        where: {
-          eventId_userId: {
-            eventId,
-            userId: user.id,
-          },
+    const attendance = await this.prisma.eventAttendance.findUnique({
+      where: {
+        eventId_userId: {
+          eventId,
+          userId: user.id,
         },
-      });
+      },
+    });
 
     if (!attendance) {
-      throw new ConflictException(
-        'O estudante ainda não realizou o check-in.',
-      );
+      throw new ConflictException('O estudante ainda não realizou o check-in.');
     }
 
     if (!attendance.checkedInAt) {
-      throw new ConflictException(
-        'O estudante ainda não realizou o check-in.',
-      );
+      throw new ConflictException('O estudante ainda não realizou o check-in.');
     }
 
     if (attendance.checkedOutAt) {
-      throw new ConflictException(
-        'O estudante já realizou o checkout.',
-      );
+      throw new ConflictException('O estudante já realizou o checkout.');
     }
 
-    const updated =
-      await this.prisma.eventAttendance.update({
-        where: {
-          id: attendance.id,
-        },
-        data: {
-          checkedOutAt: new Date(),
-        },
-      });
+    const updated = await this.prisma.eventAttendance.update({
+      where: {
+        id: attendance.id,
+      },
+      data: {
+        checkedOutAt: new Date(),
+      },
+    });
 
     return {
       message: 'Checkout realizado com sucesso.',

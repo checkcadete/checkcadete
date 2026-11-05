@@ -2,6 +2,10 @@ import { generateQrCodeDataUrl } from "@/lib/qrcode";
 import { fetchWorkstations } from "./client";
 import type { WsWorkstation } from "./types";
 
+/** A API devolve qrUrl: null quando não tem o endereço da app dos cadetes configurado */
+export const QR_URL_MISSING_MESSAGE =
+  "A API não tem o endereço da app dos cadetes. Configure APP_FRONTEND_URL na API para gerar etiquetas QR.";
+
 export type QrPdfLayout = "standard12" | "compact18";
 
 export interface GenerateQrPdfOptions {
@@ -32,8 +36,8 @@ export async function fetchAllWorkstationsForExport(clusterId?: string): Promise
     page++;
   }
 
-  // Sort logically: by cluster, row, seat, or host
-  return all.sort((a, b) => {
+  // Postos desactivados (RETIRED) não levam etiqueta; ordenar por cluster, fila, lugar e host
+  return all.filter((ws) => ws.active !== false).sort((a, b) => {
     const clusterA = a.cluster?.name || "";
     const clusterB = b.cluster?.name || "";
     if (clusterA !== clusterB) return clusterA.localeCompare(clusterB);
@@ -57,15 +61,14 @@ export async function generateWorkstationsQrPdf({
   const workstations = await fetchAllWorkstationsForExport(clusterId);
   const total = workstations.length;
   if (total === 0) {
-    throw new Error("Nenhum posto encontrado para gerar etiquetas.");
+    throw new Error("Nenhum posto activo encontrado para gerar etiquetas.");
   }
 
-  // 2. Pre-generate all QR Code images
-  const cadetAppUrl =
-    process.env.NEXT_PUBLIC_CADET_APP_URL ||
-    (typeof window !== "undefined"
-      ? window.location.origin.replace(":3002", ":3001")
-      : "http://localhost:3001");
+  // 2. O URL de cada etiqueta vem da API (APP_FRONTEND_URL + token); não se adivinha aqui,
+  //    para nunca imprimir etiquetas que apontam para o endereço errado
+  if (workstations.some((ws) => !ws.qrUrl)) {
+    throw new Error(QR_URL_MISSING_MESSAGE);
+  }
 
   const qrImages: Array<{ ws: WsWorkstation; qrDataUrl: string }> = [];
 
@@ -75,8 +78,7 @@ export async function generateWorkstationsQrPdf({
     const chunk = workstations.slice(i, i + chunkSize);
     const results = await Promise.all(
       chunk.map(async (ws, chunkIdx) => {
-        const payload = ws.qrUrl || `${cadetAppUrl}/postos/${ws.qrToken}`;
-        const qrDataUrl = await generateQrCodeDataUrl(payload, {
+        const qrDataUrl = await generateQrCodeDataUrl(ws.qrUrl as string, {
           size: 320,
           logoScale: 0.22,
         });

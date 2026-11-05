@@ -7,16 +7,17 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { FeedbackVisitas, type EventoResumo } from "@/components/events/FeedbackVisitas";
-import { fetchAllManagedEvents } from "@/lib/managed-events/client";
 import {
   deleteVisitFeedback,
-  fetchAllVisitFeedbackDetails,
+  fetchAllVisitFeedbackEvents,
+  fetchAllVisitFeedbacksWithDetails,
   fetchVisitFeedbackSummary,
   paraAvaliacaoVisita,
   syncVisitFeedbacks,
 } from "@/lib/visit-feedback/client";
 import type { VisitFeedbackInviteStats, VisitFeedbackSyncResult } from "@/lib/visit-feedback/types";
 import type { AvaliacaoVisita } from "@/lib/feedback-visitas";
+import { can } from "@/lib/auth/permissions";
 import { ApiError } from "@/lib/http/errors";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -44,10 +45,11 @@ const mensagemDeErro = (erro: unknown, alternativa: string) => {
  * focada na operação e dá a este módulo espaço para crescer.
  *
  * As avaliações vêm do backend, que as sincroniza do 42Ping de hora a hora
- * (ou a pedido, pelo botão "Sincronizar", só para ADMIN).
+ * (ou a pedido, pelo botão "Sincronizar", para quem pode gerir o 42ping).
  */
 export default function PingPage() {
-  const isAdmin = useAuthStore((s) => s.user?.role === "ADMIN");
+  // Sincronizar e remover exigem VISIT_FEEDBACK:MANAGE na API (não só ADMIN).
+  const canManage = useAuthStore((s) => can(s.user, "VISIT_FEEDBACK", "MANAGE"));
   const [activeTab, setActiveTab] = useState<ModuleTab>("feedback");
 
   const [eventos, setEventos] = useState<EventoResumo[]>([]);
@@ -73,7 +75,9 @@ export default function PingPage() {
     setIsLoadingEventos(true);
     setEventosError(null);
     try {
-      const lista = await fetchAllManagedEvents();
+      // GET /visit-feedback/events: só exige VISIT_FEEDBACK, como o resto da
+      // página (GET /managed-events exigiria também MANAGED_EVENTS).
+      const lista = await fetchAllVisitFeedbackEvents();
       setEventos((lista ?? []).map((e) => ({ id: e.id, nome: e.name, data: e.date })));
     } catch (erro) {
       setEventos([]);
@@ -88,7 +92,7 @@ export default function PingPage() {
     setAvaliacoesError(null);
     try {
       const [detalhes, resumo] = await Promise.all([
-        fetchAllVisitFeedbackDetails(),
+        fetchAllVisitFeedbacksWithDetails(),
         // O resumo só serve aqui para a taxa de resposta aos links; se falhar,
         // as avaliações continuam a ser mostradas.
         fetchVisitFeedbackSummary().catch(() => null),
@@ -127,11 +131,7 @@ export default function PingPage() {
       setSyncResult(resultado);
       if (resultado.synced > 0) void carregarAvaliacoes();
     } catch (erro) {
-      setSyncError(
-        erro instanceof ApiError && erro.status === 409
-          ? "Já está uma sincronização a decorrer. Tente de novo dentro de momentos."
-          : mensagemDeErro(erro, "Não foi possível sincronizar com o 42Ping."),
-      );
+      setSyncError(mensagemDeErro(erro, "Não foi possível sincronizar com o 42Ping."));
     } finally {
       setIsSyncing(false);
     }
@@ -234,7 +234,7 @@ export default function PingPage() {
             >
               Actualizar
             </Button>
-            {isAdmin && (
+            {canManage && (
               <Button
                 variant="brand"
                 size="sm"
@@ -421,7 +421,7 @@ export default function PingPage() {
               eventos={eventos}
               escopo="geral"
               nomeDoAmbito="Todos os eventos — 42 Luanda"
-              onRemover={isAdmin ? removerAvaliacao : undefined}
+              onRemover={canManage ? removerAvaliacao : undefined}
               onAbrirEvento={setEventoAberto}
             />
           ) : (
@@ -431,7 +431,7 @@ export default function PingPage() {
               eventos={eventos}
               escopo="evento"
               nomeDoAmbito={nomeDoEventoAberto}
-              onRemover={isAdmin ? removerAvaliacao : undefined}
+              onRemover={canManage ? removerAvaliacao : undefined}
             />
           )}
         </>

@@ -11,15 +11,14 @@ import { Modal } from "@/components/ui/Modal";
 import { Toast } from "@/components/ui/Toast";
 import { resolveAvatarUrl } from "@/components/ui/Avatar";
 import { fetchCourses } from "@/lib/courses/client";
-import type { Course } from "@/lib/courses/types";
 import {
   blockPayloadFromStudent,
   blockStudent,
-  fetchAllCourseStudents,
+  fetchAllBlockedStudents,
   studentRouteId,
   unblockStudent,
 } from "@/lib/users/client";
-import type { Student } from "@/lib/users/types";
+import type { BlockedStudentRow } from "@/lib/users/types";
 import {
   todayInputValue,
   toBlockedUntilIso,
@@ -27,17 +26,21 @@ import {
   validateBlockInput,
   type BlockKind,
 } from "@/lib/users/block";
+import { can } from "@/lib/auth/permissions";
+import { useAuthStore } from "@/store/auth-store";
 
-/** Estudante bloqueado + o curso onde foi encontrado (a API é por curso). */
+/** Estudante bloqueado + o nome do seu curso actual (quando conhecido). */
 interface BlockedRow {
-  student: Student;
-  course: Course;
+  student: BlockedStudentRow;
+  courseName: string | null;
 }
 
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
 export default function BloqueadosPage() {
+  // Editar e desbloquear exigem STUDENTS/MANAGE no backend.
+  const canManageStudents = useAuthStore((state) => can(state.user, "STUDENTS", "MANAGE"));
   const [searchQuery, setSearchQuery] = useState("");
   const [rows, setRows] = useState<BlockedRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -60,35 +63,32 @@ export default function BloqueadosPage() {
   } | null>(null);
 
   /**
-   * O backend só expõe estudantes por curso (GET /users/courses/:cursusId/students).
-   * A lista global de bloqueados é a união dos cursos devolvidos por GET /courses,
-   * cada um filtrado com status="blocked".
+   * GET /users/blocked — todos os bloqueios manuais, de qualquer curso (base de
+   * dados local, sem ir ao Intra). Com includeExpired=true vêm também os
+   * temporários já expirados (isExpired), que continuam registados até alguém
+   * os levantar. O nome do curso sai de GET /courses e é só informativo.
    */
   const loadBlockedStudents = useCallback(async (isCancelled: () => boolean) => {
     setIsLoading(true);
     setLoadError(null);
     try {
-      const courses = await fetchCourses();
+      const [students, courses] = await Promise.all([
+        fetchAllBlockedStudents({ includeExpired: true }),
+        // Sem os nomes dos cursos a lista continua útil: mostra o ID.
+        fetchCourses().catch(() => []),
+      ]);
       if (isCancelled()) return;
 
-      const perCourse = await Promise.all(
-        courses.map(async (course) => {
-          const students = await fetchAllCourseStudents(course.id, { status: "blocked" });
-          return students.map((student) => ({ student, course }));
-        }),
+      const courseNames = new Map(courses.map((course) => [course.id, course.name]));
+      setRows(
+        students.map((student) => ({
+          student,
+          courseName:
+            student.cursusId != null
+              ? (courseNames.get(student.cursusId) ?? `Curso #${student.cursusId}`)
+              : null,
+        })),
       );
-      if (isCancelled()) return;
-
-      // Um estudante pode aparecer em mais de um cursus — mantém o primeiro.
-      const seen = new Set<number>();
-      const merged: BlockedRow[] = [];
-      for (const row of perCourse.flat()) {
-        if (seen.has(row.student.intraId)) continue;
-        seen.add(row.student.intraId);
-        merged.push(row);
-      }
-
-      setRows(merged);
     } catch (err) {
       if (!isCancelled()) {
         setRows([]);
@@ -121,6 +121,12 @@ export default function BloqueadosPage() {
         (student.blockedReason ?? "").toLowerCase().includes(term),
     );
   }, [rows, searchQuery]);
+
+  /** Os temporários expirados (isExpired) vêm na lista mas já não têm efeito. */
+  const activeCount = useMemo(
+    () => rows.filter(({ student }) => student.isBlockActive).length,
+    [rows],
+  );
 
   const openEditModal = (row: BlockedRow) => {
     setRowToEdit(row);
@@ -233,8 +239,9 @@ export default function BloqueadosPage() {
               <span className="text-red-500">_</span>CADETES BLOQUEADOS
             </h1>
             <p className="mt-1 text-xs leading-relaxed text-[#E2D9F3] sm:mt-2 sm:text-sm">
-              Gestão de restrições de acesso. Estes utilizadores estão temporária ou permanentemente
-              impedidos de se inscrever em eventos e refeições.
+              Gestão de restrições de acesso. Enquanto o bloqueio estiver activo, estes cadetes não
+              conseguem entrar no CheckCadete, levantar refeições, ser inscritos em eventos geridos
+              nem usar o PlayStation.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
@@ -283,7 +290,11 @@ export default function BloqueadosPage() {
             <CardDescription>
               {isLoading
                 ? "A carregar restrições..."
-                : `${rows.length} cadete(s) com restrição ativa no campus.`}
+                : `${activeCount} cadete(s) com restrição ativa no campus${
+                    rows.length > activeCount
+                      ? ` e ${rows.length - activeCount} bloqueio(s) temporário(s) já expirado(s).`
+                      : "."
+                  }`}
             </CardDescription>
           </div>
           <div className="relative w-full sm:w-72">
@@ -315,7 +326,9 @@ export default function BloqueadosPage() {
                 NENHUM CADETE BLOQUEADO
               </p>
               <p className="text-text-secondary text-sm">
-                O sistema não encontrou correspondências para a sua pesquisa.
+                {searchQuery.trim()
+                  ? "O sistema não encontrou correspondências para a sua pesquisa."
+                  : "Não há cadetes com bloqueio registado."}
               </p>
             </div>
           ) : (
@@ -356,11 +369,14 @@ export default function BloqueadosPage() {
                 {
                   key: "course",
                   header: "Curso",
-                  render: ({ course }) => (
-                    <Badge variant="outline" size="sm">
-                      {course.name}
-                    </Badge>
-                  ),
+                  render: ({ courseName }) =>
+                    courseName ? (
+                      <Badge variant="outline" size="sm">
+                        {courseName}
+                      </Badge>
+                    ) : (
+                      <span className="text-text-muted text-xs">—</span>
+                    ),
                 },
                 {
                   key: "reason",
@@ -385,18 +401,18 @@ export default function BloqueadosPage() {
                         </Badge>
                       );
                     }
-                    const unblockAt = new Date(student.blockedUntil).getTime();
-                    const isExpired = unblockAt < Date.now();
+                    // Expirado = já não tem efeito no backend; fica na lista até ser levantado.
+                    const isExpired = student.isExpired;
+                    const until = new Date(student.blockedUntil).toLocaleDateString("pt-BR");
                     return (
                       <Badge
-                        variant={isExpired ? "destructive" : "outline"}
+                        variant="outline"
                         className={
-                          isExpired
-                            ? "border-red-500/50 bg-red-500/20 text-red-400"
-                            : "border-yellow-500/50 text-yellow-500"
+                          isExpired ? "text-text-muted" : "border-yellow-500/50 text-yellow-500"
                         }
+                        title={isExpired ? "O bloqueio já não está em vigor." : undefined}
                       >
-                        {isExpired ? "Expirado" : new Date(unblockAt).toLocaleDateString("pt-BR")}
+                        {isExpired ? `Expirou em ${until}` : `Até ${until}`}
                       </Badge>
                     );
                   },
@@ -404,7 +420,10 @@ export default function BloqueadosPage() {
                 {
                   key: "actions",
                   header: "Ações",
-                  render: (row) => (
+                  render: (row) =>
+                    !canManageStudents ? (
+                      <span className="text-text-muted text-xs">Só consulta</span>
+                    ) : (
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         variant="ghost"
@@ -423,7 +442,7 @@ export default function BloqueadosPage() {
                         title="Desbloquear"
                       />
                     </div>
-                  ),
+                    ),
                 },
               ]}
             />
@@ -574,24 +593,32 @@ export default function BloqueadosPage() {
       >
         <div className="space-y-6 text-sm leading-relaxed text-[#E2D9F3]">
           <section>
-            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">1. Faltas a Eventos</h3>
+            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">1. Bloqueio manual</h3>
             <p>
-              Cadetes que acumularem 3 ausências não justificadas em eventos obrigatórios recebem
-              bloqueio automático de 15 dias para novas inscrições.
+              Os bloqueios desta lista são aplicados pelo staff, sempre com um motivo. Não há
+              bloqueios automáticos por faltas ou refeições não levantadas.
             </p>
           </section>
           <section>
-            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">2. Desperdício de Refeições</h3>
+            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">2. Temporário ou permanente</h3>
             <p>
-              Inscrições em refeições nas quais o cadete não comparece resultam em punição
-              progressiva. Primeira infração: aviso. Segunda infração: bloqueio de 7 dias.
+              Um bloqueio temporário dura até ao fim do dia escolhido e deixa de ter efeito
+              sozinho; o cadete é avisado quando termina. Um bloqueio permanente só sai com
+              desbloqueio manual.
             </p>
           </section>
           <section>
-            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">3. Bloqueio Permanente</h3>
+            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">3. Efeitos</h3>
             <p>
-              Comportamentos gravíssimos ou violações reiteradas das TIGs (Trabalhos de Interesse
-              Geral) e regras do campus Luanda levam ao bloqueio permanente.
+              Enquanto estiver activo, o cadete não consegue iniciar sessão no CheckCadete,
+              levantar refeições, ser inscrito em eventos geridos nem usar o PlayStation.
+            </p>
+          </section>
+          <section>
+            <h3 className="mb-2 font-bold text-[#14E8C4] uppercase">4. Pace</h3>
+            <p>
+              A suspensão por incumprimento do pace é independente destes bloqueios e é gerida
+              na área de Pace.
             </p>
           </section>
         </div>
@@ -604,7 +631,7 @@ export default function BloqueadosPage() {
         title="Desbloquear utilizador"
         description={
           rowToUnblock
-            ? `Tem a certeza que deseja desbloquear ${rowToUnblock.student.displayName} (${rowToUnblock.student.login})? O cadete volta a ter acesso a eventos e refeições.`
+            ? `Tem a certeza que deseja desbloquear ${rowToUnblock.student.displayName} (${rowToUnblock.student.login})? O cadete volta a ter acesso ao CheckCadete, às refeições e aos eventos.`
             : undefined
         }
         footer={

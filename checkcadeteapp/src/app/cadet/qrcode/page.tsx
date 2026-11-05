@@ -75,6 +75,9 @@ export default function CadetQRCodePage() {
     img.src = user.imageUrl;
   }, [user?.imageUrl]);
 
+  // O CDN da Intra pode recusar o pedido (403); nesse caso mostramos a inicial.
+  const [failedAvatar, setFailedAvatar] = React.useState<string | null>(null);
+
   if (!user) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -107,8 +110,6 @@ export default function CadetQRCodePage() {
     }
   };
 
-  // O CDN da Intra pode recusar o pedido (403); nesse caso mostramos a inicial.
-  const [failedAvatar, setFailedAvatar] = React.useState<string | null>(null);
   const showAvatar = !!user.imageUrl && user.imageUrl !== failedAvatar;
 
   return (

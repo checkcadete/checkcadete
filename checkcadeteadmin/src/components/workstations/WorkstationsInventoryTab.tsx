@@ -6,20 +6,26 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
+import { Toast } from "@/components/ui/Toast";
 import {
   bulkCreateWorkstations,
   createWorkstation,
   fetchWorkstations,
-  setWorkstationMaintenance,
 } from "@/lib/workstations/client";
 import type { PaginatedResult, WsCluster, WsWorkstation } from "@/lib/workstations/types";
-import { HealthBadge, formatDateTime } from "./WorkstationsShared";
+import { HealthBadge, errorMessage, useCanManageWorkstations } from "./WorkstationsShared";
+
+// Limite da API (POST workstations/bulk)
+const BULK_MAX = 300;
 
 interface WorkstationsInventoryTabProps {
   clusters: WsCluster[];
   onSelectWorkstation: (workstationId: string) => void;
   onOpenDiscoveredModal: () => void;
   onOpenExportQrModal?: () => void;
+  /** Depois de criar postos (as contagens dos clusters mudam) */
+  onRefresh?: () => void;
+  refreshKey?: number;
 }
 
 export function WorkstationsInventoryTab({
@@ -27,7 +33,14 @@ export function WorkstationsInventoryTab({
   onSelectWorkstation,
   onOpenDiscoveredModal,
   onOpenExportQrModal,
+  onRefresh,
+  refreshKey,
 }: WorkstationsInventoryTabProps) {
+  const canManage = useCanManageWorkstations();
+  const [toast, setToast] = useState<{ title: string; variant: "success" | "error" } | null>(
+    null,
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [result, setResult] = useState<PaginatedResult<WsWorkstation>>({
     success: true,
     data: [],
@@ -43,6 +56,7 @@ export function WorkstationsInventoryTab({
   const [isLoading, setIsLoading] = useState(false);
   const [clusterFilter, setClusterFilter] = useState<string>("ALL");
   const [healthFilter, setHealthFilter] = useState<string>("ALL");
+  const [suspectFilter, setSuspectFilter] = useState<"ALL" | "true" | "false">("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
@@ -70,18 +84,22 @@ export function WorkstationsInventoryTab({
     fetchWorkstations({
       clusterId: clusterFilter !== "ALL" ? clusterFilter : undefined,
       health: healthFilter !== "ALL" ? healthFilter : undefined,
+      suspect: suspectFilter !== "ALL" ? suspectFilter : undefined,
       search: search.trim() || undefined,
       page,
       perPage: 25,
     })
-      .then(setResult)
-      .catch(console.error)
+      .then((res) => {
+        setResult(res);
+        setLoadError(null);
+      })
+      .catch((err) => setLoadError(errorMessage(err, "Erro ao carregar os postos.")))
       .finally(() => setIsLoading(false));
   };
 
   useEffect(() => {
     loadWorkstations();
-  }, [clusterFilter, healthFilter, search, page]);
+  }, [clusterFilter, healthFilter, suspectFilter, search, page, refreshKey]);
 
   useEffect(() => {
     if (clusters.length > 0 && !singleClusterId) {
@@ -96,7 +114,7 @@ export function WorkstationsInventoryTab({
     if (!singleHost.trim() || !singleClusterId) return;
     setIsSubmitting(true);
     try {
-      await createWorkstation({
+      const res = await createWorkstation({
         clusterId: singleClusterId,
         host: singleHost.trim().toLowerCase(),
         label: singleLabel.trim() || undefined,
@@ -110,9 +128,11 @@ export function WorkstationsInventoryTab({
       setSingleRow("");
       setSingleSeat("");
       setSingleAssetTag("");
+      setToast({ title: res.message || "Posto criado.", variant: "success" });
       loadWorkstations();
+      onRefresh?.();
     } catch (err) {
-      console.error(err);
+      setToast({ title: errorMessage(err, "Erro ao criar o posto."), variant: "error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -121,27 +141,40 @@ export function WorkstationsInventoryTab({
   const handleCreateBulk = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bulkClusterId || !bulkPrefix.trim()) return;
+    if (bulkRows < 1 || bulkSeatsPerRow < 1 || bulkRows * bulkSeatsPerRow > BULK_MAX) {
+      setToast({
+        title: `Indique entre 1 e ${BULK_MAX} postos de cada vez (filas × lugares).`,
+        variant: "error",
+      });
+      return;
+    }
     setIsSubmitting(true);
     try {
+      // Sem nome (label): o host já identifica o posto e a fila/lugar vão em row/seat,
+      // como na importação dos hosts da Intra. Um nome só serve quando é diferente do host.
       const workstations = [];
       for (let r = 1; r <= bulkRows; r++) {
         for (let s = 1; s <= bulkSeatsPerRow; s++) {
           workstations.push({
             host: `${bulkPrefix.trim().toLowerCase()}r${r}s${s}`,
-            label: `Posto ${s}`,
             row: r,
             seat: s,
           });
         }
       }
-      await bulkCreateWorkstations({
+      const res = await bulkCreateWorkstations({
         clusterId: bulkClusterId,
         workstations,
       });
       setShowCreateBulk(false);
+      setToast({
+        title: res.message || `${res.data.created} posto(s) criado(s).`,
+        variant: "success",
+      });
       loadWorkstations();
+      onRefresh?.();
     } catch (err) {
-      console.error(err);
+      setToast({ title: errorMessage(err, "Erro ao criar os postos."), variant: "error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -152,6 +185,8 @@ export function WorkstationsInventoryTab({
 
   return (
     <div className="space-y-6">
+      {toast && <Toast title={toast.title} variant={toast.variant} onClose={() => setToast(null)} />}
+
       {/* Action Toolbar */}
       <Card className="bg-module-card border-border flex flex-wrap items-center justify-between gap-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
@@ -186,12 +221,28 @@ export function WorkstationsInventoryTab({
             <option value="DEGRADED">Degradado</option>
             <option value="DOWN">Em Baixo</option>
             <option value="MAINTENANCE">Manutenção</option>
+            <option value="RETIRED">Desactivado</option>
+          </select>
+
+          {/* Suspect filter */}
+          <select
+            value={suspectFilter}
+            onChange={(e) => {
+              setSuspectFilter(e.target.value as "ALL" | "true" | "false");
+              setPage(1);
+            }}
+            className="bg-background border-border text-text-primary rounded-sm border px-3 py-1.5 text-xs"
+          >
+            <option value="ALL">Suspeitos e não suspeitos</option>
+            <option value="true">Só suspeitos</option>
+            <option value="false">Sem alerta de suspeito</option>
           </select>
 
           {/* Search */}
           <input
             type="text"
             placeholder="Procurar host, nome, inventário..."
+            maxLength={40}
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -211,30 +262,39 @@ export function WorkstationsInventoryTab({
           <Button size="sm" variant="outline" iconLeft="Globe" onClick={onOpenDiscoveredModal}>
             Descobertos Intra
           </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            iconLeft="Layers"
-            onClick={() => setShowCreateBulk(true)}
-          >
-            Criar em Bloco
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            iconLeft="Plus"
-            onClick={() => setShowCreateSingle(true)}
-          >
-            Novo Posto
-          </Button>
+          {canManage && (
+            <>
+              <Button
+                size="sm"
+                variant="secondary"
+                iconLeft="Layers"
+                onClick={() => setShowCreateBulk(true)}
+              >
+                Criar em Bloco
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                iconLeft="Plus"
+                onClick={() => setShowCreateSingle(true)}
+              >
+                Novo Posto
+              </Button>
+            </>
+          )}
         </div>
       </Card>
 
       {/* Table */}
-      {isLoading ? (
+      {/* Sem spinner nas actualizações em tempo real: só enquanto ainda não há dados */}
+      {isLoading && workstations.length === 0 ? (
         <div className="flex justify-center p-16">
           <Icon name="Loader2" size="xl" className="text-module-accent animate-spin" />
         </div>
+      ) : loadError ? (
+        <Card className="bg-module-card border-border p-16 text-center text-xs font-bold text-red-400">
+          {loadError}
+        </Card>
       ) : workstations.length === 0 ? (
         <Card className="text-text-secondary bg-module-card border-border p-16 text-center text-xs">
           Nenhum posto encontrado com os critérios fornecidos.
@@ -271,7 +331,7 @@ export function WorkstationsInventoryTab({
                       {w.cluster?.name || "—"}
                     </td>
                     <td className="text-text-secondary p-3">
-                      {w.row && w.seat ? `Fila ${w.row}, Lugar ${w.seat}` : "—"}
+                      {w.row != null && w.seat != null ? `Fila ${w.row}, Lugar ${w.seat}` : "—"}
                     </td>
                     <td className="p-3 font-sans">
                       <HealthBadge health={w.health} />
@@ -506,6 +566,7 @@ export function WorkstationsInventoryTab({
             <span>
               {bulkPrefix}r1s1 ... {bulkPrefix}r{bulkRows}s{bulkSeatsPerRow}
             </span>
+            . Os que já existem são ignorados (máx. {BULK_MAX} de cada vez).
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

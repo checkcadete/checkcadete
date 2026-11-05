@@ -218,8 +218,17 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   );
 
   const renderContent = () => {
+    // O AuthHydrator só preenche a store depois da primeira renderização. Sem isto,
+    // as verificações abaixo corriam com user=null e mostravam "Acesso Restrito" por instantes.
+    if (!user) {
+      return (
+        <div className="flex min-h-[60vh] items-center justify-center">
+          <Icon name="Loader2" size="lg" className="animate-spin text-brand-turquoise" />
+        </div>
+      );
+    }
+
     if (
-      user &&
       !user.isSuperAdmin &&
       user.role === "STAFF" &&
       !hasAnyPermission(user) &&

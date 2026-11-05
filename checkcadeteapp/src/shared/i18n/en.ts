@@ -466,4 +466,10 @@ export const en: Record<string, string> = {
   "Aviso: Se escolheres \"anónima\", o teu nome não fica guardado em lado nenhum, mas também não poderás acompanhar o estado da denúncia em \"As minhas denúncias\".": "Note: If you choose \"anonymous\", your name is not stored anywhere, but you also won't be able to follow the report's status in \"My reports\".",
   "Submeter Denúncia": "Submit Report",
   "Critérios de Acesso Pendentes": "Pending Access Criteria",
+  "Não foi possível concluir o login. O pedido expirou ou é inválido — tenta entrar novamente.": "Sign-in could not be completed. The request expired or is invalid — please try again.",
+  "O login foi cancelado na Intra. Para entrares, autoriza o acesso do CheckCadete.": "Sign-in was cancelled on the Intra. To sign in, authorise CheckCadete's access.",
+  "A tua conta não tem acesso ao CheckCadete.": "Your account does not have access to CheckCadete.",
+  "A tua conta está bloqueada no CheckCadete. Fala com o staff da 42 Luanda.": "Your account is blocked on CheckCadete. Please talk to the 42 Luanda staff.",
+  "Ocorreu um erro no servidor durante o login. Tenta novamente dentro de instantes.": "A server error occurred during sign-in. Please try again in a moment.",
+  "A tua sessão expirou. Entra novamente.": "Your session has expired. Please sign in again.",
 };

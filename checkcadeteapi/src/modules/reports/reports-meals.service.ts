@@ -2,7 +2,10 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../database/prisma.service';
 import { MealsReportQueryDto } from './dto/meals-report-query.dto';
-import { MealsTimelineQueryDto, TimelineGroupBy } from './dto/meals-timeline-query.dto';
+import {
+  MealsTimelineQueryDto,
+  TimelineGroupBy,
+} from './dto/meals-timeline-query.dto';
 import { MealsRatingsQueryDto } from './dto/meals-ratings-query.dto';
 import { MealType } from '../../../generated/prisma/enums';
 
@@ -26,7 +29,9 @@ function consumptionStatus(rate: number): ConsumptionStatus {
 
 function buildDateFilter(from?: string, to?: string) {
   if (from && to && new Date(from) > new Date(to)) {
-    throw new BadRequestException('O parâmetro "from" não pode ser posterior a "to".');
+    throw new BadRequestException(
+      'O parâmetro "from" não pode ser posterior a "to".',
+    );
   }
   const filter: Record<string, Date> = {};
   if (from) filter.gte = new Date(from);
@@ -87,9 +92,7 @@ export class ReportsMealsService {
       const ratingCount = m.mealReviews.length;
       const ratingSum = m.mealReviews.reduce((s, r) => s + r.rating, 0);
       const averageRating =
-        ratingCount > 0
-          ? Math.round((ratingSum / ratingCount) * 10) / 10
-          : 0;
+        ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : 0;
 
       return {
         id: m.id,
@@ -119,9 +122,7 @@ export class ReportsMealsService {
     const unratedMeals = mealRows.filter((m) => m.ratingCount === 0).length;
 
     const adherenceRate =
-      totalQuantity > 0
-        ? Math.round((totalReceived / totalQuantity) * 100)
-        : 0;
+      totalQuantity > 0 ? Math.round((totalReceived / totalQuantity) * 100) : 0;
 
     const averageRating =
       totalRatingCount > 0
@@ -129,9 +130,7 @@ export class ReportsMealsService {
         : 0;
 
     const averageReceivedPerMeal =
-      mealRows.length > 0
-        ? Math.round(totalReceived / mealRows.length)
-        : 0;
+      mealRows.length > 0 ? Math.round(totalReceived / mealRows.length) : 0;
 
     // byType — sempre os 5 tipos, zero quando não houver dados
     const byType = ALL_MEAL_TYPES.map((mealType) => {
@@ -213,14 +212,21 @@ export class ReportsMealsService {
       byType,
       top,
       highlights: {
-        mostConsumedType: mostConsumedTypeStat.received > 0
-          ? mostConsumedTypeStat.type
-          : null,
+        mostConsumedType:
+          mostConsumedTypeStat.received > 0 ? mostConsumedTypeStat.type : null,
         topByReceived: topByReceived
-          ? { id: topByReceived.id, name: topByReceived.name, received: topByReceived.received }
+          ? {
+              id: topByReceived.id,
+              name: topByReceived.name,
+              received: topByReceived.received,
+            }
           : null,
         bestRated: bestRated
-          ? { id: bestRated.id, name: bestRated.name, averageRating: bestRated.averageRating }
+          ? {
+              id: bestRated.id,
+              name: bestRated.name,
+              averageRating: bestRated.averageRating,
+            }
           : null,
       },
       meals: mealRows,
@@ -271,15 +277,14 @@ export class ReportsMealsService {
         const ratingCount = m.mealReviews.length;
         const ratingSum = m.mealReviews.reduce((s, r) => s + r.rating, 0);
         const averageRating =
-          ratingCount > 0
-            ? Math.round((ratingSum / ratingCount) * 10) / 10
-            : 0;
+          ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : 0;
 
         return {
           mealId: m.id,
           name: m.name,
           type: m.type,
-          date: m.createdAt.toISOString().split('T')[0],
+          // Mesmo fuso (Africa/Luanda) dos agrupamentos day/week/month
+          date: this.getIntervalKey(m.createdAt, 'day'),
           meals: 1,
           quantity: m.quantity,
           received,
@@ -344,9 +349,7 @@ export class ReportsMealsService {
     const ratingCount = allReviews.length;
     const ratingSum = allReviews.reduce((s, r) => s + r.rating, 0);
     const averageRating =
-      ratingCount > 0
-        ? Math.round((ratingSum / ratingCount) * 10) / 10
-        : 0;
+      ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : 0;
 
     // Conta refeições sem nenhuma avaliação no período
     const totalMealsInPeriod = await this.prisma.meal.count({
@@ -365,8 +368,7 @@ export class ReportsMealsService {
       .map((m) => {
         const count = m.mealReviews.length;
         const sum = m.mealReviews.reduce((s, r) => s + r.rating, 0);
-        const avg =
-          count > 0 ? Math.round((sum / count) * 10) / 10 : 0;
+        const avg = count > 0 ? Math.round((sum / count) * 10) / 10 : 0;
 
         return {
           id: m.id,
@@ -406,8 +408,26 @@ export class ReportsMealsService {
       mealReviews: Array<{ rating: number }>;
     }>,
     groupBy: 'day' | 'week' | 'month',
-  ): Map<string, { meals: number; quantity: number; received: number; ratingSum: number; ratingCount: number }> {
-    const map = new Map<string, { meals: number; quantity: number; received: number; ratingSum: number; ratingCount: number }>();
+  ): Map<
+    string,
+    {
+      meals: number;
+      quantity: number;
+      received: number;
+      ratingSum: number;
+      ratingCount: number;
+    }
+  > {
+    const map = new Map<
+      string,
+      {
+        meals: number;
+        quantity: number;
+        received: number;
+        ratingSum: number;
+        ratingCount: number;
+      }
+    >();
 
     for (const m of meals) {
       const key = this.getIntervalKey(m.createdAt, groupBy);
@@ -431,7 +451,10 @@ export class ReportsMealsService {
     return map;
   }
 
-  private getIntervalKey(date: Date, groupBy: 'day' | 'week' | 'month'): string {
+  private getIntervalKey(
+    date: Date,
+    groupBy: 'day' | 'week' | 'month',
+  ): string {
     // Usa fuso Africa/Luanda (UTC+1) para agrupamentos
     const luandaOffset = 60; // minutos
     const adjusted = new Date(date.getTime() + luandaOffset * 60 * 1000);
@@ -454,7 +477,16 @@ export class ReportsMealsService {
   }
 
   private fillGaps(
-    grouped: Map<string, { meals: number; quantity: number; received: number; ratingSum: number; ratingCount: number }>,
+    grouped: Map<
+      string,
+      {
+        meals: number;
+        quantity: number;
+        received: number;
+        ratingSum: number;
+        ratingCount: number;
+      }
+    >,
     groupBy: 'day' | 'week' | 'month',
     from?: string,
     to?: string,
@@ -489,9 +521,7 @@ export class ReportsMealsService {
         adherenceRate:
           quantity > 0 ? Math.round((received / quantity) * 100) : 0,
         averageRating:
-          ratingCount > 0
-            ? Math.round((ratingSum / ratingCount) * 10) / 10
-            : 0,
+          ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : 0,
       };
     });
   }

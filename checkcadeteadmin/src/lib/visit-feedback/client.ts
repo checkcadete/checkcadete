@@ -16,11 +16,16 @@ import type {
   FeedbackInviteQuery,
   GeneratedFeedbackInvite,
   VisitFeedbackDetail,
+  VisitFeedbackEvent,
+  VisitFeedbackEventListResponse,
+  VisitFeedbackEventQuery,
   VisitFeedbackFilter,
   VisitFeedbackListResponse,
   VisitFeedbackQuery,
   VisitFeedbackSummary,
   VisitFeedbackSyncResult,
+  VisitFeedbackWithDetails,
+  VisitFeedbackWithDetailsListResponse,
 } from "./types";
 
 function buildQuery(query: object): string {
@@ -104,63 +109,76 @@ export function exportVisitFeedbacksCsv(filter: VisitFeedbackFilter = {}): Promi
   return apiClient<Blob>(`/visit-feedback/export${buildQuery(filter)}`, { responseType: "blob" });
 }
 
-/** Só ADMIN. 409 se já houver uma sincronização a correr. */
+/** Exige VISIT_FEEDBACK:MANAGE. 409 se já houver uma sincronização a correr. */
 export function syncVisitFeedbacks(): Promise<VisitFeedbackSyncResult> {
   return apiClient<VisitFeedbackSyncResult>("/visit-feedback/sync", { method: "POST" });
 }
 
-/** Só ADMIN. Irreversível: a avaliação já não volta a ser importada do 42Ping. */
+/** Exige VISIT_FEEDBACK:MANAGE. Irreversível: a avaliação já não volta a ser importada do 42Ping. */
 export function deleteVisitFeedback(id: string): Promise<void> {
   return apiClient<void>(`/visit-feedback/${id}`, { method: "DELETE" });
 }
 
-/** Corre `operation` sobre os itens com no máximo `limite` pedidos em voo. */
-async function mapConcorrente<T, R>(
-  itens: T[],
-  limite: number,
-  operation: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const resultados = new Array<R>(itens.length);
-  let proximo = 0;
+/** Tamanho máximo de página aceite pelas listagens do backend. */
+const MAX_PER_PAGE = 100;
 
-  const trabalhador = async () => {
-    while (proximo < itens.length) {
-      const indice = proximo;
-      proximo += 1;
-      resultados[indice] = await operation(itens[indice]);
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, trabalhador));
-  return resultados;
-}
-
-/**
- * Traz todas as avaliações com todos os campos.
- *
- * A listagem não devolve os textos livres nem as notas detalhadas, e as
- * análises do painel (critério mais fraco, testemunhos, leads…) precisam
- * deles. Por isso percorre-se a lista para obter os ids e pede-se o detalhe de
- * cada um, com poucos pedidos em paralelo para não sobrecarregar o servidor.
- */
-export async function fetchAllVisitFeedbackDetails(
-  filter: VisitFeedbackFilter = {},
-): Promise<VisitFeedbackDetail[]> {
-  const perPage = 100;
-  const first = await fetchVisitFeedbacks({ ...filter, page: 1, perPage });
-  const ids = first.data.map((f) => f.id);
+/** Percorre todas as páginas de uma listagem (a primeira diz quantas há). */
+async function fetchAllPages<T>(
+  fetchPage: (page: number) => Promise<{ data: T[]; pagination?: { totalPages: number } }>,
+): Promise<T[]> {
+  const first = await fetchPage(1);
+  const all = [...first.data];
 
   const totalPages = first.pagination?.totalPages ?? 1;
   if (totalPages > 1) {
     const restantes = await Promise.all(
-      Array.from({ length: totalPages - 1 }, (_, i) =>
-        fetchVisitFeedbacks({ ...filter, page: i + 2, perPage }),
-      ),
+      Array.from({ length: totalPages - 1 }, (_, i) => fetchPage(i + 2)),
     );
-    restantes.forEach((pagina) => ids.push(...pagina.data.map((f) => f.id)));
+    restantes.forEach((pagina) => all.push(...pagina.data));
   }
 
-  return mapConcorrente(ids, 6, fetchVisitFeedback);
+  return all;
+}
+
+/**
+ * Traz todas as avaliações com todos os campos do formulário.
+ *
+ * As análises do painel (critério mais fraco, testemunhos, leads…) precisam
+ * dos textos livres e das notas detalhadas. A listagem com `include=details`
+ * devolve-os directamente: são ⌈total/100⌉ pedidos, em vez de um
+ * `GET /visit-feedback/:id` por avaliação.
+ */
+export function fetchAllVisitFeedbacksWithDetails(
+  filter: VisitFeedbackFilter = {},
+): Promise<VisitFeedbackWithDetails[]> {
+  return fetchAllPages((page) =>
+    apiClient<VisitFeedbackWithDetailsListResponse>(
+      `/visit-feedback${buildQuery({ ...filter, include: "details", page, perPage: MAX_PER_PAGE })}`,
+    ),
+  );
+}
+
+/* ==========================================================================
+   EVENTOS DO PAINEL
+   ========================================================================== */
+
+/**
+ * Eventos geridos com o número de avaliações. Exige só VISIT_FEEDBACK (ao
+ * contrário de `GET /managed-events`, que exige MANAGED_EVENTS).
+ */
+export function fetchVisitFeedbackEvents(
+  query: VisitFeedbackEventQuery = {},
+): Promise<VisitFeedbackEventListResponse> {
+  return apiClient<VisitFeedbackEventListResponse>(`/visit-feedback/events${buildQuery(query)}`);
+}
+
+/** Todos os eventos (nomes e datas para os filtros e as tabelas do painel). */
+export function fetchAllVisitFeedbackEvents(
+  query: Omit<VisitFeedbackEventQuery, "page" | "perPage"> = {},
+): Promise<VisitFeedbackEvent[]> {
+  return fetchAllPages((page) =>
+    fetchVisitFeedbackEvents({ ...query, page, perPage: MAX_PER_PAGE }),
+  );
 }
 
 /* ==========================================================================
@@ -168,7 +186,7 @@ export async function fetchAllVisitFeedbackDetails(
    ========================================================================== */
 
 /** Converte a avaliação do backend no modelo usado pelas análises do painel. */
-export function paraAvaliacaoVisita(f: VisitFeedbackDetail): AvaliacaoVisita {
+export function paraAvaliacaoVisita(f: VisitFeedbackWithDetails): AvaliacaoVisita {
   return {
     id: f.id,
     eventoId: f.managedEventId ?? "",

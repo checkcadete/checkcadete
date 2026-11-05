@@ -103,15 +103,16 @@ Sem estas, o deploy falha ou a API não arranca.
 
 | Variável | Para que serve |
 | :--- | :--- |
-| `NEXT_PUBLIC_LEGACY_QR_AES_KEY` | O admin usa-a para decifrar o QR dos estudantes (`cc42user…`) no scanner das refeições e dos eventos. |
-| `KEY_CRYPTO_QR_CODE` | Chave da API para os QR Codes. |
+| `KEY_CRYPTO_QR_CODE` | Chave da API para cifrar e decifrar os QR Codes dos estudantes (`cc42user…`). |
 
-> **Importante:** as duas têm de ter **o mesmo valor da versão antiga**. Com outra
+> **Importante:** tem de ter **o mesmo valor da versão antiga**. Com outra
 > chave, os QR Codes que os estudantes já têm deixam de ser reconhecidos e todas
 > as leituras dão "QR Code inválido".
 >
-> `NEXT_PUBLIC_LEGACY_QR_AES_KEY` entra no build do admin: tem de estar definida
-> antes do primeiro deploy.
+> A chave existe **só na API**. O admin envia o texto lido pelo scanner à API
+> (que o decifra e valida) e pede-lhe o QR Code já cifrado; nunca a recebe.
+> Não definir nenhuma chave `NEXT_PUBLIC_*` para os QR Codes: entraria no bundle
+> público e qualquer pessoa poderia fabricar credenciais.
 
 ### 3.3 Recomendadas
 
@@ -242,7 +243,7 @@ Feita pela equipa técnica quando o projecto estiver configurado no Temps.
 | `Estado OAuth inválido ou expirado.` | O cookie `oauth_state` não chegou ao callback | `COOKIE_DOMAIN` tem de ser `.42luanda.com` e o acesso tem de ser por `https` |
 | Login feito, mas volta sem sessão | Cookies `Secure` em `http`, ou domínio errado | Usar sempre `https`; não alterar `COOKIE_DOMAIN`/`COOKIE_SECURE` |
 | Admin redirecciona para `?error=forbidden` | A conta não é STAFF/ADMIN | Acrescentar o login a `SUPER_ADMINS` |
-| Todas as leituras dão "QR Code inválido" | `NEXT_PUBLIC_LEGACY_QR_AES_KEY` vazia ou diferente da antiga | Definir a chave antiga e fazer novo deploy (entra no build) |
+| Todas as leituras dão "QR Code inválido" | `KEY_CRYPTO_QR_CODE` diferente da antiga | Definir a chave antiga no `.env` da API e reiniciar a API |
 | "Câmara indisponível" no telemóvel | Página aberta sem HTTPS, ou permissão negada | Abrir por `https`; autorizar a câmara nas definições do browser |
 | `Chaves VAPID inválidas` nos logs | Par VAPID incompleto ou gerado de outra forma | Gerar um par novo com `npx web-push generate-vapid-keys` |
 | Erro de certificado logo após a mudança | O Let's Encrypt ainda não emitiu | Esperar alguns minutos; confirmar portas 80/443 abertas |

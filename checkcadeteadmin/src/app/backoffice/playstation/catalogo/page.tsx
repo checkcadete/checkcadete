@@ -7,7 +7,11 @@ import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { Toast } from "@/components/ui/Toast";
-import { PlaystationHeader } from "@/components/playstation/PlaystationShared";
+import {
+  PlaystationHeader,
+  usePsCanManage,
+  usePsTimeZone,
+} from "@/components/playstation/PlaystationShared";
 import {
   createBlackout,
   createConsole,
@@ -32,6 +36,8 @@ import type { PsBlackout, PsConsole, PsGame } from "@/lib/playstation/types";
 type CatalogTab = "consoles" | "games" | "blackouts";
 
 export default function CatalogoPage() {
+  const canManage = usePsCanManage();
+  const timeZone = usePsTimeZone();
   const [activeTab, setActiveTab] = useState<CatalogTab>("consoles");
   const [consoles, setConsoles] = useState<PsConsole[]>([]);
   const [games, setGames] = useState<PsGame[]>([]);
@@ -53,7 +59,7 @@ export default function CatalogoPage() {
   const [gameTitle, setGameTitle] = useState("");
   const [gameCategory, setGameCategory] = useState("");
   const [gamePegi, setGamePegi] = useState("");
-  const [gameMaxPlayers, setGameMaxPlayers] = useState("4");
+  const [gameMaxPlayers, setGameMaxPlayers] = useState("2");
   const [gameDesc, setGameDesc] = useState("");
   const [gameError, setGameError] = useState<string | null>(null);
   const [isSubmittingGame, setIsSubmittingGame] = useState(false);
@@ -112,9 +118,10 @@ export default function CatalogoPage() {
     setConsoleError(null);
     try {
       if (editingConsole) {
+        // Na edição envia-se sempre as notas: vazio = null, para as limpar
         await updateConsole(editingConsole.id, {
           name: consoleName.trim(),
-          notes: consoleNotes.trim() || undefined,
+          notes: consoleNotes.trim() || null,
         });
         setToastMessage({ title: "Consola actualizada com sucesso.", variant: "success" });
       } else {
@@ -180,7 +187,13 @@ export default function CatalogoPage() {
       };
 
       if (editingGame) {
-        await updateGame(editingGame.id, payload);
+        // Na edição os campos opcionais vazios são enviados como null, para limpar o valor
+        await updateGame(editingGame.id, {
+          ...payload,
+          category: gameCategory.trim() || null,
+          pegiRating: gamePegi ? Number(gamePegi) : null,
+          description: gameDesc.trim() || null,
+        });
         setToastMessage({ title: "Jogo actualizado com sucesso.", variant: "success" });
       } else {
         await createGame(payload);
@@ -219,8 +232,8 @@ export default function CatalogoPage() {
       return;
     }
 
-    const startsAt = toApiDateTime(blackoutStartDate, blackoutStartTime || "08:00");
-    const endsAt = toApiDateTime(blackoutEndDate, blackoutEndTime || "17:00");
+    const startsAt = toApiDateTime(blackoutStartDate, blackoutStartTime || "08:00", timeZone);
+    const endsAt = toApiDateTime(blackoutEndDate, blackoutEndTime || "17:00", timeZone);
 
     if (new Date(startsAt) >= new Date(endsAt)) {
       setBlackoutError("A data e hora de início deve ser anterior ao fim.");
@@ -349,20 +362,22 @@ export default function CatalogoPage() {
             <span className="text-text-muted text-xs">
               As reservas são sempre feitas por consola. Pelo menos uma consola deve estar activa.
             </span>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setEditingConsole(null);
-                setConsoleName("");
-                setConsoleNotes("");
-                setConsoleError(null);
-                setConsoleModalOpen(true);
-              }}
-              iconLeft="Plus"
-            >
-              Adicionar Consola
-            </Button>
+            {canManage && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setEditingConsole(null);
+                  setConsoleName("");
+                  setConsoleNotes("");
+                  setConsoleError(null);
+                  setConsoleModalOpen(true);
+                }}
+                iconLeft="Plus"
+              >
+                Adicionar Consola
+              </Button>
+            )}
           </div>
 
           <div className="border-border bg-surface overflow-x-auto border">
@@ -400,29 +415,31 @@ export default function CatalogoPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setEditingConsole(c);
-                              setConsoleName(c.name);
-                              setConsoleNotes(c.notes || "");
-                              setConsoleError(null);
-                              setConsoleModalOpen(true);
-                            }}
-                            iconLeft="Edit"
-                          >
-                            Editar
-                          </Button>
-                          <Button
-                            variant={c.active ? "destructive" : "secondary"}
-                            size="sm"
-                            onClick={() => handleToggleConsoleActive(c)}
-                          >
-                            {c.active ? "Desactivar" : "Activar"}
-                          </Button>
-                        </div>
+                        {canManage && (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingConsole(c);
+                                setConsoleName(c.name);
+                                setConsoleNotes(c.notes || "");
+                                setConsoleError(null);
+                                setConsoleModalOpen(true);
+                              }}
+                              iconLeft="Edit"
+                            >
+                              Editar
+                            </Button>
+                            <Button
+                              variant={c.active ? "destructive" : "secondary"}
+                              size="sm"
+                              onClick={() => handleToggleConsoleActive(c)}
+                            >
+                              {c.active ? "Desactivar" : "Activar"}
+                            </Button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -443,23 +460,25 @@ export default function CatalogoPage() {
               Catálogo de jogos aprovados (Art. 6.º). Jogos inactivos deixam de estar disponíveis
               para reserva.
             </span>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setEditingGame(null);
-                setGameTitle("");
-                setGameCategory("");
-                setGamePegi("3");
-                setGameMaxPlayers("4");
-                setGameDesc("");
-                setGameError(null);
-                setGameModalOpen(true);
-              }}
-              iconLeft="Plus"
-            >
-              Aprovar Novo Jogo
-            </Button>
+            {canManage && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setEditingGame(null);
+                  setGameTitle("");
+                  setGameCategory("");
+                  setGamePegi("3");
+                  setGameMaxPlayers("2");
+                  setGameDesc("");
+                  setGameError(null);
+                  setGameModalOpen(true);
+                }}
+                iconLeft="Plus"
+              >
+                Aprovar Novo Jogo
+              </Button>
+            )}
           </div>
 
           <div className="border-border bg-surface overflow-x-auto border">
@@ -500,32 +519,34 @@ export default function CatalogoPage() {
                         </Badge>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setEditingGame(g);
-                              setGameTitle(g.title);
-                              setGameCategory(g.category || "");
-                              setGamePegi(g.pegiRating ? String(g.pegiRating) : "");
-                              setGameMaxPlayers(g.maxPlayers ? String(g.maxPlayers) : "4");
-                              setGameDesc(g.description || "");
-                              setGameError(null);
-                              setGameModalOpen(true);
-                            }}
-                            iconLeft="Edit"
-                          >
-                            Editar
-                          </Button>
-                          <Button
-                            variant={g.active ? "destructive" : "secondary"}
-                            size="sm"
-                            onClick={() => handleToggleGameActive(g)}
-                          >
-                            {g.active ? "Retirar" : "Activar"}
-                          </Button>
-                        </div>
+                        {canManage && (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setEditingGame(g);
+                                setGameTitle(g.title);
+                                setGameCategory(g.category || "");
+                                setGamePegi(g.pegiRating ? String(g.pegiRating) : "");
+                                setGameMaxPlayers(g.maxPlayers ? String(g.maxPlayers) : "2");
+                                setGameDesc(g.description || "");
+                                setGameError(null);
+                                setGameModalOpen(true);
+                              }}
+                              iconLeft="Edit"
+                            >
+                              Editar
+                            </Button>
+                            <Button
+                              variant={g.active ? "destructive" : "secondary"}
+                              size="sm"
+                              onClick={() => handleToggleGameActive(g)}
+                            >
+                              {g.active ? "Retirar" : "Activar"}
+                            </Button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -546,22 +567,24 @@ export default function CatalogoPage() {
               Bloqueios para exames e eventos obrigatórios (Art. 4.º-e). Cancela reservas que
               coincidam com o período.
             </span>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                setBlackoutStartDate(todayLuanda());
-                setBlackoutStartTime("08:00");
-                setBlackoutEndDate(todayLuanda());
-                setBlackoutEndTime("17:00");
-                setBlackoutReason("");
-                setBlackoutError(null);
-                setBlackoutModalOpen(true);
-              }}
-              iconLeft="ShieldBan"
-            >
-              Bloquear Período
-            </Button>
+            {canManage && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  setBlackoutStartDate(todayLuanda());
+                  setBlackoutStartTime("08:00");
+                  setBlackoutEndDate(todayLuanda());
+                  setBlackoutEndTime("17:00");
+                  setBlackoutReason("");
+                  setBlackoutError(null);
+                  setBlackoutModalOpen(true);
+                }}
+                iconLeft="ShieldBan"
+              >
+                Bloquear Período
+              </Button>
+            )}
           </div>
 
           <div className="border-border bg-surface overflow-x-auto border">
@@ -591,21 +614,26 @@ export default function CatalogoPage() {
                   blackouts.map((b) => (
                     <tr key={b.id} className="hover:bg-secondary/30">
                       <td className="text-text-primary px-4 py-3 font-mono font-bold whitespace-nowrap">
-                        {formatLuanda(b.startsAt)} às {formatLuandaTime(b.endsAt)}
+                        {formatLuanda(b.startsAt)} –{" "}
+                        {formatLuandaDate(b.startsAt) === formatLuandaDate(b.endsAt)
+                          ? formatLuandaTime(b.endsAt)
+                          : formatLuanda(b.endsAt)}
                       </td>
                       <td className="text-text-primary px-4 py-3 font-medium">{b.reason}</td>
                       <td className="text-text-muted px-4 py-3 font-mono whitespace-nowrap">
                         {formatLuandaDate(b.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => handleDeleteBlackout(b.id)}
-                          iconLeft="Trash2"
-                        >
-                          Remover
-                        </Button>
+                        {canManage && (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => handleDeleteBlackout(b.id)}
+                            iconLeft="Trash2"
+                          >
+                            Remover
+                          </Button>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -723,7 +751,7 @@ export default function CatalogoPage() {
                 type="number"
                 value={gameMaxPlayers}
                 onChange={(e) => setGameMaxPlayers(e.target.value)}
-                placeholder="Ex.: 4"
+                placeholder="Ex.: 2"
               />
             </div>
           </div>

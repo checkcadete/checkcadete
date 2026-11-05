@@ -48,4 +48,11 @@ export interface UpdateNotificationSettingsInput {
   quietHoursEnd?: string | null;
 }
 
+export interface PushTestResult {
+  devices: number;
+  sent: number;
+  removed: number;
+  failed: number;
+}
+
 export type PushState = "unsupported" | "server-off" | "denied" | "default" | "enabled";

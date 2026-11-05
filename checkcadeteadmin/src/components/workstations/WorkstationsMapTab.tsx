@@ -63,17 +63,38 @@ export function WorkstationsMapTab({
     }
   };
 
+  const activeClusterId = activeCluster?.id;
+
+  // Ao mudar de cluster não mostrar os postos do anterior
   useEffect(() => {
-    if (!activeCluster) return;
-    setIsLoading(true);
-    fetchWorkstations({
-      clusterId: activeCluster.id,
-      perPage: 100,
-    })
-      .then((res) => setWorkstations(res.data.filter(isOnMap)))
-      .catch(console.error)
-      .finally(() => setIsLoading(false));
-  }, [activeCluster, refreshKey]);
+    setWorkstations([]);
+  }, [activeClusterId]);
+
+  useEffect(() => {
+    if (!activeClusterId) return;
+    let cancelled = false;
+    // A API devolve no máximo 100 por página: pedir todas as páginas do cluster
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        const all: WsWorkstation[] = [];
+        for (let page = 1; ; page++) {
+          const res = await fetchWorkstations({ clusterId: activeClusterId, page, perPage: 100 });
+          all.push(...res.data);
+          if (!res.pagination?.hasNextPage) break;
+        }
+        if (!cancelled) setWorkstations(all.filter(isOnMap));
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeClusterId, refreshKey]);
 
   // A planta mostra todos os clusters ao mesmo tempo
   useEffect(() => {
@@ -130,7 +151,7 @@ export function WorkstationsMapTab({
   const unassignedRow: WsWorkstation[] = [];
 
   filteredWorkstations.forEach((ws) => {
-    if (ws.row) {
+    if (ws.row != null) {
       const list = rowsMap.get(ws.row) || [];
       list.push(ws);
       rowsMap.set(ws.row, list);
@@ -233,7 +254,7 @@ export function WorkstationsMapTab({
           />
         )
       ) : /* Grid of Workstations */
-      isLoading ? (
+      isLoading && workstations.length === 0 ? (
         <div className="flex justify-center p-16">
           <Icon name="Loader2" size="xl" className="text-module-accent animate-spin" />
         </div>
@@ -329,7 +350,7 @@ function WorkstationCard({
           <span className="text-module-on-surface truncate font-bold">@{workstation.occupancy?.login}</span>
         ) : (
           <span className="text-text-secondary/70 truncate">
-            {workstation.label || (workstation.seat ? `Lugar ${workstation.seat}` : "Livre")}
+            {workstation.label || (workstation.seat != null ? `Lugar ${workstation.seat}` : "Livre")}
           </span>
         )}
 

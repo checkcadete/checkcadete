@@ -1,26 +1,9 @@
-// Types & constants for the "Gestão de Eventos" module.
-
-export type EventoEstado = "Planeado" | "Ativo" | "Concluído" | "Cancelado";
-export interface GestaoEvento {
-  id: string;
-  nome: string;
-  /**
-   * Texto livre: o backend guarda o tipo como string. `EVENT_TYPES` é a lista
-   * que o formulário oferece; eventos antigos podem ter outros valores.
-   */
-  tipo: string;
-  descricao: string;
-  local: string; // espaço dentro do campus 42 Luanda — os eventos acontecem sempre na escola
-  data: string; // YYYY-MM-DD
-  hora: string; // HH:MM
-  organizador: string;
-  estado: EventoEstado;
-  /**
-   * Total de participantes, vindo do `_count` da API. Evita ter de carregar
-   * os participantes de todos os eventos só para mostrar um número na lista.
-   */
-  totalParticipantes?: number;
-}
+// ---------------------------------------------------------------------------
+// Listas fixas do módulo "Gestão de Eventos": tipos de evento, espaços do
+// campus, categorias de participante e instituições sugeridas no formulário.
+//
+// São apenas sugestões do ecrã — na API estes campos são texto livre.
+// ---------------------------------------------------------------------------
 
 /** Tipos de evento que se podem realizar na 42 Luanda. "Outro" para o resto. */
 export const EVENT_TYPES = [
@@ -99,21 +82,3 @@ export const INSTITUTIONS = [
   "Unitel",
   "Banco BAI",
 ];
-
-export const MOCK_GESTAO_EVENTOS: GestaoEvento[] = [];
-
-export interface GestaoParticipante {
-  id: string;
-  eventoId: string;
-  nome: string;
-  email: string;
-  telefone: string;
-  instituicao: string;
-  cargo: string;
-  categoria: string;
-  checkinAt: string | null;
-  checkoutAt: string | null;
-  convites: { email: boolean };
-}
-
-export const MOCK_GESTAO_PARTICIPANTES: GestaoParticipante[] = [];

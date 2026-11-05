@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/http/errors";
 import type {
   EnforcementSummary,
   PaceAuditLog,
+  PaceCohort,
   PaceAuditQuery,
   PaceExemptionResponse,
   PaceImportErrorPayload,
@@ -10,6 +11,7 @@ import type {
   PaceListResponse,
   PaceRule,
   PaceRuleActionResponse,
+  PaceRuleDetail,
   PaceRuleInput,
   PaceRulePreview,
   PaceRuleUpdate,
@@ -38,6 +40,18 @@ export async function fetchPaceRules(): Promise<PaceRule[]> {
   return res.data;
 }
 
+/** A regra e contagens leves (estudantes, suspensos por ela, isentos), sem calcular o relatório. */
+export async function fetchPaceRule(ruleId: string): Promise<PaceRuleDetail> {
+  const res = await apiClient<{ data: PaceRuleDetail }>(`${BASE}/rules/${ruleId}`);
+  return res.data;
+}
+
+/** Turmas presentes nos dados de pace, da mais recente para a mais antiga. */
+export async function fetchPaceCohorts(): Promise<PaceCohort[]> {
+  const res = await apiClient<{ data: PaceCohort[] }>(`${BASE}/cohorts`);
+  return res.data;
+}
+
 /** A regra nasce sempre em simulação (DRY_RUN). 409 se sobrepuser uma activa. */
 export function createPaceRule(input: PaceRuleInput): Promise<PaceRuleActionResponse> {
   return apiClient<PaceRuleActionResponse>(`${BASE}/rules`, { method: "POST", body: input });
@@ -46,6 +60,10 @@ export function createPaceRule(input: PaceRuleInput): Promise<PaceRuleActionResp
 /**
  * Em ENFORCE só aceita `{ active: false }` (409 para o resto). Desactivar
  * levanta as suspensões da regra; reactivar deixa-a em DRY_RUN.
+ *
+ * Alterar, activar e voltar à simulação: um 409 "avaliação em curso" garante
+ * que nada foi alterado; `enforcement: null` significa regra gravada mas
+ * reavaliação falhada (ver `PaceRuleActionResponse`).
  */
 export function updatePaceRule(
   ruleId: string,

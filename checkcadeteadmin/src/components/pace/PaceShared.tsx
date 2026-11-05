@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Icon } from "@/components/ui/Icon";
+import { can } from "@/lib/auth/permissions";
+import { useAuthStore } from "@/store/auth-store";
 import { RULE_STATE_LABEL, ruleState, type RuleState } from "@/lib/pace/format";
 import type { EnforcementSummary, PaceRule } from "@/lib/pace/types";
 
@@ -17,6 +19,14 @@ const TABS = [
   { href: "/backoffice/pace/importar", label: "Importar CSV", icon: "FileUp" },
   { href: "/backoffice/pace/historico", label: "Histórico", icon: "History" },
 ];
+
+/**
+ * A API exige PACE/MANAGE para criar/alterar regras, activar, reavaliar,
+ * importar e isentar; com PACE/VIEW só se pode consultar.
+ */
+export function useCanManagePace(): boolean {
+  return useAuthStore((state) => can(state.user, "PACE", "MANAGE"));
+}
 
 export const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error && error.message ? error.message : fallback;

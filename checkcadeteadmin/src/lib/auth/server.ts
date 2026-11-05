@@ -29,6 +29,9 @@ export async function fetchCurrentUserServer(): Promise<User | null> {
         lastLoginAt: new Date().toISOString(),
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+        isSuperAdmin: false,
+        canAccessAdmin: true,
+        permissions: {},
       };
     }
     const { user } = await apiServer<{ user: User }>("/auth/me");

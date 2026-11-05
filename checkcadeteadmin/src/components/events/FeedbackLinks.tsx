@@ -1,10 +1,10 @@
 "use client";
 
 // ---------------------------------------------------------------------------
-// Links de avaliação da visita (42Ping).
+// Links de avaliação do evento (42Ping) — visitas e qualquer outro evento gerido.
 //
 // O backend não envia nada: gera, através do 42Ping, um link pessoal para o
-// participante externo avaliar a visita, e devolve o URL. Daqui o link é
+// participante externo avaliar o evento (numa visita, a visita), e devolve o URL. Daqui o link é
 // copiado e partilhado pelo canal que fizer sentido — email, WhatsApp, SMS.
 //
 // O URL só vem na resposta da geração (a listagem não o devolve), por isso é
@@ -12,7 +12,7 @@
 // novo — o anterior deixa de valer.
 // ---------------------------------------------------------------------------
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -20,7 +20,9 @@ import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Modal } from "@/components/ui/Modal";
+import { can } from "@/lib/auth/permissions";
 import { ApiError } from "@/lib/http/errors";
+import { useAuthStore } from "@/store/auth-store";
 import {
   fetchFeedbackInvites,
   generateBulkFeedbackInvites,
@@ -137,7 +139,7 @@ interface FalhaDeGeracao {
 }
 
 const mensagemParaPartilhar = (link: LinkGerado, nomeDoEvento: string) =>
-  `Olá ${link.nome},\n\nObrigado pela sua visita à 42 Luanda (${nomeDoEvento}). ` +
+  `Olá ${link.nome},\n\nObrigado pela sua participação em ${nomeDoEvento}, na 42 Luanda. ` +
   `Gostaríamos muito de saber a sua opinião — a avaliação leva poucos minutos:\n\n${link.url}\n\n` +
   `O link é pessoal e válido até ${formatarDataHora(link.expiresAt)}.`;
 
@@ -147,7 +149,12 @@ export interface FeedbackLinksProps {
 }
 
 export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
+  // Gerar links exige MANAGED_EVENTS:MANAGE na API; com VIEW só se consulta.
+  const podeGerir = useAuthStore((s) => can(s.user, "MANAGED_EVENTS", "MANAGE"));
   const [rows, setRows] = useState<FeedbackInviteRow[]>([]);
+  // Nomes de todos os convidados já vistos, para o resultado em massa quando a
+  // selecção atravessa várias páginas.
+  const nomesConhecidos = useRef(new Map<string, string>());
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [page, setPage] = useState(1);
   const [pesquisa, setPesquisa] = useState("");
@@ -190,6 +197,7 @@ export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
         ),
       ]);
       setRows(lista.data);
+      lista.data.forEach((r) => nomesConhecidos.current.set(r.participantId, r.participantName));
       setPagination(lista.pagination);
       setContagens(
         Object.fromEntries(
@@ -223,7 +231,7 @@ export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
     });
   }, [eventId]);
 
-  const podeGerar = (r: FeedbackInviteRow) => r.status !== "USED" && !!r.email;
+  const podeGerar = (r: FeedbackInviteRow) => podeGerir && r.status !== "USED" && !!r.email;
 
   const alternar = (id: string) =>
     setSeleccionados((prev) => {
@@ -284,7 +292,7 @@ export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
   const gerarSeleccionados = async () => {
     if (aGerar || seleccionados.size === 0) return;
     setAGerar("bulk");
-    const nomes = new Map(rows.map((r) => [r.participantId, r.participantName]));
+    const nomes = nomesConhecidos.current;
     try {
       // `reenviar` em massa: quem já tem link pendente ou expirado recebe um novo.
       const resposta = await generateBulkFeedbackInvites(eventId, [...seleccionados], true);
@@ -340,11 +348,12 @@ export function FeedbackLinks({ eventId, nomeDoEvento }: FeedbackLinksProps) {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Icon name="Link2" size="md" className="text-module-on-surface" />
-                LINKS DE AVALIAÇÃO DA VISITA
+                LINKS DE AVALIAÇÃO DO EVENTO
               </CardTitle>
               <CardDescription>
                 Gere o link pessoal do 42Ping para cada convidado externo e partilhe-o por email,
-                WhatsApp ou outro meio. Só os participantes externos com email aparecem aqui.
+                WhatsApp ou outro meio. Só aparecem os participantes externos; sem email não é
+                possível gerar o link.
               </CardDescription>
             </div>
             <div className="flex flex-wrap gap-2">

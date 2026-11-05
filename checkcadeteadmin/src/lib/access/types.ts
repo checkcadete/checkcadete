@@ -47,10 +47,12 @@ export type AccessAuditAction = "PERMISSIONS_CHANGED" | "ROLE_CHANGED";
 export interface AccessAuditEntry {
   id: string;
   action: AccessAuditAction;
+  actorId: string | null;
   actorLogin: string;
+  targetUserId: string;
   targetLogin: string;
-  before: Record<string, unknown>;
-  after: Record<string, unknown>;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
   createdAt: string;
 }
 

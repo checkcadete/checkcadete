@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import type { WsCluster } from "@/lib/workstations/types";
+import { fetchWorkstations } from "@/lib/workstations/client";
 import { generateWorkstationsQrPdf, type QrPdfLayout } from "@/lib/workstations/exportQrPdf";
+import { QrUrlMissingWarning } from "./WorkstationsShared";
 
 interface ExportQrCodesModalProps {
   isOpen: boolean;
@@ -22,6 +24,24 @@ export function ExportQrCodesModal({ isOpen, onClose, clusters }: ExportQrCodesM
   );
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // A API devolve qrUrl: null quando falta APP_FRONTEND_URL: não deixar gerar etiquetas inválidas
+  const [qrUrlMissing, setQrUrlMissing] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetchWorkstations({ page: 1, perPage: 1 })
+      .then((res) => {
+        const sample = res.data[0];
+        if (!cancelled) setQrUrlMissing(!!sample && !sample.qrUrl);
+      })
+      .catch(() => {
+        // Sem amostra: a geração do PDF volta a verificar e mostra o erro
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const handleExport = async () => {
     setIsGenerating(true);
@@ -74,6 +94,8 @@ export function ExportQrCodesModal({ isOpen, onClose, clusters }: ExportQrCodesM
       description="Gere um documento A4 optimizado com corte facilitado para imprimir e colar nos monitores."
     >
       <div className="text-text-primary space-y-5 text-xs">
+        {qrUrlMissing && <QrUrlMissingWarning />}
+
         {/* Error alert */}
         {errorMessage && (
           <div className="flex items-start gap-2 rounded-sm border border-red-500/30 bg-red-500/10 p-3 text-red-400">
@@ -227,6 +249,7 @@ export function ExportQrCodesModal({ isOpen, onClose, clusters }: ExportQrCodesM
             iconLeft="Download"
             onClick={handleExport}
             isLoading={isGenerating}
+            disabled={qrUrlMissing}
           >
             {isGenerating ? "A gerar PDF..." : "Descarregar PDF"}
           </Button>

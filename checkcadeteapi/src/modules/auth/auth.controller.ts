@@ -6,20 +6,24 @@ import {
   Res,
   Query,
   Req,
-  ForbiddenException,
+  HttpException,
+  Logger,
 } from '@nestjs/common';
 
 import type { Request, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 
 import { AuthService, LoginIntent } from './auth.service';
+import { LoginErrorCode, LoginRejectedException } from './auth.errors';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { JwtAuthGuard } from '../jwt/guards/jwt-auth.guard';
 import { RefreshJwtAuthGuard } from '../jwt/guards/refresh-jwt-auth.guard';
-import { AuthMeResponseDto, AuthRefreshResponseDto } from './dto/auth-response.dto';
+import {
+  AuthMeResponseDto,
+  AuthRefreshResponseDto,
+} from './dto/auth-response.dto';
 import {
   ApiCookieAuth, // Indica que o endpoint requer autenticação via cookie, permitindo que o Swagger gere a documentação adequada para endpoints protegidos por autenticação baseada em cookies.
-  ApiForbiddenResponse, // Documenta a resposta HTTP 403 (Forbidden) para indicar que o usuário não tem permissão para acessar o recurso solicitado. Isso ajuda a informar aos desenvolvedores que tentarem acessar o endpoint sem as permissões adequadas que eles receberão um erro 403.
   ApiNoContentResponse, // Documenta a resposta HTTP 204 (No Content) para indicar que a operação foi bem-sucedida, mas não há conteúdo adicional a ser retornado na resposta. Isso é útil para endpoints que realizam ações sem retornar dados, como logout ou exclusão de recursos.
   ApiOkResponse, // Documenta a resposta HTTP 200 (OK) para indicar que a operação foi bem-sucedida e que o recurso solicitado foi retornado com sucesso. Isso ajuda a informar aos desenvolvedores que o endpoint retornará dados válidos quando a solicitação for bem-sucedida.
   ApiOperation, // Documenta a operação do endpoint, permitindo que os desenvolvedores forneçam uma descrição detalhada do que o endpoint faz, quais parâmetros ele aceita e quais respostas ele retorna. Isso ajuda a melhorar a compreensão do endpoint na documentação gerada pelo Swagger.
@@ -32,10 +36,12 @@ import {
 @ApiTags('Autenticação') // Define a tag para o Swagger, agrupando os endpoints relacionados à autenticação sob o título "Autenticação" na documentação da API.
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly authService: AuthService,
     private readonly config: ConfigService,
-  ) { }
+  ) {}
 
   // O endpoint `login` inicia o fluxo de login para a aplicação. Ele gera um estado OAuth assinado usando JWT, que inclui a intenção de login como 'app', e redireciona o usuário para a URL de autorização do Intra. O estado gerado é armazenado em um cookie HTTP-only para validação posterior durante o callback OAuth.
   @Get('login')
@@ -53,13 +59,13 @@ export class AuthController {
     return response.redirect(authorizationUrl);
   }
 
-  // O endpoint `adminLogin` inicia o fluxo de login para o painel administrativo. Ele gera um estado OAuth assinado usando JWT, que inclui a intenção de login como 'admin', e redireciona o usuário para a URL de autorização do Intra. Apenas contas STAFF/ADMIN e super admins (SUPER_ADMINS) podem concluir este fluxo; os restantes estudantes recebem um erro 403 no callback.
+  // O endpoint `adminLogin` inicia o fluxo de login para o painel administrativo. Ele gera um estado OAuth assinado usando JWT, que inclui a intenção de login como 'admin', e redireciona o usuário para a URL de autorização do Intra. Apenas contas STAFF/ADMIN e super admins (SUPER_ADMINS) podem concluir este fluxo; os restantes são redireccionados para /auth/error?error=forbidden no painel.
   @Get('admin/login')
   @ApiOperation({
     operationId: 'adminLogin',
     summary: 'Inicia o login do painel administrativo',
     description:
-      'Somente contas STAFF/ADMIN e super admins concluem este fluxo. Estudantes recebem 403 no callback.',
+      'Somente contas STAFF/ADMIN e super admins concluem este fluxo. Os restantes são redireccionados para {ADMIN_FRONTEND_URL}/auth/error?error=forbidden.',
   })
   @ApiResponse({ status: 302, description: 'Redireciona para o Intra.' })
   adminLogin(@Res() response: Response) {
@@ -70,62 +76,86 @@ export class AuthController {
   }
 
   @Get('intra/callback')
-  @ApiOperation({ operationId: 'oauthCallback', summary: 'Callback OAuth do Intra' })
+  @ApiOperation({
+    operationId: 'oauthCallback',
+    summary: 'Callback OAuth do Intra',
+  })
   @ApiQuery({
     name: 'code',
+    required: false,
     description: 'Código OAuth de uso único recebido do Intra.',
   })
   @ApiQuery({
     name: 'state',
+    required: false,
     description: 'Estado OAuth assinado e validado contra cookie.',
+  })
+  @ApiQuery({
+    name: 'error',
+    required: false,
+    description:
+      'Erro OAuth devolvido pelo Intra (ex.: access_denied quando a pessoa recusa).',
   })
   @ApiResponse({
     status: 302, // Indica que a resposta é um redirecionamento HTTP, informando ao cliente que ele deve fazer uma nova requisição para a URL especificada no cabeçalho "Location" da resposta.
     description:
-      'Cria a sessão, define os cookies e redireciona para o frontend.',
-  })
-  @ApiUnauthorizedResponse({
-    description: 'Código OAuth inválido, expirado ou já utilizado.',
-  })
-  @ApiForbiddenResponse({
-    description: 'Conta estudante (que não é super admin) tentou entrar no painel administrativo.',
+      'Sucesso: cria a sessão, define os cookies e redirecciona para {frontend}/auth/callback. ' +
+      'Em qualquer falha redirecciona para o frontend da intenção do login com ?error=<código>: ' +
+      'admin → {ADMIN_FRONTEND_URL}/auth/error, app → {APP_FRONTEND_URL}/. ' +
+      'Códigos: auth (state/code inválido, expirado ou já usado), cancelled (autorização recusada no Intra), ' +
+      'forbidden (sem acesso ao painel), blocked (conta bloqueada), server (erro inesperado).',
   })
   async callback(
-    @Query('code') code: string,
-    @Query('state') state: string,
+    @Query('code') code: string | undefined,
+    @Query('state') state: string | undefined,
+    @Query('error') oauthError: string | undefined,
     @Req() request: Request,
     @Res() res: Response,
   ) {
+    const storedState: string | undefined = request.cookies?.oauth_state;
+
+    // Garante que o cookie do state é limpo em qualquer desfecho (sucesso ou falha)
+    this.clearOAuthStateCookie(res);
+
+    // A pessoa recusou (ou o Intra falhou) antes de haver código para trocar
+    if (oauthError) {
+      this.logger.warn(
+        `Callback OAuth com erro do Intra: ${oauthError.slice(0, 100)}`,
+      );
+      return res.redirect(
+        this.frontendErrorUrl(
+          this.authService.intentHint(state, storedState),
+          oauthError === 'access_denied' ? 'cancelled' : 'auth',
+        ),
+      );
+    }
+
     try {
-      const { accessToken, refreshToken, user, intent } =
-        await this.authService.callback(
-          code,
-          state,
-          request.cookies?.oauth_state,
-        );
+      const { accessToken, refreshToken, intent } =
+        await this.authService.callback(code, state, storedState);
 
       this.setAuthCookies(res, accessToken, refreshToken);
-      this.clearOAuthStateCookie(res);
       return res.redirect(this.frontendCallbackUrl(intent));
     } catch (error) {
-      // Garante que o cookie é limpo mesmo se o login falhar
-      this.clearOAuthStateCookie(res);
+      const errorCode = this.loginErrorCode(error);
+      const detail = this.describeError(error);
 
-      // Se for o erro específico de Staff ou qualquer ForbiddenException
-      if (error instanceof ForbiddenException) {
-        const errorDescription = encodeURIComponent(error.message);
-
-        const configKey = 'app.adminFrontendUrl';
-        const frontendUrl = this.config.getOrThrow<string>(configKey);
-
-        // Redireciona para uma rota de erro no teu Frontend Next.js
-        // Exemplo: https://meufrontend.com...
-        const frontendErrorUrl = `${frontendUrl}/auth/error?error=forbidden&message=${errorDescription}`;
-        return res.redirect(frontendErrorUrl);
+      // O frontend só recebe o código; o motivo real fica nos logs
+      if (errorCode === 'server') {
+        this.logger.error(
+          `Falha inesperada no callback OAuth: ${detail}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      } else {
+        this.logger.warn(`Login recusado (${errorCode}): ${detail}`);
       }
 
-      // Se for outro tipo de erro, apenas lança o erro para ser tratado pelo NestJS
-      throw error;
+      return res.redirect(
+        this.frontendErrorUrl(
+          this.authService.intentHint(state, storedState),
+          errorCode,
+        ),
+      );
     }
   }
 
@@ -165,9 +195,15 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  @ApiOperation({ operationId: 'getAuthenticatedUser', summary: 'Obtém o utilizador autenticado' })
+  @ApiOperation({
+    operationId: 'getAuthenticatedUser',
+    summary: 'Obtém o utilizador autenticado',
+  })
   @ApiCookieAuth('accessTokenCookie')
-  @ApiOkResponse({ description: 'Dados do utilizador autenticado.', type: AuthMeResponseDto })
+  @ApiOkResponse({
+    description: 'Dados do utilizador autenticado.',
+    type: AuthMeResponseDto,
+  })
   @ApiUnauthorizedResponse({
     description: 'Access token ausente, inválido ou expirado.',
   })
@@ -193,7 +229,11 @@ export class AuthController {
     refreshToken: string,
   ) {
     res.cookie('access_token', accessToken, this.cookieOptions(15 * 60 * 1000)); // 15 minutos
-    res.cookie('refresh_token', refreshToken, this.cookieOptions(30 * 24 * 60 * 60 * 1000)); // 30 dias
+    res.cookie(
+      'refresh_token',
+      refreshToken,
+      this.cookieOptions(30 * 24 * 60 * 60 * 1000),
+    ); // 30 dias
   }
 
   // Para apagar um cookie é preciso repetir o mesmo domínio e caminho com que foi criado.
@@ -210,6 +250,52 @@ export class AuthController {
   private setOAuthStateCookie(res: Response, state: string) {
     // Guarda o "state" do OAuth para validar a resposta da Intra no callback (protecção CSRF).
     res.cookie('oauth_state', state, this.cookieOptions(10 * 60 * 1000));
+  }
+
+  /** Texto para os logs; inclui o corpo das HttpException (ex.: resposta do Intra ao trocar o código). */
+  private describeError(error: unknown): string {
+    if (error instanceof HttpException) {
+      const body = error.getResponse();
+      const text = typeof body === 'string' ? body : JSON.stringify(body);
+      return `${error.getStatus()} ${text}`.slice(0, 500);
+    }
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  /** Traduz a excepção do callback no código que o frontend sabe explicar. */
+  private loginErrorCode(error: unknown): LoginErrorCode {
+    if (error instanceof LoginRejectedException) {
+      return error.code;
+    }
+
+    if (error instanceof HttpException) {
+      const status = error.getStatus();
+      if (status === 403) return 'forbidden';
+      // 400/401/404: state/code inválido ou expirado, código já usado, perfil Intra indisponível
+      if (status < 500) return 'auth';
+    }
+
+    return 'server';
+  }
+
+  /**
+   * Destino das falhas de login: o admin tem a página /auth/error; o app mostra o erro no
+   * ecrã inicial. Usa o URL do app se ADMIN_FRONTEND_URL não estiver definido, para nunca
+   * deixar a pessoa num JSON da API.
+   */
+  private frontendErrorUrl(
+    intent: LoginIntent,
+    errorCode: LoginErrorCode,
+  ): string {
+    const adminUrl = this.config.get<string>('app.adminFrontendUrl');
+    const appUrl = this.config.getOrThrow<string>('app.frontendUrl');
+
+    const url =
+      intent === 'admin' && adminUrl
+        ? new URL('/auth/error', adminUrl)
+        : new URL('/', appUrl);
+    url.searchParams.set('error', errorCode);
+    return url.toString();
   }
 
   private frontendCallbackUrl(intent: LoginIntent): string {

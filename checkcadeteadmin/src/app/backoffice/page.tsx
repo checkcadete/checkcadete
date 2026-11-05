@@ -22,6 +22,9 @@ import type { MealsRatings, MealsReport, MealsTimeline } from "@/lib/reports/typ
 import { MEAL_TYPE_LABELS } from "@/lib/meals/types";
 import { useNavigationReady } from "@/lib/navigation-context";
 
+/** Janela de "Próximos Eventos": os eventos que começam nos próximos 90 dias. */
+const UPCOMING_EVENTS_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+
 /** Janela do painel para as refeições: os últimos 30 dias, todos os cursos. */
 const DASHBOARD_MEALS_PERIOD = "last30days" as const;
 
@@ -32,16 +35,31 @@ export default function BackofficePage() {
   const [upcomingEvents, setUpcomingEvents] = useState<Event[]>([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
+  // "Atualizar Dados" volta a pedir eventos e refeições.
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    fetchEvents({ page: 1, perPage: 20 })
-      .then((result) => {
-        setEvents(result.data);
+    void Promise.resolve()
+      .then(() => {
+        setIsLoadingEvents(true);
+        setEventsError(null);
+        // "Próximos Eventos" pede à Intra só os que começam a partir de agora
+        // (a Intra exige as duas pontas do intervalo); o separador "Eventos 42"
+        // continua com os mais recentes, sem filtro.
+        const now = Date.now();
+        const rangeBegin = `${new Date(now).toISOString()},${new Date(now + UPCOMING_EVENTS_WINDOW_MS).toISOString()}`;
+        return Promise.all([
+          fetchEvents({ page: 1, perPage: 20 }),
+          fetchEvents({ page: 1, perPage: 100, rangeBegin }),
+        ]);
+      })
+      .then(([latest, upcoming]) => {
+        setEvents(latest.data);
 
-        // "Próximos Eventos": só os que ainda não começaram, ordenados por data mais próxima primeiro.
+        // Ordenados pela data mais próxima primeiro.
         const now = Date.now();
         setUpcomingEvents(
-          result.data
+          upcoming.data
             .filter((event) => new Date(event.beginAt).getTime() > now)
             .sort((a, b) => new Date(a.beginAt).getTime() - new Date(b.beginAt).getTime())
             .slice(0, 6),
@@ -52,7 +70,7 @@ export default function BackofficePage() {
         setIsLoadingEvents(false);
         ready();
       });
-  }, [ready]);
+  }, [ready, refreshKey]);
 
   // ---------------------------------------------------------------------
   // Refeições dos últimos 30 dias, já agregadas pelo servidor:
@@ -95,7 +113,7 @@ export default function BackofficePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshKey]);
 
   const mealsByType = useMemo(
     () =>
@@ -189,7 +207,13 @@ export default function BackofficePage() {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <Button variant="outline" iconLeft="RefreshCw" size="sm">
+            <Button
+              variant="outline"
+              iconLeft="RefreshCw"
+              size="sm"
+              disabled={isLoadingEvents || isLoadingMeals}
+              onClick={() => setRefreshKey((key) => key + 1)}
+            >
               Atualizar Dados
             </Button>
           </div>
@@ -286,6 +310,9 @@ export default function BackofficePage() {
                         <p className="text-text-primary text-sm font-bold">Média de Adesão</p>
                         <p className="text-2xl font-black text-brand-turquoise">
                           {mealsReport?.totals.averageReceivedPerMeal ?? 0}
+                          <span className="text-text-secondary ml-1 text-xs font-bold">
+                            levantamentos por refeição
+                          </span>
                         </p>
                         <p className="text-text-secondary mt-1 text-xs">
                           Taxa de utilização: {mealsReport?.totals.adherenceRate ?? 0}% •{" "}
@@ -342,7 +369,7 @@ export default function BackofficePage() {
                             {t.type}
                           </span>
                           <span className="text-text-secondary shrink-0 text-xs font-bold">
-                            {t.received} escolhas ({percentOfSubs}%)
+                            {t.received} levantamentos ({percentOfSubs}%)
                           </span>
                         </div>
                         <div className="bg-secondary/30 h-2.5 w-full overflow-hidden rounded">
@@ -404,7 +431,7 @@ export default function BackofficePage() {
             <Card elevation="sm" radius="lg" className="flex min-h-80 flex-col">
               <CardHeader>
                 <CardTitle>ANÁLISE DE ATIVIDADE</CardTitle>
-                <CardDescription>Distribuição de inscrições</CardDescription>
+                <CardDescription>Levantamentos por refeição</CardDescription>
               </CardHeader>
               <CardContent className="w-full flex-1">
                 <BarChartMeal meals={chartMeals} />

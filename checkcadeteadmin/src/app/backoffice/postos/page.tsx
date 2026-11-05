@@ -6,6 +6,11 @@ import { Icon } from "@/components/ui/Icon";
 import { Toast } from "@/components/ui/Toast";
 import { fetchAdminClusters, fetchOverview, syncLocations } from "@/lib/workstations/client";
 import type { WsCluster, WsOverview } from "@/lib/workstations/types";
+import {
+  errorMessage,
+  suspectReasonLabel,
+  useCanManageWorkstations,
+} from "@/components/workstations/WorkstationsShared";
 
 import { WorkstationsOverviewTab } from "@/components/workstations/WorkstationsOverviewTab";
 import { WorkstationsMapTab } from "@/components/workstations/WorkstationsMapTab";
@@ -28,6 +33,8 @@ export default function PostosBackofficePage() {
   const [selectedClusterId, setSelectedClusterId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  // Sincronizar a Intra exige WORKSTATIONS/MANAGE
+  const canManage = useCanManageWorkstations();
 
   // Modals state
   const [selectedWorkstationId, setSelectedWorkstationId] = useState<string | null>(null);
@@ -45,26 +52,30 @@ export default function PostosBackofficePage() {
     async (showLoading = false) => {
       if (showLoading) setIsLoading(true);
       try {
-        const [ovData, clsData] = await Promise.all([
-          fetchOverview().catch(() => null),
-          fetchAdminClusters().catch(() => []),
+        const [ovResult, clsResult] = await Promise.allSettled([
+          fetchOverview(),
+          fetchAdminClusters(),
         ]);
-        setOverview(ovData);
-        setClusters(clsData);
-        if (clsData.length > 0 && !selectedClusterId) {
-          setSelectedClusterId(clsData[0].id);
+        if (ovResult.status === "fulfilled") setOverview(ovResult.value);
+        if (clsResult.status === "fulfilled") {
+          const clsData = clsResult.value;
+          setClusters(clsData);
+          if (clsData.length > 0) {
+            setSelectedClusterId((current) => current || clsData[0].id);
+          }
         }
-      } catch (err: any) {
-        console.error(err);
-        setToastMessage({
-          title: "Erro ao carregar dados dos postos",
-          variant: "error",
-        });
+        const failure = [ovResult, clsResult].find((r) => r.status === "rejected");
+        if (failure && failure.status === "rejected") {
+          setToastMessage({
+            title: errorMessage(failure.reason, "Erro ao carregar dados dos postos"),
+            variant: "error",
+          });
+        }
       } finally {
         if (showLoading) setIsLoading(false);
       }
     },
-    [selectedClusterId],
+    [],
   );
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -76,6 +87,17 @@ export default function PostosBackofficePage() {
   // SSE Live Stream for Real-time Updates (ticket, health, occupancy, suspect)
   useEffect(() => {
     let eventSource: EventSource | null = null;
+    // Uma sincronização da Intra publica um evento por posto: juntar os eventos seguidos
+    // num só pedido em vez de recarregar tudo a cada um
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        loadData(false);
+        setRefreshKey((k) => k + 1);
+      }, 800);
+    };
     try {
       const streamUrl = `/api/v1/workstations/stream`;
       eventSource = new EventSource(streamUrl, { withCredentials: true });
@@ -89,34 +111,25 @@ export default function PostosBackofficePage() {
               variant: "warning",
             });
           }
-          loadData(false);
-          setRefreshKey((k) => k + 1);
+          scheduleRefresh();
         } catch (err) {
           console.error("Failed to parse ticket event", err);
         }
       });
 
-      eventSource.addEventListener("health", () => {
-        loadData(false);
-        setRefreshKey((k) => k + 1);
-      });
-
-      eventSource.addEventListener("occupancy", () => {
-        loadData(false);
-        setRefreshKey((k) => k + 1);
-      });
+      eventSource.addEventListener("health", scheduleRefresh);
+      eventSource.addEventListener("occupancy", scheduleRefresh);
 
       eventSource.addEventListener("suspect", (e: MessageEvent) => {
         try {
           const data = JSON.parse(e.data);
           if (data.suspect) {
             setToastMessage({
-              title: `⚠️ Posto marcado como suspeito: ${data.reason || "anomalia de login"}`,
+              title: `Posto marcado como suspeito: ${suspectReasonLabel(data.reason)}`,
               variant: "warning",
             });
           }
-          loadData(false);
-          setRefreshKey((k) => k + 1);
+          scheduleRefresh();
         } catch (err) {
           console.error("Failed to parse suspect event", err);
         }
@@ -130,6 +143,7 @@ export default function PostosBackofficePage() {
     }
 
     return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
       eventSource?.close();
     };
   }, [loadData]);
@@ -138,18 +152,15 @@ export default function PostosBackofficePage() {
     setIsSyncing(true);
     try {
       const res = await syncLocations();
-      const loggedIn = res.loggedIn ?? res.active ?? 0;
-      const newSessions = res.newSessions ?? res.created ?? 0;
-      const newSuspects = res.newSuspects ?? 0;
       setToastMessage({
-        title: `Sincronização concluída: ${loggedIn} com sessão, ${newSessions} novos logins, ${newSuspects} postos suspeitos.`,
+        title: `Sincronização concluída: ${res.active} com sessão, ${res.created} sessões novas, ${res.ended} terminadas, ${res.newSuspects} postos novos suspeitos.`,
         variant: "success",
       });
       loadData(false);
       setRefreshKey((k) => k + 1);
-    } catch (err: any) {
+    } catch (err) {
       setToastMessage({
-        title: `Erro ao sincronizar com a Intra: ${err?.message || "Serviço indisponível"}`,
+        title: `Erro ao sincronizar com a Intra: ${errorMessage(err, "Serviço indisponível")}`,
         variant: "error",
       });
     } finally {
@@ -210,15 +221,17 @@ export default function PostosBackofficePage() {
             Descobertos Intra
           </Button>
 
-          <Button
-            size="sm"
-            variant="secondary"
-            iconLeft="RefreshCw"
-            isLoading={isSyncing}
-            onClick={handleSyncLocations}
-          >
-            Sincronizar Intra
-          </Button>
+          {canManage && (
+            <Button
+              size="sm"
+              variant="secondary"
+              iconLeft="RefreshCw"
+              isLoading={isSyncing}
+              onClick={handleSyncLocations}
+            >
+              Sincronizar Intra
+            </Button>
+          )}
         </div>
       </div>
 
@@ -268,6 +281,7 @@ export default function PostosBackofficePage() {
                 setActiveTab("mapa");
               }}
               onNavigateToTickets={() => setActiveTab("helpdesk")}
+              refreshKey={refreshKey}
             />
           )}
 
@@ -296,6 +310,8 @@ export default function PostosBackofficePage() {
               onSelectWorkstation={setSelectedWorkstationId}
               onOpenDiscoveredModal={() => setShowDiscoveredModal(true)}
               onOpenExportQrModal={() => setShowExportQrModal(true)}
+              onRefresh={() => loadData(false)}
+              refreshKey={refreshKey}
             />
           )}
 
@@ -312,22 +328,34 @@ export default function PostosBackofficePage() {
       <WorkstationDetailModal
         workstationId={selectedWorkstationId}
         onClose={() => setSelectedWorkstationId(null)}
-        onRefresh={() => loadData(false)}
+        onRefresh={() => {
+          loadData(false);
+          setRefreshKey((k) => k + 1);
+        }}
         onOpenTicket={(tid) => setSelectedTicketId(tid)}
+        clusters={clusters}
+        refreshKey={refreshKey}
       />
 
       <TicketDetailModal
         ticketId={selectedTicketId}
         onClose={() => setSelectedTicketId(null)}
-        onRefresh={() => loadData(false)}
+        onRefresh={() => {
+          loadData(false);
+          setRefreshKey((k) => k + 1);
+        }}
         onOpenWorkstation={(wsId) => setSelectedWorkstationId(wsId)}
+        refreshKey={refreshKey}
       />
 
       <DiscoveredHostsModal
         isOpen={showDiscoveredModal}
         onClose={() => setShowDiscoveredModal(false)}
         clusters={clusters}
-        onImportSuccess={() => loadData(false)}
+        onImportSuccess={() => {
+          loadData(false);
+          setRefreshKey((k) => k + 1);
+        }}
       />
 
       <ClustersConfigModal

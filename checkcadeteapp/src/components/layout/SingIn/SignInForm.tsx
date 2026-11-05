@@ -1,17 +1,43 @@
 "use client";
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from "@/shared/hooks/useAuth";
 import { Button } from "@/components/common/Button";
 import symbolPurple from "@/assets/images/symbol-purple.png";
 import { PreferenceToggles } from "@/components/common/PreferenceToggles";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 
+/**
+ * Mensagens dos códigos que a API envia em `/?error=<código>` quando o login pela Intra falha
+ * (ver checkcadeteapi/src/modules/auth/auth.errors.ts).
+ */
+const LOGIN_ERROR_MESSAGES: Record<string, string> = {
+  auth: "Não foi possível concluir o login. O pedido expirou ou é inválido — tenta entrar novamente.",
+  cancelled: "O login foi cancelado na Intra. Para entrares, autoriza o acesso do CheckCadete.",
+  forbidden: "A tua conta não tem acesso ao CheckCadete.",
+  blocked: "A tua conta está bloqueada no CheckCadete. Fala com o staff da 42 Luanda.",
+  server: "Ocorreu um erro no servidor durante o login. Tenta novamente dentro de instantes.",
+  session_expired: "A tua sessão expirou. Entra novamente.",
+};
+
 export function SignInForm() {
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const { login } = useAuth();
   const { t } = useI18n();
+
+  // Lê o ?error= do callback OAuth (sem useSearchParams, para não exigir <Suspense> na página)
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (!code) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- leitura única do URL ao montar
+    setLoginError(LOGIN_ERROR_MESSAGES[code] ?? LOGIN_ERROR_MESSAGES.server);
+    // Limpa o parâmetro para a mensagem não reaparecer ao recarregar
+    const url = new URL(window.location.href);
+    url.searchParams.delete("error");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }, []);
 
   async function handleIntraLogin() {
     setLoading(true);
@@ -52,6 +78,15 @@ export function SignInForm() {
         <p className="text-sm text-gray leading-relaxed mb-8">
           {t("Usa a tua conta da Intra 42 para acederes ao CheckCadete. Acompanha os eventos, refeições e a tua jornada na 42 Luanda de forma simples e rápida.")}
         </p>
+
+        {loginError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {t(loginError)}
+          </div>
+        )}
 
         <Button
           onClick={handleIntraLogin}

@@ -7,13 +7,23 @@ import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Toast } from "@/components/ui/Toast";
-import { PlaystationHeader, ReportStatusBadge } from "@/components/playstation/PlaystationShared";
+import {
+  defaultSanctionPeriod,
+  PlaystationHeader,
+  ReportStatusBadge,
+  type SanctionPeriod,
+  SanctionPeriodFields,
+  sanctionPeriodToApi,
+  usePsCanManage,
+  usePsTimeZone,
+} from "@/components/playstation/PlaystationShared";
 import { createSanction, fetchReports, updateReport } from "@/lib/playstation/client";
 import {
   errorMessage,
   formatLuanda,
+  INVALID_LOGIN_MESSAGE,
+  isValidLogin,
   REPORT_CATEGORY_LABEL,
-  toApiDateTime,
 } from "@/lib/playstation/format";
 import type {
   PsPagination,
@@ -24,6 +34,8 @@ import type {
 } from "@/lib/playstation/types";
 
 export default function DenunciasPage() {
+  const canManage = usePsCanManage();
+  const timeZone = usePsTimeZone();
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [page, setPage] = useState(1);
   const [reports, setReports] = useState<PsStaffReport[]>([]);
@@ -44,8 +56,9 @@ export default function DenunciasPage() {
   const [sanctionSeverity, setSanctionSeverity] = useState<PsSanctionSeverity>("MINOR");
   const [sanctionReason, setSanctionReason] = useState("");
   const [sanctionArticle, setSanctionArticle] = useState("");
-  const [sanctionStartDate, setSanctionStartDate] = useState("");
-  const [sanctionEndDate, setSanctionEndDate] = useState("");
+  const [sanctionPeriod, setSanctionPeriod] = useState<SanctionPeriod>(() =>
+    defaultSanctionPeriod(),
+  );
   const [sanctionCommission, setSanctionCommission] = useState(false);
   const [isSubmittingSanction, setIsSubmittingSanction] = useState(false);
   const [sanctionError, setSanctionError] = useState<string | null>(null);
@@ -122,8 +135,7 @@ export default function DenunciasPage() {
       `Na sequência da denúncia #${rep.id.slice(-6)}: ${rep.description.slice(0, 100)}`,
     );
     setSanctionArticle("Art. 8.º");
-    setSanctionStartDate(new Intl.DateTimeFormat("en-CA").format(new Date()));
-    setSanctionEndDate("");
+    setSanctionPeriod(defaultSanctionPeriod());
     setSanctionCommission(false);
     setSanctionError(null);
     setSanctionModalOpen(true);
@@ -134,12 +146,19 @@ export default function DenunciasPage() {
       setSanctionError("O login do cadete e o motivo são obrigatórios.");
       return;
     }
+    if (!isValidLogin(sanctionLogin.trim())) {
+      setSanctionError(INVALID_LOGIN_MESSAGE);
+      return;
+    }
 
     setIsSubmittingSanction(true);
     setSanctionError(null);
     try {
-      const startsAt = sanctionStartDate ? toApiDateTime(sanctionStartDate, "08:00") : undefined;
-      const endsAt = sanctionEndDate ? toApiDateTime(sanctionEndDate, "17:00") : undefined;
+      const { startsAt, endsAt, error: periodError } = sanctionPeriodToApi(sanctionPeriod, timeZone);
+      if (periodError) {
+        setSanctionError(periodError);
+        return;
+      }
 
       const res = await createSanction({
         login: sanctionLogin.trim(),
@@ -153,14 +172,7 @@ export default function DenunciasPage() {
         reportId: activeReport?.id,
       });
 
-      const cancelMsg =
-        res.data.cancelledReservations > 0
-          ? ` ${res.data.cancelledReservations} reserva(s) abrangida(s) cancelada(s).`
-          : "";
-      setToastMessage({
-        title: `Medida disciplinar registada com sucesso.${cancelMsg}`,
-        variant: "success",
-      });
+      setToastMessage({ title: res.message || "Medida registada.", variant: "success" });
       setSanctionModalOpen(false);
       void loadReports();
     } catch (err) {
@@ -268,7 +280,9 @@ export default function DenunciasPage() {
                       <span className="text-text-muted font-bold italic">Anónima</span>
                     ) : (
                       <span className="text-text-primary font-bold">
-                        {r.reporter?.displayName || r.reporter?.login} (@{r.reporter?.login})
+                        {r.reporter
+                          ? `${r.reporter.displayName || r.reporter.login} (@${r.reporter.login})`
+                          : "—"}
                       </span>
                     )}
                   </td>
@@ -362,7 +376,11 @@ export default function DenunciasPage() {
               <div>
                 <span className="text-text-muted block text-[10px] font-bold uppercase">Autor</span>
                 <span className="text-text-primary font-bold">
-                  {activeReport.isAnonymous ? "Anónima" : `@${activeReport.reporter?.login}`}
+                  {activeReport.isAnonymous
+                    ? "Anónima"
+                    : activeReport.reporter
+                      ? `@${activeReport.reporter.login}`
+                      : "—"}
                 </span>
               </div>
               <div>
@@ -376,6 +394,20 @@ export default function DenunciasPage() {
                 </span>
               </div>
             </div>
+
+            {(activeReport.handledAt || activeReport.reservationId) && (
+              <div className="text-text-muted space-y-0.5 text-[11px]">
+                {activeReport.handledAt && (
+                  <div>
+                    Última actualização: {formatLuanda(activeReport.handledAt)}
+                    {activeReport.handledBy ? ` por @${activeReport.handledBy.login}` : ""}
+                  </div>
+                )}
+                {activeReport.reservationId && (
+                  <div>Reserva relacionada: {activeReport.reservationId}</div>
+                )}
+              </div>
+            )}
 
             <div>
               <span className="text-text-muted mb-1 block text-[10px] font-bold uppercase">
@@ -395,50 +427,53 @@ export default function DenunciasPage() {
                 onChange={(e) => setResolutionNote(e.target.value)}
                 placeholder="Indique as medidas tomadas ou a justificação para o arquivamento..."
                 rows={3}
+                disabled={!canManage}
                 className="border-input bg-surface text-text-primary w-full border-2 p-2.5 text-xs focus:border-[#2E75FF]"
               />
             </div>
 
-            <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => openSanctionFromReport(activeReport)}
-                iconLeft="Gavel"
-              >
-                Registar Medida Disciplinar
-              </Button>
+            {canManage && (
+              <div className="border-border flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openSanctionFromReport(activeReport)}
+                  iconLeft="Gavel"
+                >
+                  Registar Medida Disciplinar
+                </Button>
 
-              <div className="flex flex-wrap gap-2">
-                {activeReport.status === "OPEN" && (
+                <div className="flex flex-wrap gap-2">
+                  {activeReport.status === "OPEN" && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleUpdateStatus("IN_REVIEW")}
+                      isLoading={isUpdatingStatus}
+                    >
+                      Em Análise
+                    </Button>
+                  )}
                   <Button
-                    variant="secondary"
+                    variant="ghost"
                     size="sm"
-                    onClick={() => handleUpdateStatus("IN_REVIEW")}
+                    onClick={() => handleUpdateStatus("DISMISSED")}
                     isLoading={isUpdatingStatus}
                   >
-                    Em Análise
+                    Arquivar
                   </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleUpdateStatus("DISMISSED")}
-                  isLoading={isUpdatingStatus}
-                >
-                  Arquivar
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => handleUpdateStatus("RESOLVED")}
-                  isLoading={isUpdatingStatus}
-                  iconLeft="Check"
-                >
-                  Resolver
-                </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleUpdateStatus("RESOLVED")}
+                    isLoading={isUpdatingStatus}
+                    iconLeft="Check"
+                  >
+                    Resolver
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </Modal>
@@ -520,30 +555,11 @@ export default function DenunciasPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
-                Data de Início
-              </label>
-              <input
-                type="date"
-                value={sanctionStartDate}
-                onChange={(e) => setSanctionStartDate(e.target.value)}
-                className="border-input bg-surface text-text-primary h-10 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
-              />
-            </div>
-            <div>
-              <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
-                Data de Fim (Vazio = Sem fim)
-              </label>
-              <input
-                type="date"
-                value={sanctionEndDate}
-                onChange={(e) => setSanctionEndDate(e.target.value)}
-                className="border-input bg-surface text-text-primary h-10 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
-              />
-            </div>
-          </div>
+          <SanctionPeriodFields
+            value={sanctionPeriod}
+            onChange={setSanctionPeriod}
+            timeZone={timeZone}
+          />
 
           <div className="bg-secondary/50 border-border border p-3">
             <label className="flex cursor-pointer items-center gap-2">

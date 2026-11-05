@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { createPaceRule, fetchPaceStudents, updatePaceRule } from "@/lib/pace/client";
+import { createPaceRule, fetchPaceCohorts, updatePaceRule } from "@/lib/pace/client";
 import {
   dayInputValue,
   formatDay,
@@ -14,7 +14,12 @@ import {
   toEnforceFrom,
   todayLuanda,
 } from "@/lib/pace/format";
-import type { PaceRule, PaceRuleActionResponse, PaceRuleInput } from "@/lib/pace/types";
+import type {
+  PaceCohort,
+  PaceRule,
+  PaceRuleActionResponse,
+  PaceRuleInput,
+} from "@/lib/pace/types";
 import { ErrorBox, errorMessage } from "./PaceShared";
 
 interface PaceRuleFormModalProps {
@@ -81,32 +86,6 @@ export function PaceRuleFormModal({ isOpen, rule, onClose, onSaved }: PaceRuleFo
       )}
     </Modal>
   );
-}
-
-/** Turmas (data de início do cursus) presentes nos dados de pace importados. */
-interface Cohort {
-  date: string;
-  count: number;
-}
-
-/** Percorre /students para saber que turmas existem. Uma turma tem centenas de estudantes, no máximo. */
-async function loadCohorts(): Promise<Cohort[]> {
-  const counts = new Map<string, number>();
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const res = await fetchPaceStudents({ page, perPage: 100 });
-    for (const s of res.data) {
-      if (!s.cursusBeginDate) continue;
-      const day = s.cursusBeginDate.slice(0, 10);
-      counts.set(day, (counts.get(day) ?? 0) + 1);
-    }
-    totalPages = res.pagination.totalPages || 1;
-    page += 1;
-  } while (page <= totalPages && page <= 20);
-  return [...counts.entries()]
-    .map(([date, count]) => ({ date, count }))
-    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 function Step({
@@ -182,14 +161,15 @@ function RuleForm({
   const [form, setForm] = useState<FormState>(() => initialState(rule));
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [cohorts, setCohorts] = useState<Cohort[] | null>(null);
+  // Turmas (data de início do cursus) dos dados de pace importados, via GET /cohorts.
+  const [cohorts, setCohorts] = useState<PaceCohort[] | null>(null);
   // "Agora" fixo à abertura do formulário: chega para dizer se a data já passou.
   const [now] = useState(() => Date.now());
   const [today] = useState(() => todayLuanda());
 
   useEffect(() => {
     let cancelled = false;
-    loadCohorts()
+    fetchPaceCohorts()
       .then((list) => {
         if (!cancelled) setCohorts(list);
       })
@@ -228,7 +208,7 @@ function RuleForm({
   const coveredStudents =
     cohorts
       ?.filter((c) => form.from && form.to && c.date >= form.from && c.date <= form.to)
-      .reduce((sum, c) => sum + c.count, 0) ?? null;
+      .reduce((sum, c) => sum + c.students, 0) ?? null;
 
   const submit = async () => {
     const validationError = validate(form);
@@ -276,15 +256,20 @@ function RuleForm({
           {cohorts === null && (
             <span className="text-text-muted text-xs">A carregar turmas...</span>
           )}
-          {cohorts?.map((c) => (
-            <Chip
-              key={c.date}
-              active={form.from === c.date && form.to === c.date}
-              onClick={() => patch({ from: c.date, to: c.date })}
-            >
-              Turma de {formatDay(c.date)} · {c.count} estudante(s)
-            </Chip>
-          ))}
+          {cohorts?.map((c) => {
+            // Uma turma já coberta por outra regra activa daria 409 (sobreposição) ao guardar.
+            const otherRule = c.activeRule && c.activeRule.id !== rule?.id ? c.activeRule : null;
+            return (
+              <Chip
+                key={c.date}
+                active={form.from === c.date && form.to === c.date}
+                onClick={() => patch({ from: c.date, to: c.date })}
+              >
+                Turma de {formatDay(c.date)} · {c.students} estudante(s)
+                {otherRule && ` · já tem a regra «${otherRule.name}»`}
+              </Chip>
+            );
+          })}
           {cohorts && cohorts.length > 1 && (
             <Chip
               active={form.from === cohorts[cohorts.length - 1].date && form.to === cohorts[0].date}

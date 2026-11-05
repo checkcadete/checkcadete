@@ -18,12 +18,18 @@ import {
   PlaystationHeader,
   ReservationBadge,
   ReturnModal,
+  usePsCanManage,
 } from "@/components/playstation/PlaystationShared";
 import { fetchStaffReservation, fetchStaffReservations } from "@/lib/playstation/client";
 import {
   errorMessage,
   formatLuanda,
+  formatLuandaDate,
   formatLuandaTime,
+  INCIDENT_STATUS_LABEL,
+  INCIDENT_TYPE_LABEL,
+  INVALID_LOGIN_MESSAGE,
+  isValidLogin,
   RETURN_CONDITION_LABEL,
   todayLuanda,
 } from "@/lib/playstation/format";
@@ -34,13 +40,18 @@ import type {
 } from "@/lib/playstation/types";
 
 export default function ReservationsPage() {
+  const canManage = usePsCanManage();
   const [dateFilter, setDateFilter] = useState(todayLuanda());
   const [statusFilter, setStatusFilter] = useState<string>("");
+  // Texto escrito no filtro; o filtro aplicado só muda 300 ms depois e se o login for válido
+  const [loginInput, setLoginInput] = useState("");
   const [loginFilter, setLoginFilter] = useState<string>("");
   const [page, setPage] = useState(1);
 
   const [reservations, setReservations] = useState<PsStaffReservation[]>([]);
   const [pagination, setPagination] = useState<PsPagination | null>(null);
+  // Momento da última leitura (para decidir se já se pode marcar falta)
+  const [loadedAtMs, setLoadedAtMs] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,12 +78,13 @@ export default function ReservationsPage() {
       const res = await fetchStaffReservations({
         date: dateFilter || undefined,
         status: statusFilter || undefined,
-        login: loginFilter.trim() || undefined,
+        login: loginFilter || undefined,
         page,
         perPage: 20,
       });
       setReservations(res.data);
       setPagination(res.pagination);
+      setLoadedAtMs(Date.now());
     } catch (err) {
       setError(errorMessage(err, "Falha ao carregar lista de reservas."));
     } finally {
@@ -89,6 +101,18 @@ export default function ReservationsPage() {
       cancelled = true;
     };
   }, [loadReservations]);
+
+  // Debounce de 300 ms no filtro por login; um login inválido não chega a ser pedido à API
+  const normalizedLoginInput = loginInput.trim().toLowerCase();
+  const loginInputInvalid = normalizedLoginInput !== "" && !isValidLogin(normalizedLoginInput);
+  useEffect(() => {
+    if (loginInputInvalid) return;
+    const timer = setTimeout(() => {
+      setLoginFilter(normalizedLoginInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [normalizedLoginInput, loginInputInvalid]);
 
   const handleSuccess = (msg: string) => {
     setToastMessage({ title: msg, variant: "success" });
@@ -172,11 +196,9 @@ export default function ReservationsPage() {
               Filtrar por Cadete (Login)
             </label>
             <Input
-              value={loginFilter}
-              onChange={(e) => {
-                setLoginFilter(e.target.value);
-                setPage(1);
-              }}
+              value={loginInput}
+              onChange={(e) => setLoginInput(e.target.value)}
+              error={loginInputInvalid ? INVALID_LOGIN_MESSAGE : undefined}
               placeholder="Ex.: jdoe"
               showPrefix={false}
               iconLeft="Search"
@@ -191,6 +213,7 @@ export default function ReservationsPage() {
               onClick={() => {
                 setDateFilter(todayLuanda());
                 setStatusFilter("");
+                setLoginInput("");
                 setLoginFilter("");
                 setPage(1);
               }}
@@ -249,10 +272,7 @@ export default function ReservationsPage() {
                       {formatLuandaTime(r.startsAt)} – {formatLuandaTime(r.endsAt)}
                     </div>
                     <div className="text-text-muted text-[10px]">
-                      {new Intl.DateTimeFormat("pt-PT", {
-                        timeZone: "Africa/Luanda",
-                        dateStyle: "short",
-                      }).format(new Date(r.startsAt))}
+                      {formatLuandaDate(r.startsAt)}
                     </div>
                   </td>
 
@@ -320,7 +340,7 @@ export default function ReservationsPage() {
 
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1.5">
-                      {r.status === "RESERVED" && (
+                      {canManage && r.status === "RESERVED" && (
                         <>
                           <Button
                             variant="primary"
@@ -337,10 +357,20 @@ export default function ReservationsPage() {
                           >
                             Cancelar
                           </Button>
+                          {new Date(r.startsAt).getTime() <= loadedAtMs && (
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => setSelectedResForNoShow(r)}
+                              iconLeft="UserX"
+                            >
+                              Falta
+                            </Button>
+                          )}
                         </>
                       )}
 
-                      {r.status === "CHECKED_OUT" && (
+                      {canManage && r.status === "CHECKED_OUT" && (
                         <>
                           <Button
                             variant="primary"
@@ -549,7 +579,7 @@ function ReservationDetailModal({
                   Horário
                 </span>
                 <span className="text-text-primary font-bold">
-                  {formatLuanda(detail.startsAt)} às {formatLuandaTime(detail.endsAt)}
+                  {formatLuanda(detail.startsAt)} – {formatLuandaTime(detail.endsAt)}
                 </span>
               </div>
               <div className="bg-surface border-border border p-2.5">
@@ -620,6 +650,62 @@ function ReservationDetailModal({
                 {detail.returnNotes && (
                   <p className="text-text-secondary mt-1">{detail.returnNotes}</p>
                 )}
+              </div>
+            )}
+
+            {/* Levantamento / Devolução / Cancelamento */}
+            {(detail.checkedOutAt || detail.returnedAt || detail.cancelledAt) && (
+              <div className="bg-surface border-border space-y-1 border p-3">
+                {detail.checkedOutAt && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-text-muted text-[10px] font-bold uppercase">
+                      Levantada em:
+                    </span>
+                    <span className="text-text-primary font-bold">
+                      {formatLuanda(detail.checkedOutAt)}
+                      {detail.identityVerified ? " · Passe verificado" : ""}
+                    </span>
+                  </div>
+                )}
+                {detail.returnedAt && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-text-muted text-[10px] font-bold uppercase">
+                      Devolvida em:
+                    </span>
+                    <span className="text-text-primary font-bold">
+                      {formatLuanda(detail.returnedAt)}
+                    </span>
+                  </div>
+                )}
+                {detail.cancelledAt && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-text-muted text-[10px] font-bold uppercase">
+                      Cancelada em:
+                    </span>
+                    <span className="text-text-primary font-bold">
+                      {formatLuanda(detail.cancelledAt)}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Incidentes associados */}
+            {detail.incidents && detail.incidents.length > 0 && (
+              <div className="space-y-1 border border-amber-500/30 bg-amber-500/10 p-3">
+                <span className="text-text-primary block font-black tracking-wider uppercase">
+                  Incidentes ({detail.incidents.length})
+                </span>
+                {detail.incidents.map((inc) => (
+                  <div key={inc.id} className="flex justify-between gap-2 text-[11px]">
+                    <span className="text-text-primary font-bold">
+                      {INCIDENT_TYPE_LABEL[inc.type] || inc.type}
+                    </span>
+                    <span className="text-text-secondary">
+                      {INCIDENT_STATUS_LABEL[inc.status] || inc.status}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
 

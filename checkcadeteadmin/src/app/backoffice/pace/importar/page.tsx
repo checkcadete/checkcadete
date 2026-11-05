@@ -5,7 +5,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Table } from "@/components/ui/Table";
-import { ErrorBox, PaceHeader, SafetyLimitAlert } from "@/components/pace/PaceShared";
+import {
+  ErrorBox,
+  PaceHeader,
+  SafetyLimitAlert,
+  useCanManagePace,
+} from "@/components/pace/PaceShared";
 import { importPaceCsv, readImportError } from "@/lib/pace/client";
 import { SMT_REQUIRED_COLUMNS, describeEnforcement } from "@/lib/pace/format";
 import type { PaceImportErrorPayload, PaceImportResult } from "@/lib/pace/types";
@@ -13,6 +18,7 @@ import type { PaceImportErrorPayload, PaceImportResult } from "@/lib/pace/types"
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function PaceImportPage() {
+  const canManage = useCanManagePace();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -52,6 +58,8 @@ export default function PaceImportPage() {
           message: error instanceof Error ? error.message : "Não foi possível importar o ficheiro.",
         },
       );
+      // Permite voltar a escolher o mesmo ficheiro depois de o corrigir.
+      if (inputRef.current) inputRef.current.value = "";
     } finally {
       setIsImporting(false);
     }
@@ -160,10 +168,15 @@ export default function PaceImportPage() {
               iconLeft="Upload"
               onClick={submit}
               isLoading={isImporting}
-              disabled={!file || isImporting}
+              disabled={!file || isImporting || !canManage}
             >
               {isImporting ? "A importar..." : "Importar"}
             </Button>
+            {!canManage && (
+              <p className="text-text-muted text-xs">
+                Só quem tem permissão de gestão do pace pode importar.
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -173,13 +186,15 @@ export default function PaceImportPage() {
           <div className="flex items-start gap-3 border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-400">
             <Icon name="CheckCircle2" size="md" className="mt-0.5 shrink-0" />
             <div className="space-y-1">
-              <p className="font-black">{result.imported} estudante(s) importado(s).</p>
+              <p className="font-black">{result.message}</p>
               {result.skippedOtherCampus > 0 && (
                 <p>{result.skippedOtherCampus} linha(s) de outros campus foram ignoradas.</p>
               )}
               <p>
                 Efeito: {describeEnforcement(result.enforcement)}{" "}
-                <span className="opacity-80">Sem regras activas, nada muda — é normal.</span>
+                {result.enforcement.suspended === 0 && result.enforcement.restored === 0 && (
+                  <span className="opacity-80">Sem regras activas, nada muda — é normal.</span>
+                )}
               </p>
             </div>
           </div>

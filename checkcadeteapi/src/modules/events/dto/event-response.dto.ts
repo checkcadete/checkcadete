@@ -1,6 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 export class EventResponseDto {
-
   @ApiProperty({
     example: 43704,
     description: 'ID do evento.',
@@ -55,10 +54,4 @@ export class EventResponseDto {
     type: Number,
   })
   subscribers!: number;
-  @ApiProperty({
-    example: true,
-    description: 'Indica se o usuário está inscrito no evento.',
-    type: Boolean,
-  })
-  isSubscribed!: boolean;
 }

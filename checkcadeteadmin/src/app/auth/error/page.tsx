@@ -2,34 +2,35 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 import { Icon } from "@/components/ui/Icon";
-import { authErrorDetails, sanitizeBackendMessage } from "@/lib/auth/errors";
+import { authErrorDetails } from "@/lib/auth/errors";
 
 export const metadata: Metadata = {
-  title: "Acesso negado",
+  title: "Erro de autenticação",
   // Um ecrã de erro de sessão não tem nada que fazer num motor de busca.
   robots: { index: false, follow: false },
 };
 
 export interface AuthErrorPageProps {
-  searchParams: Promise<{ error?: string | string[]; message?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[] }>;
 }
 
 /**
- * Destino do redireccionamento do backend quando o login é recusado.
+ * Destino do redireccionamento do backend quando o login do painel falha.
  *
- * O `auth.controller.ts` do backend manda
- * `{ADMIN_FRONTEND_URL}/auth/error?error=forbidden&message=<motivo>`
- * quando uma conta sem permissão tenta entrar no painel.
+ * O `auth.controller.ts` do backend manda `{ADMIN_FRONTEND_URL}/auth/error?error=<código>`
+ * em qualquer falha do callback OAuth: `auth` (state/code inválido ou expirado),
+ * `cancelled`, `forbidden`, `blocked` ou `server`. Só vem o código — o motivo técnico
+ * fica nos logs da API — e cada código tem a sua mensagem em `lib/auth/errors.ts`.
+ * Não se mostra texto vindo do URL: qualquer pessoa podia montar um link com outro texto.
  *
  * Ao contrário de `/auth/callback`, esta rota **não** reencaminha para o login:
  * mostra o motivo e deixa a pessoa decidir. Um redireccionamento imediato
  * fazia o ecrã de login piscar com um aviso que ninguém chegava a ler.
  */
 export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps) {
-  const { error, message } = await searchParams;
+  const { error } = await searchParams;
 
   const detalhes = authErrorDetails(error);
-  const detalheDoServidor = sanitizeBackendMessage(message);
 
   return (
     <div
@@ -95,14 +96,14 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
               name="ShieldAlert"
               size="xl"
               className="text-white"
-              ariaLabel="Ícone de acesso negado"
+              ariaLabel="Ícone de erro de autenticação"
             />
           </div>
         </div>
 
         <div className="mb-3 flex justify-center">
           <span className="text-xs font-extrabold tracking-[0.2em] text-[#5B21C4] uppercase">
-            <span className="text-[#EF4444]">_</span>Acesso negado
+            <span className="text-[#EF4444]">_</span>{detalhes.label}
           </span>
         </div>
 
@@ -112,23 +113,6 @@ export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps
           </h1>
           <p className="text-sm leading-relaxed text-[#4B3A78]">{detalhes.message}</p>
         </div>
-
-        {/* Motivo devolvido pelo backend. Fica em segundo plano e identificado
-            como vindo do servidor: o texto chega pelo URL e não é de confiar
-            como explicação principal. */}
-        {detalheDoServidor && (
-          <div
-            className="mb-6 border border-[#E5E1EF] bg-[#F7F5FB] px-4 py-3 text-left"
-            role="note"
-          >
-            <p className="text-[10px] font-extrabold tracking-[0.12em] text-[#9186B3] uppercase">
-              Resposta do servidor
-            </p>
-            <p className="mt-1 text-xs leading-relaxed font-medium break-words text-[#4B3A78]">
-              {detalheDoServidor}
-            </p>
-          </div>
-        )}
 
         <div className="mx-auto mb-8 h-[3px] w-16 bg-[#EF4444]" />
 

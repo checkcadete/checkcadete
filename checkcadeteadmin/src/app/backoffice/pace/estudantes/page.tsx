@@ -16,6 +16,7 @@ import {
   Pagination,
   SafetyLimitAlert,
   errorMessage,
+  useCanManagePace,
 } from "@/components/pace/PaceShared";
 import {
   ExemptionModal,
@@ -43,6 +44,7 @@ const FILTERS: { value: Filter; label: string }[] = [
 const PER_PAGE = 30;
 
 export default function PaceStudentsPage() {
+  const canManage = useCanManagePace();
   const [filter, setFilter] = useState<Filter>("all");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -208,6 +210,7 @@ export default function PaceStudentsPage() {
                         onClick={() => setDetail(s)}
                         title="Detalhe"
                       />
+                      {canManage && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -222,6 +225,7 @@ export default function PaceStudentsPage() {
                         }
                         title={s.exempt ? "Retirar isenção" : "Isentar"}
                       />
+                      )}
                       {s.login && (
                         <Link
                           href={`/backoffice/pace/historico?login=${encodeURIComponent(s.login)}`}

@@ -9,9 +9,22 @@ import { Select } from "@/components/ui/Select";
 import { Grid, Col } from "@/components/layout/Grid";
 import {
   buildAnalysisSummary,
+  EMPTY_ANALYTICS_METRICS,
   fetchAnalyticsOverview,
   type AnalyticsMetrics,
 } from "@/lib/analytics/client";
+import { downloadCsv, toCsv } from "@/lib/reports/csv";
+import {
+  downloadBlob,
+  drawPdfHeader,
+  drawPdfSectionTitle,
+  drawPdfStatBoxes,
+  drawPdfTable,
+  ensureSpace,
+  loadPdfLogo,
+  PDF_MARGIN,
+  PDF_TABLE_WIDTH,
+} from "@/lib/reports/pdf-kit";
 
 type TabType = "overview" | "events" | "meals" | "users";
 
@@ -44,91 +57,21 @@ const PERIOD_OPTIONS: { value: AnalysisPeriod; label: string }[] = [
   { value: "thisYear", label: "Este ano" },
 ];
 
-const downloadBlob = (blob: Blob, filename: string) => {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-};
-
-const loadPdfLogo = () =>
-  new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext("2d")?.drawImage(image, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    image.onerror = () => reject(new Error("Não foi possível carregar o logótipo 42 Luanda."));
-    image.src = "/42logo.png";
-  });
-
-const DEFAULT_ANALYTICS_METRICS: AnalyticsMetrics = {
-  totalEvents: 8,
-  totalParticipants: 342,
-  totalMeals: 24,
-  totalSubscriptions: 612,
-  activeUsers: 148,
-  engagementRate: 84,
-  averageRating: 4.8,
-  unratedMealsCount: 2,
-  usersWithRatings: 115,
-  topMeals: [
-    {
-      id: "m1",
-      name: "Arroz de Marisco com Salada Mista",
-      type: "Almoço",
-      subscriptions: 65,
-      rating: 4.9,
-    },
-    {
-      id: "m2",
-      name: "Frango Grelhado com Batata Doce",
-      type: "Almoço",
-      subscriptions: 58,
-      rating: 4.8,
-    },
-    {
-      id: "m3",
-      name: "Feijoada Tradicional à Moda de Luanda",
-      type: "Jantar",
-      subscriptions: 52,
-      rating: 4.7,
-    },
-    {
-      id: "m4",
-      name: "Peixe Espada com Legumes Salteados",
-      type: "Jantar",
-      subscriptions: 46,
-      rating: 4.6,
-    },
-  ],
-  activeUsersList: [
-    { id: "u1", name: "Eduardo Malungo", activities: 12, ratings: 8, subscriptions: 18 },
-    { id: "u2", name: "Ana Beatriz Silva", activities: 10, ratings: 7, subscriptions: 16 },
-    { id: "u3", name: "Mauro Gaspar", activities: 9, ratings: 6, subscriptions: 15 },
-    { id: "u4", name: "Teresa Bento", activities: 8, ratings: 5, subscriptions: 14 },
-  ],
-};
-
 export default function AnalisesPage() {
   const [activeTab, setActiveTab] = useState<TabType>("overview");
   const [isGenerating, setIsGenerating] = useState(false);
   const [reportProgress, setReportProgress] = useState(100);
-  const [hasData, setHasData] = useState(true);
+  // Sem análise gerada não há números para mostrar: nada de valores de exemplo.
+  const [hasData, setHasData] = useState(false);
   const [period, setPeriod] = useState<AnalysisPeriod>("last30days");
   const periodLabel = PERIOD_OPTIONS.find((option) => option.value === period)?.label ?? "";
   const [aiAnalysisType, setAiAnalysisType] = useState<TabType>("overview");
-  const [metrics, setMetrics] = useState<AnalyticsMetrics>(DEFAULT_ANALYTICS_METRICS);
+  const [metrics, setMetrics] = useState<AnalyticsMetrics>(EMPTY_ANALYTICS_METRICS);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
 
   /**
-   * Recolhe as métricas reais do período a partir dos endpoints de eventos e
-   * refeições (o backend não expõe um endpoint de analytics agregado).
+   * Recolhe as métricas reais do período: totais de GET /reports/events e
+   * GET /reports/meals, actividade por utilizador de GET /reports/users/activity.
    */
   const handleGenerateAIReport = useCallback(
     async (type: TabType = "overview") => {
@@ -163,32 +106,39 @@ export default function AnalisesPage() {
   };
 
   const handleExportCsv = () => {
-    const lines: string[] = [];
-    lines.push("Métrica,Valor");
-    lines.push(`Total de Eventos,${metrics.totalEvents}`);
-    lines.push(`Total de Participantes,${metrics.totalParticipants}`);
-    lines.push(`Total de Refeições,${metrics.totalMeals}`);
-    lines.push(`Total de Inscrições,${metrics.totalSubscriptions}`);
-    lines.push(`Usuários Ativos,${metrics.activeUsers}`);
-    lines.push(`Taxa de Engajamento,${metrics.engagementRate}%`);
-    lines.push(`Avaliação Média,${metrics.averageRating}`);
-    lines.push(`Refeições sem Avaliação,${metrics.unratedMealsCount}`);
-    lines.push(`Usuários que Avaliam Refeições,${metrics.usersWithRatings}`);
-    lines.push("");
-    lines.push("Refeições Mais Populares");
-    lines.push("Nome,Tipo,Inscrições,Avaliação");
-    metrics.topMeals.forEach((meal) => {
-      lines.push(`${meal.name},${meal.type},${meal.subscriptions},${meal.rating}`);
-    });
-    lines.push("");
-    lines.push("Usuários Mais Ativos");
-    lines.push("Nome,Atividades,Avaliações,Inscrições");
-    metrics.activeUsersList.forEach((user) => {
-      lines.push(`${user.name},${user.activities},${user.ratings},${user.subscriptions}`);
-    });
-
-    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-    downloadBlob(blob, `analise-42luanda-${period}.csv`);
+    const csv = toCsv(
+      ["Métrica", "Valor"],
+      [
+        ["Total de Eventos", metrics.totalEvents],
+        ["Inscritos em Eventos", metrics.totalParticipants],
+        ["Taxa de Presença (%)", metrics.engagementRate],
+        ["Total de Refeições", metrics.totalMeals],
+        ["Levantamentos de Refeições", metrics.totalSubscriptions],
+        ["Avaliação Média", metrics.averageRating.toFixed(1).replace(".", ",")],
+        ["Refeições sem Avaliação", metrics.unratedMealsCount],
+        ["Usuários Ativos", metrics.activeUsers],
+        ["Usuários que Avaliam Refeições", metrics.usersWithRatings],
+        [],
+        ["Refeições Mais Populares"],
+        ["Nome", "Tipo", "Levantamentos", "Avaliação"],
+        ...metrics.topMeals.map((meal) => [
+          meal.name,
+          meal.type,
+          meal.subscriptions,
+          meal.rating.toFixed(1).replace(".", ","),
+        ]),
+        [],
+        ["Usuários Mais Ativos"],
+        ["Nome", "Eventos (check-in)", "Avaliações", "Levantamentos"],
+        ...metrics.activeUsersList.map((user) => [
+          user.name,
+          user.activities,
+          user.ratings,
+          user.subscriptions,
+        ]),
+      ],
+    );
+    downloadCsv(`analise-42luanda-${period}.csv`, csv);
   };
 
   const [isPdfExporting, setIsPdfExporting] = useState(false);
@@ -199,132 +149,58 @@ export default function AnalisesPage() {
       const { jsPDF } = await import("jspdf");
       const logo = await loadPdfLogo();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-      const pageWidth = 210;
-      const margin = 15;
-      const tableWidth = pageWidth - margin * 2;
+      const redrawHeader = () =>
+        drawPdfHeader(pdf, logo, "Análise Inteligente", `Período: ${periodLabel}`);
 
-      pdf.setFillColor(250, 250, 250);
-      pdf.rect(0, 0, pageWidth, 32, "F");
-      pdf.setDrawColor(190, 190, 190);
-      pdf.line(0, 32, pageWidth, 32);
-      pdf.addImage(logo, "PNG", margin, 8, 33, 15.1);
-      pdf.setTextColor(35, 35, 35);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(12);
-      pdf.text("ANÁLISE INTELIGENTE", pageWidth - margin, 15, { align: "right" });
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-      pdf.setTextColor(85, 85, 85);
-      pdf.text(
-        `Período: ${periodLabel}  •  Emitido em ${new Date().toLocaleString("pt-BR")}`,
-        pageWidth - margin,
-        21,
-        { align: "right" },
-      );
+      let y = redrawHeader();
 
-      let y = 44;
-
-      const stats = [
+      y = drawPdfStatBoxes(pdf, y, [
         { label: "TOTAL DE EVENTOS", value: String(metrics.totalEvents) },
-        { label: "TOTAL PARTICIPANTES", value: String(metrics.totalParticipants) },
+        { label: "INSCRITOS EM EVENTOS", value: String(metrics.totalParticipants) },
         { label: "TOTAL DE REFEIÇÕES", value: String(metrics.totalMeals) },
-        { label: "TAXA DE ENGAJAMENTO", value: `${metrics.engagementRate}%` },
-      ];
-      const gap = 4;
-      const boxWidth = (tableWidth - gap * (stats.length - 1)) / stats.length;
-      stats.forEach((stat, index) => {
-        const x = margin + index * (boxWidth + gap);
-        pdf.setFillColor(250, 250, 250);
-        pdf.roundedRect(x, y, boxWidth, 18, 1.5, 1.5, "F");
-        pdf.setDrawColor(210, 210, 210);
-        pdf.roundedRect(x, y, boxWidth, 18, 1.5, 1.5, "S");
-        pdf.setTextColor(35, 35, 35);
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(13);
-        pdf.text(stat.value, x + boxWidth / 2, y + 9, { align: "center" });
-        pdf.setTextColor(85, 85, 85);
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(6.5);
-        pdf.text(stat.label, x + boxWidth / 2, y + 14, {
-          align: "center",
-          maxWidth: boxWidth - 4,
-        });
-      });
-      y += 26;
+        { label: "TAXA DE PRESENÇA", value: `${metrics.engagementRate}%` },
+      ]);
 
-      const sectionTitle = (text: string) => {
-        pdf.setTextColor(35, 35, 35);
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(11);
-        pdf.text(text, margin, y);
-        pdf.setDrawColor(20, 232, 196);
-        pdf.setLineWidth(0.6);
-        pdf.line(margin, y + 2, margin + 30, y + 2);
-        y += 9;
-      };
-
-      const simpleTable = (headers: string[], colWidths: number[], rows: string[][]) => {
-        pdf.setFillColor(232, 232, 232);
-        pdf.rect(margin, y, tableWidth, 9, "F");
-        pdf.setTextColor(35, 35, 35);
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(7.5);
-        let x = margin;
-        headers.forEach((header, index) => {
-          pdf.text(header, x + 2, y + 6, { maxWidth: colWidths[index] - 3 });
-          x += colWidths[index];
-        });
-        y += 9;
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(7.5);
-        rows.forEach((row, rowIndex) => {
-          if (rowIndex % 2 === 1) {
-            pdf.setFillColor(248, 248, 248);
-            pdf.rect(margin, y, tableWidth, 8, "F");
-          }
-          pdf.setTextColor(60, 60, 60);
-          let cellX = margin;
-          row.forEach((cell, cellIndex) => {
-            pdf.text(cell, cellX + 2, y + 5.5, { maxWidth: colWidths[cellIndex] - 3 });
-            cellX += colWidths[cellIndex];
-          });
-          pdf.setDrawColor(225, 225, 225);
-          pdf.line(margin, y + 8, margin + tableWidth, y + 8);
-          y += 8;
-        });
-        y += 8;
-      };
-
-      sectionTitle("Refeições Mais Populares");
-      simpleTable(
-        ["NOME", "TIPO", "INSCRIÇÕES", "AVALIAÇÃO"],
-        [80, 40, 30, tableWidth - 150],
+      y = drawPdfSectionTitle(pdf, y, "Refeições Mais Populares");
+      y = drawPdfTable(
+        pdf,
+        y,
+        ["NOME", "TIPO", "LEVANTAMENTOS", "AVALIAÇÃO"],
+        [80, 40, 30, PDF_TABLE_WIDTH - 150],
         metrics.topMeals.map((meal) => [
           meal.name,
           meal.type,
           String(meal.subscriptions),
           meal.rating.toFixed(1),
         ]),
+        redrawHeader,
       );
 
-      sectionTitle("Usuários Mais Ativos");
-      simpleTable(
-        ["NOME", "ATIVIDADES", "AVALIAÇÕES", "INSCRIÇÕES"],
-        [70, 35, 35, tableWidth - 140],
+      y = ensureSpace(pdf, y, 30, redrawHeader);
+      y = drawPdfSectionTitle(pdf, y, "Usuários Mais Ativos");
+      y = drawPdfTable(
+        pdf,
+        y,
+        ["NOME", "EVENTOS", "AVALIAÇÕES", "LEVANTAMENTOS"],
+        [70, 35, 35, PDF_TABLE_WIDTH - 140],
         metrics.activeUsersList.map((user) => [
           user.name,
           String(user.activities),
           String(user.ratings),
           String(user.subscriptions),
         ]),
+        redrawHeader,
       );
 
-      sectionTitle("Análise da IA");
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(8);
+      const analysisLines: string[] = pdf.splitTextToSize(getAIAnalysisText(), PDF_TABLE_WIDTH);
+      y = ensureSpace(pdf, y, 9 + analysisLines.length * 4, redrawHeader);
+      y = drawPdfSectionTitle(pdf, y, "Análise da IA");
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(85, 85, 85);
-      const analysisLines = pdf.splitTextToSize(getAIAnalysisText(), tableWidth);
-      pdf.text(analysisLines, margin, y);
+      pdf.text(analysisLines, PDF_MARGIN, y);
 
       pdf.save(`analise-42luanda-${period}.pdf`);
     } finally {
@@ -410,7 +286,12 @@ export default function AnalisesPage() {
           </div>
           <Select
             value={period}
-            onChange={(value) => setPeriod(value as AnalysisPeriod)}
+            onChange={(value) => {
+              // Os números mostrados são do período anterior: obriga a gerar de novo.
+              setPeriod(value as AnalysisPeriod);
+              setHasData(false);
+              setAnalysisError(null);
+            }}
             options={PERIOD_OPTIONS}
             className="w-full sm:w-56"
           />
@@ -556,7 +437,7 @@ export default function AnalisesPage() {
                       {metrics.totalMeals}
                     </div>
                     <p className="text-text-secondary mt-1 text-xs">
-                      {metrics.totalSubscriptions} inscrições
+                      {metrics.totalSubscriptions} levantamentos
                     </p>
                   </CardContent>
                 </Card>
@@ -575,7 +456,7 @@ export default function AnalisesPage() {
                       {metrics.activeUsers}
                     </div>
                     <p className="mt-1 flex items-center gap-1 text-xs font-bold text-green-500">
-                      <Icon name="TrendingUp" size="xs" /> {metrics.engagementRate}% engajamento
+                      <Icon name="TrendingUp" size="xs" /> {metrics.engagementRate}% presença em eventos
                     </p>
                   </CardContent>
                 </Card>
@@ -591,7 +472,7 @@ export default function AnalisesPage() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-3xl font-black text-[#5B21C4] dark:text-[#14E8C4]">
-                      {metrics.averageRating}
+                      {metrics.averageRating.toFixed(1)}
                     </div>
                     <p className="text-text-secondary mt-1 text-xs">
                       {metrics.unratedMealsCount} sem avaliação
@@ -631,9 +512,12 @@ export default function AnalisesPage() {
                     <CardTitle className="text-sm font-black uppercase">
                       Refeições Mais Populares
                     </CardTitle>
-                    <CardDescription>Baseado em inscrições e avaliações.</CardDescription>
+                    <CardDescription>Baseado em levantamentos e avaliações.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {metrics.topMeals.length === 0 && (
+                      <p className="text-text-secondary text-sm">Nenhuma refeição no período.</p>
+                    )}
                     {metrics.topMeals.map((meal, index) => (
                       <div
                         key={meal.id}
@@ -652,10 +536,10 @@ export default function AnalisesPage() {
                         </div>
                         <div className="shrink-0 text-right">
                           <p className="text-sm font-bold text-[#5B21C4]">
-                            {meal.subscriptions} insc.
+                            {meal.subscriptions} levant.
                           </p>
                           <p className="flex items-center justify-end gap-1 text-xs font-bold text-[#14E8C4]">
-                            <Icon name="Star" size="xs" /> {meal.rating}
+                            <Icon name="Star" size="xs" /> {meal.rating > 0 ? meal.rating.toFixed(1) : "—"}
                           </p>
                         </div>
                       </div>
@@ -674,6 +558,11 @@ export default function AnalisesPage() {
                     <CardDescription>Baseado em atividades totais no campus.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
+                    {metrics.activeUsersList.length === 0 && (
+                      <p className="text-text-secondary text-sm">
+                        Nenhuma actividade registada no período.
+                      </p>
+                    )}
                     {metrics.activeUsersList.map((user, index) => (
                       <div
                         key={user.id}
@@ -688,13 +577,13 @@ export default function AnalisesPage() {
                               {user.name}
                             </p>
                             <p className="text-text-secondary text-xs">
-                              {user.activities} atividades totais
+                              {user.activities} evento(s) com check-in
                             </p>
                           </div>
                         </div>
                         <div className="text-text-muted shrink-0 text-right text-xs">
                           <p>{user.ratings} avaliações</p>
-                          <p>{user.subscriptions} inscrições</p>
+                          <p>{user.subscriptions} levantamentos</p>
                         </div>
                       </div>
                     ))}
@@ -735,7 +624,9 @@ export default function AnalisesPage() {
                       </div>
                       <div className="bg-secondary/10 rounded-lg p-4 text-center">
                         <div className="text-3xl font-black text-[#14E8C4]">
-                          {(metrics.totalParticipants / metrics.totalEvents).toFixed(1)}
+                          {metrics.totalEvents > 0
+                            ? (metrics.totalParticipants / metrics.totalEvents).toFixed(1)
+                            : "0"}
                         </div>
                         <p className="text-text-secondary text-sm font-bold uppercase">
                           Média por Evento
@@ -772,7 +663,7 @@ export default function AnalisesPage() {
                     <CardTitle className="font-black uppercase">Análise de Refeições</CardTitle>
                     <CardDescription>
                       {metrics.totalMeals} refeições servidas com {metrics.totalSubscriptions}{" "}
-                      inscrições.
+                      levantamentos.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -790,7 +681,7 @@ export default function AnalisesPage() {
                           {metrics.totalSubscriptions}
                         </div>
                         <p className="text-text-secondary text-sm font-bold uppercase">
-                          Inscrições
+                          Levantamentos
                         </p>
                       </div>
                       <div className="bg-secondary/10 rounded-lg p-4 text-center">

@@ -35,6 +35,12 @@ export function MealRatings({ meals }: { meals: RawMeal[] }) {
   const [showAll, setShowAll] = useState(false);
   const displayMeals = showAll ? normalizedMeals : normalizedMeals.slice(0, 3);
 
+  if (normalizedMeals.length === 0) {
+    return (
+      <p className="text-text-secondary text-xs">Nenhuma refeição avaliada no período.</p>
+    );
+  }
+
   return (
     <div className="space-y-4">
       {displayMeals.map((meal: Meal) => (
@@ -62,7 +68,7 @@ export function MealRatings({ meals }: { meals: RawMeal[] }) {
                   name="Star"
                   size="xs"
                   className={
-                    i < Math.floor(meal.rating) ? "fill-[#14E8C4] text-[#14E8C4]" : "text-[#3E1C7E]"
+                    i < Math.round(meal.rating) ? "fill-[#14E8C4] text-[#14E8C4]" : "text-[#3E1C7E]"
                   }
                 />
               ))}

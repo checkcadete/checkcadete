@@ -1,3 +1,4 @@
+import { apiClient } from "@/lib/http/client";
 import type { PushState } from "./types";
 
 const APP_ID = "ADMIN";
@@ -21,29 +22,29 @@ function urlBase64ToUint8Array(base64: string): Uint8Array {
 
 export async function getPublicKey(): Promise<string | null> {
   try {
-    const res = await fetch("/api/v1/notifications/push/public-key", {
-      credentials: "include",
-    });
-    if (!res.ok) return null;
-    const body = await res.json();
-    return body.data?.enabled ? body.data.publicKey : null;
+    const body = await apiClient<{
+      success: boolean;
+      data: { enabled: boolean; publicKey: string | null };
+    }>("/notifications/push/public-key");
+    return body.data?.enabled && body.data.publicKey ? body.data.publicKey : null;
   } catch {
     return null;
   }
 }
 
-async function sendSubscription(subscription: PushSubscription) {
+// Usa o apiClient para renovar a sessão em 401 e lançar ApiError com a mensagem da API
+// (ex.: 403 "Só o staff pode receber notificações do painel."), em vez de dar o push
+// como activo quando o registo falhou.
+async function sendSubscription(subscription: PushSubscription): Promise<void> {
   const json = subscription.toJSON();
-  await fetch("/api/v1/notifications/push/subscriptions", {
+  await apiClient<{ success: boolean; message?: string }>("/notifications/push/subscriptions", {
     method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+    body: {
       app: APP_ID,
       endpoint: json.endpoint,
       keys: { p256dh: json.keys?.p256dh, auth: json.keys?.auth },
-      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
-    }),
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 300) : undefined,
+    },
   });
 }
 
@@ -112,11 +113,11 @@ export async function disablePush(): Promise<void> {
     const subscription = await registration?.pushManager.getSubscription();
     if (!subscription) return;
 
-    await fetch("/api/v1/notifications/push/subscriptions/remove", {
+    // apiClient renova o access token se tiver expirado; sem isso o dispositivo
+    // ficava registado na API e continuava a receber push depois do logout.
+    await apiClient<{ success: boolean }>("/notifications/push/subscriptions/remove", {
       method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ endpoint: subscription.endpoint }),
+      body: { endpoint: subscription.endpoint },
     }).catch(() => {});
     await subscription.unsubscribe();
   } catch (err) {

@@ -6,9 +6,9 @@ export interface Event {
   beginAt: string;
   endAt: string;
   kind: string;
-  maxPeople?: number;
+  /** A Intra devolve `null` quando o evento não tem limite de vagas. */
+  maxPeople?: number | null;
   subscribers?: number;
-  isSubscribed?: boolean;
 }
 
 export interface EventQuery {
@@ -58,6 +58,7 @@ export interface EventRatingTotal {
 
 export interface EventCommentAuthor {
   id: string;
+  login: string;
   displayName: string;
 }
 

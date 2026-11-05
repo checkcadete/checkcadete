@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 
 import { randomUUID, timingSafeEqual } from 'crypto';
 
@@ -9,6 +9,8 @@ import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { RedisService } from '../../redis/redis.service';
 import { AccessService } from '../access/access.service';
+import { isManualBlockActive } from '../users/utils/block.util';
+import { LoginRejectedException } from './auth.errors';
 
 export type LoginIntent = 'app' | 'admin';
 
@@ -36,7 +38,6 @@ export class AuthService {
 
   // O método `login` inicia o fluxo de autenticação OAuth com o Intra. Ele gera um estado OAuth assinado usando JWT, que inclui o tipo de autenticação, a intenção (app ou admin) e um nonce aleatório para proteger contra ataques de repetição. Em seguida, ele constrói a URL de autorização do Intra usando o estado gerado e retorna tanto o estado quanto a URL de autorização para que o cliente possa redirecionar o usuário para o Intra.
   login(intent: LoginIntent = 'app') {
-
     // Gera um estado OAuth assinado usando JWT, que inclui o tipo de autenticação, a intenção (app ou admin) e um nonce aleatório para proteger contra ataques de repetição.
     const state = this.jwtService.sign(
       {
@@ -55,10 +56,18 @@ export class AuthService {
     };
   }
 
-  async callback(code: string, state: string, storedState?: string) {
+  async callback(
+    code: string | undefined,
+    state: string | undefined,
+    storedState?: string,
+  ) {
     // Valida o estado OAuth recebido do Intra comparando-o com o estado armazenado no cookie. Se o estado for inválido ou expirado, lança uma exceção de não autorizado. Se o estado for válido, retorna a intenção de login (app ou admin) para determinar o fluxo de autenticação apropriado.
     const intent = this.validateOAuthState(state, storedState);
-    
+
+    if (!code) {
+      throw new UnauthorizedException('Código OAuth em falta.');
+    }
+
     // Troca o código OAuth recebido do Intra por um token de acesso usando o serviço IntraService. O token de acesso é necessário para obter informações do usuário autenticado no Intra.
     const token = await this.intraService.exchangeCode(code);
 
@@ -68,9 +77,21 @@ export class AuthService {
     // Cria ou actualiza o usuário no banco de dados com base nas informações obtidas do Intra
     const user = await this.usersService.findOrCreateFromIntra(intraUser);
 
+    // Conta bloqueada: os guards JWT recusariam todos os pedidos (401), por isso nem se cria sessão
+    if (isManualBlockActive(user)) {
+      throw new LoginRejectedException(
+        'blocked',
+        `Login recusado: a conta ${user.login} está bloqueada.`,
+      );
+    }
+
     // Painel: contas STAFF/ADMIN da Intra ou super admin (um estudante só entra se estiver em SUPER_ADMINS)
-    if (intent === 'admin' && !(await this.accessService.resolve(user)).canAccessAdmin) {
-      throw new ForbiddenException(
+    if (
+      intent === 'admin' &&
+      !(await this.accessService.resolve(user)).canAccessAdmin
+    ) {
+      throw new LoginRejectedException(
+        'forbidden',
         'O acesso ao painel administrativo é exclusivo para membros staff.',
       );
     }
@@ -89,11 +110,35 @@ export class AuthService {
     };
   }
 
+  /**
+   * Intenção (app/admin) a usar só para escolher para que frontend redireccionar quando o
+   * callback falha. Lê o state SEM verificar a assinatura nem a validade (pode estar
+   * expirado): isto não concede nada, e os URLs de destino vêm sempre da configuração.
+   */
+  intentHint(...states: (string | undefined)[]): LoginIntent {
+    for (const candidate of states) {
+      if (!candidate) continue;
+      try {
+        const payload =
+          this.jwtService.decode<Partial<OAuthStatePayload> | null>(candidate);
+        if (
+          payload?.type === 'oauth' &&
+          (payload.intent === 'app' || payload.intent === 'admin')
+        ) {
+          return payload.intent;
+        }
+      } catch {
+        // State mal formado: tenta o próximo candidato
+      }
+    }
+    return 'app';
+  }
+
   private validateOAuthState(
-    state: string,
+    state: string | undefined,
     storedState?: string,
   ): LoginIntent {
-    if (!storedState || !this.safeEqual(state, storedState)) {
+    if (!state || !storedState || !this.safeEqual(state, storedState)) {
       throw new UnauthorizedException('Estado OAuth inválido ou expirado.');
     }
 
@@ -115,7 +160,7 @@ export class AuthService {
 
   private safeEqual(left: string, right: string): boolean {
     const leftBuffer = Buffer.from(left); // Cria um buffer a partir da string `left`, que representa o estado OAuth recebido do Intra. O buffer é uma representação binária da string, permitindo comparações seguras de bytes.
-    const rightBuffer = Buffer.from(right); 
+    const rightBuffer = Buffer.from(right);
 
     return (
       leftBuffer.length === rightBuffer.length &&

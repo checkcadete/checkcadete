@@ -11,17 +11,20 @@ import { Modal } from "@/components/ui/Modal";
 import {
   QrScannerScreen,
   type QrScanFeedback,
-  type QrScanPerson,
 } from "@/components/ui/QrScannerScreen";
 import { Table } from "@/components/ui/Table";
 import { Toast } from "@/components/ui/Toast";
 import { MealFormModal } from "@/components/meals/MealFormModal";
 import { MealImageViewer } from "@/components/meals/MealImageViewer";
+import { can } from "@/lib/auth/permissions";
 import { ApiError } from "@/lib/http/errors";
 import { mealImageUrl } from "@/lib/meals/image";
-import { mealScanErrorFeedback } from "@/lib/meals/scan-feedback";
+import {
+  mealScanErrorFeedback,
+  personFromRejection,
+  readReceptionRejection,
+} from "@/lib/meals/scan-feedback";
 import { downloadCsv, toCsv } from "@/lib/reports/csv";
-import { decodeLegacyStudentQr } from "@/lib/legacy-qr";
 import { formatScanTime } from "@/lib/scanner/feedback";
 import {
   fetchMealRoster,
@@ -52,6 +55,7 @@ import {
   loadPdfLogo,
   PDF_TABLE_WIDTH,
 } from "@/lib/pdf-report";
+import { useAuthStore } from "@/store/auth-store";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -86,6 +90,8 @@ export default function RefeicaoDetalhePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { ready } = useNavigationReady();
+  // Editar, apagar e registar recepções (scanner) exigem MEALS:MANAGE na API.
+  const canManage = useAuthStore((s) => can(s.user, "MEALS", "MANAGE"));
 
   const [meal, setMeal] = useState<Meal | null>(null);
   const [isLoadingMeal, setIsLoadingMeal] = useState(true);
@@ -286,6 +292,7 @@ export default function RefeicaoDetalhePage() {
     return reviews.filter(
       (review) =>
         (review.user?.displayName ?? "").toLowerCase().includes(term) ||
+        (review.user?.login ?? "").toLowerCase().includes(term) ||
         (review.comment ?? "").toLowerCase().includes(term),
     );
   }, [reviews, reviewSearch]);
@@ -302,11 +309,13 @@ export default function RefeicaoDetalhePage() {
 
   // Só o 201 dá a refeição como entregue. Qualquer erro — incluindo falhas de
   // rede — mostra a recusa e nunca marca o cadete como tendo levantado.
+  // O texto lido vai tal como está: é o servidor que decifra o QR Code e
+  // valida campus, curso, bloqueios e repetições.
   const handleQrScan = async (rawValue: string) => {
     if (!meal) return;
 
-    const decoded = decodeLegacyStudentQr(rawValue);
-    if (!decoded) {
+    const qrCode = rawValue.trim();
+    if (!qrCode) {
       setScanFeedback({
         tone: "error",
         title: "QR Code inválido",
@@ -315,29 +324,20 @@ export default function RefeicaoDetalhePage() {
       return;
     }
 
-    // Foto e hora de levantamento que a lista do curso já conhece.
-    const rosterRow = roster.find((row) => row.intraId === decoded.intraId);
-    const person: QrScanPerson = {
-      name: decoded.displayName,
-      subtitle: `@${decoded.login}`,
-      imageUrl: rosterRow?.imageUrl ?? decoded.imageUrl ?? null,
-    };
-
     try {
-      const result = await registerMealReception(meal.id, {
-        intraId: decoded.intraId,
-        campusId: Number(decoded.campusId),
-        cursusId: Number(decoded.cursusId),
-      });
+      const result = await registerMealReception(meal.id, qrCode);
       const { student, receivedAt } = result.data;
+      // Foto que a lista do curso já conhece (a da base de dados pode faltar).
+      const rosterRow = roster.find((row) => row.intraId === student.intraId);
 
       setScanFeedback({
         tone: "success",
         title: "Refeição entregue",
+        message: result.message,
         person: {
           name: student.displayName,
           subtitle: `@${student.login}`,
-          imageUrl: student.imageUrl ?? person.imageUrl,
+          imageUrl: student.imageUrl ?? rosterRow?.imageUrl ?? null,
         },
         details: [
           { label: "Refeição", value: meal.name },
@@ -346,10 +346,16 @@ export default function RefeicaoDetalhePage() {
       });
 
       // Transição imediata na lista, sem esperar pelo refetch.
-      setRoster((rows) => markReceived(rows, decoded.intraId, receivedAt));
-      markJustReceived(decoded.intraId);
+      setRoster((rows) => markReceived(rows, student.intraId, receivedAt));
+      markJustReceived(student.intraId);
       void loadRoster(meal.id, meal.cursusId, undefined, true);
     } catch (error) {
+      // Quem foi lido vem na recusa (o admin já não decifra o QR Code).
+      const rejection = readReceptionRejection(error);
+      const rosterRow = rejection?.student
+        ? roster.find((row) => row.intraId === rejection.student?.intraId)
+        : undefined;
+      const person = personFromRejection(rejection, rosterRow?.imageUrl);
       setScanFeedback(mealScanErrorFeedback(error, person, rosterRow?.receivedAt ?? null));
       // Pode ter sido registado noutro telemóvel: a lista passa a mostrá-lo.
       if (error instanceof ApiError && error.status === 409) {
@@ -443,6 +449,11 @@ export default function RefeicaoDetalhePage() {
       );
 
       pdf.save(`lista-curso-${meal.id}.pdf`);
+    } catch (error) {
+      setToastMessage({
+        title: error instanceof Error ? error.message : "Não foi possível gerar o PDF.",
+        variant: "error",
+      });
     } finally {
       setIsExportingReceberam(false);
     }
@@ -506,6 +517,11 @@ export default function RefeicaoDetalhePage() {
         redrawHeader,
       );
       pdf.save(`avaliacoes-${meal.id}.pdf`);
+    } catch (error) {
+      setToastMessage({
+        title: error instanceof Error ? error.message : "Não foi possível gerar o PDF.",
+        variant: "error",
+      });
     } finally {
       setIsExportingAvaliacoes(false);
     }
@@ -596,53 +612,59 @@ export default function RefeicaoDetalhePage() {
                 Ver foto
               </Button>
             )}
-            <Button
-              variant="outline"
-              iconLeft="Pencil"
-              size="md"
-              className="min-w-36 flex-1 xl:flex-none"
-              onClick={() => setIsMealFormOpen(true)}
-            >
-              Editar
-            </Button>
-            <Button
-              variant="outline"
-              iconLeft="Trash2"
-              size="md"
-              className="min-w-36 flex-1 text-red-400 hover:text-red-300 xl:flex-none"
-              onClick={() => setIsDeleteMealOpen(true)}
-            >
-              Apagar
-            </Button>
-            {/* No telemóvel o scanner está na barra fixa do fundo. */}
-            <Button
-              variant="brand"
-              iconLeft="ScanLine"
-              size="md"
-              className="hidden min-w-36 flex-1 sm:inline-flex xl:flex-none"
-              onClick={openScanner}
-            >
-              Escanear QR Code
-            </Button>
+            {canManage && (
+              <>
+                <Button
+                  variant="outline"
+                  iconLeft="Pencil"
+                  size="md"
+                  className="min-w-36 flex-1 xl:flex-none"
+                  onClick={() => setIsMealFormOpen(true)}
+                >
+                  Editar
+                </Button>
+                <Button
+                  variant="outline"
+                  iconLeft="Trash2"
+                  size="md"
+                  className="min-w-36 flex-1 text-red-400 hover:text-red-300 xl:flex-none"
+                  onClick={() => setIsDeleteMealOpen(true)}
+                >
+                  Apagar
+                </Button>
+                {/* No telemóvel o scanner está na barra fixa do fundo. */}
+                <Button
+                  variant="brand"
+                  iconLeft="ScanLine"
+                  size="md"
+                  className="hidden min-w-36 flex-1 sm:inline-flex xl:flex-none"
+                  onClick={openScanner}
+                >
+                  Escanear QR Code
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
 
       {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
-      <div
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
-        style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
-      >
-        <Button
-          variant="brand"
-          iconLeft="ScanLine"
-          size="lg"
-          className="h-14! w-full text-sm!"
-          onClick={openScanner}
+      {canManage && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
+          style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
         >
-          Escanear QR Code
-        </Button>
-      </div>
+          <Button
+            variant="brand"
+            iconLeft="ScanLine"
+            size="lg"
+            className="h-14! w-full text-sm!"
+            onClick={openScanner}
+          >
+            Escanear QR Code
+          </Button>
+        </div>
+      )}
 
       {/* Estatísticas */}
       <Grid cols={12} gap="lg">
@@ -1012,6 +1034,10 @@ export default function RefeicaoDetalhePage() {
                       <div className="min-w-0">
                         <p className="text-text-primary truncate text-sm font-bold">
                           {review.user?.displayName ?? "Anónimo"}
+                        </p>
+                        <p className="text-text-muted truncate text-xs">
+                          {review.user ? `@${review.user.login} · ` : ""}
+                          {formatReceivedAt(review.createdAt)}
                         </p>
                       </div>
                     </div>

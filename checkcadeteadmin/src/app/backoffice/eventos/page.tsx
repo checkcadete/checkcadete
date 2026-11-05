@@ -33,12 +33,25 @@ function getKindLabel(kind: string): string {
   return EVENT_KIND_LABELS[kind] || kind;
 }
 
+// Datas da Intra vêm em UTC; mostram-se sempre na hora de Luanda.
+const TIME_ZONE = "Africa/Luanda";
+
 function formatDateTime(beginAt: string, endAt: string): { date: string; time: string } {
   const begin = new Date(beginAt);
   const end = new Date(endAt);
+  const timeOptions: Intl.DateTimeFormatOptions = {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: TIME_ZONE,
+  };
   return {
-    date: begin.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }),
-    time: `${begin.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} - ${end.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`,
+    date: begin.toLocaleDateString("pt-PT", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone: TIME_ZONE,
+    }),
+    time: `${begin.toLocaleTimeString("pt-PT", timeOptions)} - ${end.toLocaleTimeString("pt-PT", timeOptions)}`,
   };
 }
 
@@ -452,7 +465,7 @@ export default function EventosPage() {
                       {
                         key: "location",
                         header: "Local",
-                        render: (event) => <span>{event.location}</span>,
+                        render: (event) => <span>{event.location || "—"}</span>,
                       },
                       {
                         key: "kind",

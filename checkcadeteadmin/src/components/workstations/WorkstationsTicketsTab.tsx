@@ -6,8 +6,16 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Badge } from "@/components/ui/Badge";
 import { fetchStaffTickets } from "@/lib/workstations/client";
-import type { PaginatedResult, WsCluster, WsTicket } from "@/lib/workstations/types";
+import type {
+  PaginatedResult,
+  WsCluster,
+  WsTicket,
+  WsTicketCategory,
+  WsTicketStatus,
+} from "@/lib/workstations/types";
 import {
+  CATEGORY_LABEL,
+  errorMessage,
   TicketCategoryBadge,
   TicketImpactBadge,
   TicketStatusBadge,
@@ -29,10 +37,12 @@ export function WorkstationsTicketsTab({
 }: WorkstationsTicketsTabProps) {
   const [ticketsResult, setTicketsResult] = useState<PaginatedResult<WsTicket> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   // Filters
   const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
   const [impactFilter, setImpactFilter] = useState<string>("ALL");
+  const [categoryFilter, setCategoryFilter] = useState<WsTicketCategory | "ALL">("ALL");
   const [clusterFilter, setClusterFilter] = useState<string>("ALL");
   const [assignedFilter, setAssignedFilter] = useState<"ALL" | "me" | "none">("ALL");
   const [sortOption, setSortOption] = useState<"priority" | "oldest" | "newest">("priority");
@@ -41,23 +51,39 @@ export function WorkstationsTicketsTab({
   const loadTickets = () => {
     setIsLoading(true);
     fetchStaffTickets({
-      status: statusFilter !== "ACTIVE" && statusFilter !== "ALL" ? statusFilter : undefined,
+      status:
+        statusFilter !== "ACTIVE" && statusFilter !== "ALL"
+          ? (statusFilter as WsTicketStatus)
+          : undefined,
       active: statusFilter === "ACTIVE" ? "true" : undefined,
       impact: impactFilter !== "ALL" ? impactFilter : undefined,
+      category: categoryFilter !== "ALL" ? categoryFilter : undefined,
       clusterId: clusterFilter !== "ALL" ? clusterFilter : undefined,
       assigned: assignedFilter !== "ALL" ? assignedFilter : undefined,
       sort: sortOption,
       page,
       perPage: 20,
     })
-      .then(setTicketsResult)
-      .catch(console.error)
+      .then((res) => {
+        setTicketsResult(res);
+        setLoadError(null);
+      })
+      .catch((err) => setLoadError(errorMessage(err, "Erro ao carregar os tickets.")))
       .finally(() => setIsLoading(false));
   };
 
   useEffect(() => {
     loadTickets();
-  }, [statusFilter, impactFilter, clusterFilter, assignedFilter, sortOption, page, refreshKey]);
+  }, [
+    statusFilter,
+    impactFilter,
+    categoryFilter,
+    clusterFilter,
+    assignedFilter,
+    sortOption,
+    page,
+    refreshKey,
+  ]);
 
   const tickets = ticketsResult?.data || [];
   const pagination = ticketsResult?.pagination;
@@ -136,6 +162,26 @@ export function WorkstationsTicketsTab({
               </select>
             </div>
 
+            {/* Category */}
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="text-text-secondary text-[10px] font-bold uppercase">Categoria:</span>
+              <select
+                value={categoryFilter}
+                onChange={(e) => {
+                  setCategoryFilter(e.target.value as WsTicketCategory | "ALL");
+                  setPage(1);
+                }}
+                className="bg-background border-border text-text-primary rounded-sm border px-2.5 py-1 text-xs"
+              >
+                <option value="ALL">Todas</option>
+                {(Object.keys(CATEGORY_LABEL) as WsTicketCategory[]).map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORY_LABEL[c]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Assigned */}
             <div className="flex min-w-0 items-center gap-1.5">
               <span className="text-text-secondary text-[10px] font-bold uppercase">
@@ -163,7 +209,10 @@ export function WorkstationsTicketsTab({
             </span>
             <select
               value={sortOption}
-              onChange={(e) => setSortOption(e.target.value as any)}
+              onChange={(e) => {
+                setSortOption(e.target.value as any);
+                setPage(1);
+              }}
               className="bg-background border-border text-text-primary max-w-full rounded-sm border px-2.5 py-1 text-xs"
             >
               <option value="priority">Prioridade (Bloqueantes Primeiro)</option>
@@ -175,10 +224,15 @@ export function WorkstationsTicketsTab({
       </Card>
 
       {/* Tickets List */}
-      {isLoading ? (
+      {/* Sem spinner nas actualizações em tempo real: só enquanto ainda não há dados */}
+      {isLoading && tickets.length === 0 ? (
         <div className="flex justify-center p-16">
           <Icon name="Loader2" size="xl" className="text-module-accent animate-spin" />
         </div>
+      ) : loadError ? (
+        <Card className="bg-module-card border-border p-16 text-center text-xs font-bold text-red-400">
+          {loadError}
+        </Card>
       ) : tickets.length === 0 ? (
         <Card className="text-text-secondary bg-module-card border-border p-16 text-center text-xs">
           Nenhum ticket encontrado com os filtros actuais.
@@ -240,6 +294,11 @@ export function WorkstationsTicketsTab({
                   >
                     <Icon name="Monitor" size="xs" className="text-module-accent" />
                     <span>{t.workstation.host}</span>
+                    {t.workstation.cluster && (
+                      <span className="text-text-secondary font-sans font-normal">
+                        · {t.workstation.cluster.name}
+                      </span>
+                    )}
                   </button>
                 )}
 

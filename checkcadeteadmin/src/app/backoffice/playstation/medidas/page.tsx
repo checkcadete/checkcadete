@@ -11,15 +11,22 @@ import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { Toast } from "@/components/ui/Toast";
 import {
+  defaultSanctionPeriod,
   PlaystationHeader,
+  type SanctionPeriod,
+  SanctionPeriodFields,
+  sanctionPeriodToApi,
   SanctionSeverityBadge,
+  usePsCanManage,
+  usePsTimeZone,
 } from "@/components/playstation/PlaystationShared";
 import { createSanction, fetchSanctions, revokeSanction } from "@/lib/playstation/client";
 import {
   errorMessage,
-  formatLuandaDate,
+  formatLuanda,
+  INVALID_LOGIN_MESSAGE,
+  isValidLogin,
   SANCTION_TYPE_LABEL,
-  toApiDateTime,
 } from "@/lib/playstation/format";
 import type {
   PsPagination,
@@ -29,12 +36,18 @@ import type {
 } from "@/lib/playstation/types";
 
 export default function MedidasPage() {
+  const canManage = usePsCanManage();
+  const timeZone = usePsTimeZone();
+  // Texto escrito no filtro; o filtro aplicado só muda 300 ms depois e se o login for válido
+  const [loginInput, setLoginInput] = useState("");
   const [loginFilter, setLoginFilter] = useState("");
-  const [inForceFilter, setInForceFilter] = useState<string>("");
+  const [inForceFilter, setInForceFilter] = useState<"" | "true" | "false">("");
   const [page, setPage] = useState(1);
 
   const [sanctions, setSanctions] = useState<PsSanction[]>([]);
   const [pagination, setPagination] = useState<PsPagination | null>(null);
+  // Momento da última leitura (para distinguir medidas agendadas das terminadas)
+  const [loadedAtMs, setLoadedAtMs] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,10 +58,7 @@ export default function MedidasPage() {
   const [createSeverity, setCreateSeverity] = useState<PsSanctionSeverity>("MINOR");
   const [createReason, setCreateReason] = useState("");
   const [createArticle, setCreateArticle] = useState("");
-  const [createStartDate, setCreateStartDate] = useState(
-    new Intl.DateTimeFormat("en-CA").format(new Date()),
-  );
-  const [createEndDate, setCreateEndDate] = useState("");
+  const [createPeriod, setCreatePeriod] = useState<SanctionPeriod>(() => defaultSanctionPeriod());
   const [createCommission, setCreateCommission] = useState(false);
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -69,13 +79,14 @@ export default function MedidasPage() {
     setError(null);
     try {
       const res = await fetchSanctions({
-        login: loginFilter.trim() || undefined,
+        login: loginFilter || undefined,
         inForce: inForceFilter === "" ? undefined : inForceFilter === "true",
         page,
         perPage: 20,
       });
       setSanctions(res.data);
       setPagination(res.pagination);
+      setLoadedAtMs(Date.now());
     } catch (err) {
       setError(errorMessage(err, "Falha ao carregar lista de medidas disciplinares."));
     } finally {
@@ -93,17 +104,36 @@ export default function MedidasPage() {
     };
   }, [loadSanctions]);
 
+  // Debounce de 300 ms no filtro por login; um login inválido não chega a ser pedido à API
+  const normalizedLoginInput = loginInput.trim().toLowerCase();
+  const loginInputInvalid = normalizedLoginInput !== "" && !isValidLogin(normalizedLoginInput);
+  useEffect(() => {
+    if (loginInputInvalid) return;
+    const timer = setTimeout(() => {
+      setLoginFilter(normalizedLoginInput);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [normalizedLoginInput, loginInputInvalid]);
+
   const handleCreateSanction = async () => {
     if (!createLogin.trim() || !createReason.trim()) {
       setCreateError("O login do cadete e o motivo são obrigatórios.");
+      return;
+    }
+    if (!isValidLogin(createLogin.trim())) {
+      setCreateError(INVALID_LOGIN_MESSAGE);
       return;
     }
 
     setIsSubmittingCreate(true);
     setCreateError(null);
     try {
-      const startsAt = createStartDate ? toApiDateTime(createStartDate, "08:00") : undefined;
-      const endsAt = createEndDate ? toApiDateTime(createEndDate, "17:00") : undefined;
+      const { startsAt, endsAt, error: periodError } = sanctionPeriodToApi(createPeriod, timeZone);
+      if (periodError) {
+        setCreateError(periodError);
+        return;
+      }
 
       const res = await createSanction({
         login: createLogin.trim(),
@@ -116,11 +146,7 @@ export default function MedidasPage() {
         approvedByCommission: createCommission,
       });
 
-      const cancelMsg =
-        res.data.cancelledReservations > 0
-          ? ` ${res.data.cancelledReservations} reserva(s) cancelada(s).`
-          : "";
-      setToastMessage({ title: `Medida registada com sucesso.${cancelMsg}`, variant: "success" });
+      setToastMessage({ title: res.message || "Medida registada.", variant: "success" });
       setIsCreateModalOpen(false);
       void loadSanctions();
     } catch (err) {
@@ -159,23 +185,26 @@ export default function MedidasPage() {
         title="Medidas Disciplinares (Art. 9.º)"
         description="Gestão de suspensões de acesso, advertências formais e indemnizações aprovadas pela Comissão de Gestão."
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setCreateLogin("");
-              setCreateType("ACCESS_SUSPENSION");
-              setCreateSeverity("MINOR");
-              setCreateReason("");
-              setCreateArticle("");
-              setCreateCommission(false);
-              setCreateError(null);
-              setIsCreateModalOpen(true);
-            }}
-            iconLeft="Plus"
-          >
-            Registar Medida
-          </Button>
+          canManage ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setCreateLogin("");
+                setCreateType("ACCESS_SUSPENSION");
+                setCreateSeverity("MINOR");
+                setCreateReason("");
+                setCreateArticle("");
+                setCreatePeriod(defaultSanctionPeriod());
+                setCreateCommission(false);
+                setCreateError(null);
+                setIsCreateModalOpen(true);
+              }}
+              iconLeft="Plus"
+            >
+              Registar Medida
+            </Button>
+          ) : undefined
         }
       />
 
@@ -187,11 +216,9 @@ export default function MedidasPage() {
               Filtrar por Cadete (Login)
             </label>
             <Input
-              value={loginFilter}
-              onChange={(e) => {
-                setLoginFilter(e.target.value);
-                setPage(1);
-              }}
+              value={loginInput}
+              onChange={(e) => setLoginInput(e.target.value)}
+              error={loginInputInvalid ? INVALID_LOGIN_MESSAGE : undefined}
               placeholder="Ex.: jdoe"
               showPrefix={false}
               iconLeft="Search"
@@ -205,14 +232,14 @@ export default function MedidasPage() {
             <select
               value={inForceFilter}
               onChange={(e) => {
-                setInForceFilter(e.target.value);
+                setInForceFilter(e.target.value as "" | "true" | "false");
                 setPage(1);
               }}
               className="border-input bg-surface text-text-primary h-10 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
             >
               <option value="">Todas as Medidas</option>
               <option value="true">Apenas Em Vigor</option>
-              <option value="false">Terminadas / Revogadas</option>
+              <option value="false">Fora de Vigor (Terminadas / Revogadas / Agendadas)</option>
             </select>
           </div>
 
@@ -222,6 +249,7 @@ export default function MedidasPage() {
               size="sm"
               fullWidth
               onClick={() => {
+                setLoginInput("");
                 setLoginFilter("");
                 setInForceFilter("");
                 setPage(1);
@@ -276,6 +304,8 @@ export default function MedidasPage() {
             ) : (
               sanctions.map((s) => {
                 const isRevoked = Boolean(s.revokedAt);
+                const isScheduled =
+                  !isRevoked && !s.inForce && new Date(s.startsAt).getTime() > loadedAtMs;
                 return (
                   <tr key={s.id} className="hover:bg-secondary/40 transition-colors">
                     <td className="px-4 py-3.5 whitespace-nowrap">
@@ -330,8 +360,8 @@ export default function MedidasPage() {
                     </td>
 
                     <td className="text-text-secondary px-4 py-3.5 whitespace-nowrap">
-                      <div>De: {formatLuandaDate(s.startsAt)}</div>
-                      <div>Até: {s.endsAt ? formatLuandaDate(s.endsAt) : "Indeterminado"}</div>
+                      <div>De: {formatLuanda(s.startsAt)}</div>
+                      <div>Até: {s.endsAt ? formatLuanda(s.endsAt) : "Indeterminado"}</div>
                     </td>
 
                     <td className="px-4 py-3.5 whitespace-nowrap">
@@ -343,6 +373,10 @@ export default function MedidasPage() {
                         <Badge variant="error" size="sm">
                           Em Vigor
                         </Badge>
+                      ) : isScheduled ? (
+                        <Badge variant="warning" size="sm">
+                          Agendada
+                        </Badge>
                       ) : (
                         <Badge variant="secondary" size="sm">
                           Terminada
@@ -351,7 +385,7 @@ export default function MedidasPage() {
                     </td>
 
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                      {!isRevoked && (
+                      {canManage && !isRevoked && (
                         <Button
                           variant="ghost"
                           size="sm"
@@ -498,30 +532,7 @@ export default function MedidasPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
-                Data de Início
-              </label>
-              <input
-                type="date"
-                value={createStartDate}
-                onChange={(e) => setCreateStartDate(e.target.value)}
-                className="border-input bg-surface text-text-primary h-10 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
-              />
-            </div>
-            <div>
-              <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
-                Data de Fim (Vazio = Indeterminado)
-              </label>
-              <input
-                type="date"
-                value={createEndDate}
-                onChange={(e) => setCreateEndDate(e.target.value)}
-                className="border-input bg-surface text-text-primary h-10 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
-              />
-            </div>
-          </div>
+          <SanctionPeriodFields value={createPeriod} onChange={setCreatePeriod} timeZone={timeZone} />
 
           <div className="bg-secondary/50 border-border border p-3">
             <label className="flex cursor-pointer items-center gap-2">

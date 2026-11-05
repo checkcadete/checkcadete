@@ -3,8 +3,9 @@
 // ---------------------------------------------------------------------------
 // Tabela de eventos do separador Avaliações (42Ping, âmbito geral).
 //
-// Os eventos vêm paginados de `GET /managed-events`, com os filtros que o
-// backend aceita (pesquisa, estado, tipo e intervalo de datas). Os números de
+// Os eventos vêm paginados de `GET /visit-feedback/events` (permissão
+// VISIT_FEEDBACK, a mesma do resto do 42Ping), com os filtros que o backend
+// aceita (pesquisa, estado, tipo e intervalo de datas). Os números de
 // avaliação de cada linha são contados sobre as avaliações já carregadas, que
 // chegam com os filtros de pesquisa/interesse/sector aplicados.
 // ---------------------------------------------------------------------------
@@ -16,15 +17,14 @@ import { Icon } from "@/components/ui/Icon";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import { fetchManagedEvents } from "@/lib/managed-events/client";
 import { ESTADO_POR_STATUS } from "@/lib/managed-events/mapper";
-import {
-  MANAGED_EVENT_STATUSES,
-  type ManagedEvent,
-  type ManagedEventListResponse,
-  type ManagedEventStatus,
-} from "@/lib/managed-events/types";
-import { EVENT_TYPES } from "@/lib/mock-gestao-eventos";
+import { MANAGED_EVENT_STATUSES, type ManagedEventStatus } from "@/lib/managed-events/types";
+import { fetchVisitFeedbackEvents } from "@/lib/visit-feedback/client";
+import type {
+  VisitFeedbackEvent,
+  VisitFeedbackEventListResponse,
+} from "@/lib/visit-feedback/types";
+import { EVENT_TYPES } from "@/lib/managed-events/constants";
 import { analisarFeedback, formatarData, type AvaliacaoVisita } from "@/lib/feedback-visitas";
 import { ApiError } from "@/lib/http/errors";
 
@@ -75,7 +75,7 @@ export function EventosAvaliadosTable({ avaliacoes, onAbrirEvento }: EventosAval
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
 
-  const [resposta, setResposta] = useState<ManagedEventListResponse | null>(null);
+  const [resposta, setResposta] = useState<VisitFeedbackEventListResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -93,7 +93,7 @@ export function EventosAvaliadosTable({ avaliacoes, onAbrirEvento }: EventosAval
     setErro(null);
     try {
       setResposta(
-        await fetchManagedEvents({
+        await fetchVisitFeedbackEvents({
           page,
           perPage: PER_PAGE,
           search: pesquisaAplicada || undefined,
@@ -163,7 +163,7 @@ export function EventosAvaliadosTable({ avaliacoes, onAbrirEvento }: EventosAval
       setPage(1);
     };
 
-  const eventos: ManagedEvent[] = resposta?.data ?? [];
+  const eventos: VisitFeedbackEvent[] = resposta?.data ?? [];
   const pagination = resposta?.pagination;
 
   return (

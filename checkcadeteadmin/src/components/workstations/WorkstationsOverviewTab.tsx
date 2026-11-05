@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { fetchOverview, fetchReportBacklog } from "@/lib/workstations/client";
+import { fetchReportBacklog } from "@/lib/workstations/client";
 import type { WsCluster, WsOverview, WsReportBacklog } from "@/lib/workstations/types";
 
 interface WorkstationsOverviewTabProps {
@@ -13,6 +13,7 @@ interface WorkstationsOverviewTabProps {
   clusters: WsCluster[];
   onSelectCluster: (clusterId: string) => void;
   onNavigateToTickets: () => void;
+  refreshKey?: number;
 }
 
 export function WorkstationsOverviewTab({
@@ -20,12 +21,13 @@ export function WorkstationsOverviewTab({
   clusters,
   onSelectCluster,
   onNavigateToTickets,
+  refreshKey,
 }: WorkstationsOverviewTabProps) {
   const [backlog, setBacklog] = useState<WsReportBacklog | null>(null);
 
   useEffect(() => {
     fetchReportBacklog().then(setBacklog).catch(console.error);
-  }, []);
+  }, [refreshKey]);
 
   const ws = overview?.workstations;
   const tickets = overview?.activeTickets || {};
@@ -41,7 +43,7 @@ export function WorkstationsOverviewTab({
           <div className="text-text-primary mt-1 font-mono text-2xl font-black">
             {ws?.totalWorkstations ?? "—"}
           </div>
-          <span className="text-text-secondary mt-1 text-[10px]">Registados no SGA</span>
+          <span className="text-text-secondary mt-1 text-[10px]">Em uso (sem desactivados)</span>
         </Card>
 
         {/* Disponibilidade % */}
@@ -54,7 +56,7 @@ export function WorkstationsOverviewTab({
               ? `${ws.availabilityPercent}%`
               : "—"}
           </div>
-          <span className="mt-1 text-[10px] text-emerald-400/80">Postos operacionais</span>
+          <span className="mt-1 text-[10px] text-emerald-400/80">Operacionais ou degradados</span>
         </Card>
 
         {/* Postos Livres */}
@@ -107,7 +109,7 @@ export function WorkstationsOverviewTab({
           <div className="mt-1 font-mono text-2xl font-black text-amber-500">
             {ws?.suspects ?? 0}
           </div>
-          <span className="mt-1 text-[10px] text-amber-500/80">Desconexões rápidas</span>
+          <span className="mt-1 text-[10px] text-amber-500/80">Detectados pelas sessões da Intra</span>
         </Card>
       </div>
 
@@ -128,7 +130,7 @@ export function WorkstationsOverviewTab({
               const h = cluster.health || { OK: 0, DEGRADED: 0, DOWN: 0, MAINTENANCE: 0 };
               const total = cluster.totalWorkstations || 0;
               const usable = h.OK + h.DEGRADED;
-              const pct = total > 0 ? Math.round((usable / total) * 100) : 0;
+              const pct = total > 0 ? `${Math.round((usable / total) * 100)}%` : "—";
 
               return (
                 <div
@@ -140,6 +142,11 @@ export function WorkstationsOverviewTab({
                     <div className="min-w-0">
                       <h4 className="text-text-primary group-hover:text-module-accent text-xs font-bold uppercase transition-colors">
                         _{cluster.name}
+                        {!cluster.active && (
+                          <span className="text-text-secondary ml-2 font-mono text-[10px] normal-case">
+                            (desactivado)
+                          </span>
+                        )}
                       </h4>
                       <p className="text-text-secondary font-mono text-[10px] break-words">
                         Prefixo:{" "}
@@ -148,7 +155,7 @@ export function WorkstationsOverviewTab({
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className="font-mono text-xs font-black text-emerald-400">{pct}%</span>
+                      <span className="font-mono text-xs font-black text-emerald-400">{pct}</span>
                       <div className="text-text-secondary text-[10px]">
                         {cluster.available || 0} livres / {total} postos
                       </div>

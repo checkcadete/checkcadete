@@ -12,7 +12,7 @@ import type {
   UpdateMealPayload,
 } from "./types";
 
-function buildQuery(query: { cursusId?: number; page?: number; perPage?: number }): string {
+function buildQuery(query: MealQuery | { page?: number; perPage?: number }): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined) params.set(key, String(value));
@@ -43,16 +43,13 @@ const FETCH_ALL_PER_PAGE = 100;
 /** Percorre todas as páginas de /meals para um curso — usado pela listagem e pelo painel. */
 export async function fetchAllMeals(query: Omit<MealQuery, "page" | "perPage"> = {}): Promise<Meal[]> {
   const first = await fetchMeals({ ...query, page: 1, perPage: FETCH_ALL_PER_PAGE });
-  const all = [...first.data];
   const totalPages = first.pagination?.totalPages ?? 1;
   const remaining = Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => i + 2);
-  await Promise.all(
-    remaining.map(async (page) => {
-      const result = await fetchMeals({ ...query, page, perPage: FETCH_ALL_PER_PAGE });
-      all.push(...result.data);
-    }),
+  // Junta pela ordem das páginas (os pedidos correm em paralelo e podem chegar fora de ordem).
+  const rest = await Promise.all(
+    remaining.map(async (page) => (await fetchMeals({ ...query, page, perPage: FETCH_ALL_PER_PAGE })).data),
   );
-  return all;
+  return [...first.data, ...rest.flat()];
 }
 
 export function fetchMeal(id: string): Promise<Meal> {
@@ -77,13 +74,19 @@ export function deleteMeal(id: string): Promise<{ message: string }> {
   return apiClient<{ message: string }>(`/meals/${id}`, { method: "DELETE" });
 }
 
+/**
+ * POST /meals/:mealId/receptions com o texto lido do QR Code (sem o decifrar:
+ * isso é feito no servidor). As recusas trazem `code` e, quando o estudante foi
+ * identificado, `student` — ver `MealReceptionRejection`.
+ */
 export function registerMealReception(
   mealId: string,
-  qrData: MealReceptionQrPayload,
+  qrCode: string,
 ): Promise<MealReceptionResult> {
+  const body: MealReceptionQrPayload = { qrCode: qrCode.trim() };
   return apiClient<MealReceptionResult>(`/meals/${mealId}/receptions`, {
     method: "POST",
-    body: qrData,
+    body,
   });
 }
 
@@ -117,29 +120,23 @@ export function fetchMealReviews(
 /** Percorre todas as páginas de recepções — usado para exportar a lista completa em PDF. */
 export async function fetchAllMealReceptions(mealId: string): Promise<MealReception[]> {
   const first = await fetchMealReceptions(mealId, { page: 1, perPage: FETCH_ALL_PER_PAGE });
-  const all = [...first.data];
   const totalPages = first.pagination?.totalPages ?? 1;
   const remaining = Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => i + 2);
-  await Promise.all(
-    remaining.map(async (page) => {
-      const result = await fetchMealReceptions(mealId, { page, perPage: FETCH_ALL_PER_PAGE });
-      all.push(...result.data);
-    }),
+  // Junta pela ordem das páginas (os pedidos correm em paralelo e podem chegar fora de ordem).
+  const rest = await Promise.all(
+    remaining.map(async (page) => (await fetchMealReceptions(mealId, { page, perPage: FETCH_ALL_PER_PAGE })).data),
   );
-  return all;
+  return [...first.data, ...rest.flat()];
 }
 
 /** Percorre todas as páginas de avaliações — usado para exportar a lista completa em PDF. */
 export async function fetchAllMealReviews(mealId: string): Promise<MealReview[]> {
   const first = await fetchMealReviews(mealId, { page: 1, perPage: FETCH_ALL_PER_PAGE });
-  const all = [...first.data];
   const totalPages = first.pagination?.totalPages ?? 1;
   const remaining = Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => i + 2);
-  await Promise.all(
-    remaining.map(async (page) => {
-      const result = await fetchMealReviews(mealId, { page, perPage: FETCH_ALL_PER_PAGE });
-      all.push(...result.data);
-    }),
+  // Junta pela ordem das páginas (os pedidos correm em paralelo e podem chegar fora de ordem).
+  const rest = await Promise.all(
+    remaining.map(async (page) => (await fetchMealReviews(mealId, { page, perPage: FETCH_ALL_PER_PAGE })).data),
   );
-  return all;
+  return [...first.data, ...rest.flat()];
 }

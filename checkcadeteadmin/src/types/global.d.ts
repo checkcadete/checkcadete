@@ -10,7 +10,7 @@ declare global {
 
       // Private variables (server-side only)
       API_URL: string;
-      JWT_SECRET: string;
+      JWT_SECRET?: string;
     }
   }
 }

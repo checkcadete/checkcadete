@@ -44,6 +44,16 @@ function PaceAuditContent() {
 
   const [loginInput, setLoginInput] = useState(login);
   const [page, setPage] = useState(1);
+
+  // O ?login= pode mudar sem a página ser remontada (link "Ver histórico", voltar/avançar
+  // do browser): o campo e a paginação acompanham a URL. Ajuste durante o render, em vez de
+  // um efeito, como recomenda o React para estado derivado de props.
+  const [syncedLogin, setSyncedLogin] = useState(login);
+  if (syncedLogin !== login) {
+    setSyncedLogin(login);
+    setLoginInput(login);
+    setPage(1);
+  }
   const [logs, setLogs] = useState<PaceAuditLog[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);

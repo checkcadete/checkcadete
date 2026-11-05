@@ -9,7 +9,16 @@ import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Toast } from "@/components/ui/Toast";
-import { IncidentStatusBadge, PlaystationHeader } from "@/components/playstation/PlaystationShared";
+import {
+  defaultSanctionPeriod,
+  IncidentStatusBadge,
+  PlaystationHeader,
+  type SanctionPeriod,
+  SanctionPeriodFields,
+  sanctionPeriodToApi,
+  usePsCanManage,
+  usePsTimeZone,
+} from "@/components/playstation/PlaystationShared";
 import {
   createIncident,
   createSanction,
@@ -23,7 +32,8 @@ import {
   formatKz,
   formatLuanda,
   INCIDENT_TYPE_LABEL,
-  toApiDateTime,
+  INVALID_LOGIN_MESSAGE,
+  isValidLogin,
 } from "@/lib/playstation/format";
 import type {
   PsCompensationStatus,
@@ -37,6 +47,8 @@ import type {
 } from "@/lib/playstation/types";
 
 export default function IncidentesPage() {
+  const canManage = usePsCanManage();
+  const timeZone = usePsTimeZone();
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [page, setPage] = useState(1);
 
@@ -53,7 +65,8 @@ export default function IncidentesPage() {
   const [createConsoleId, setCreateConsoleId] = useState("");
   const [createLogin, setCreateLogin] = useState("");
   const [createCost, setCreateCost] = useState("");
-  const [createCompStatus, setCreateCompStatus] = useState<PsCompensationStatus>("PENDING");
+  // "" = a API decide (PENDING se houver custo, NOT_APPLICABLE caso contrário)
+  const [createCompStatus, setCreateCompStatus] = useState<PsCompensationStatus | "">("");
   const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -73,8 +86,8 @@ export default function IncidentesPage() {
   const [sanctionSeverity, setSanctionSeverity] = useState<PsSanctionSeverity>("MINOR");
   const [sanctionReason, setSanctionReason] = useState("");
   const [sanctionArticle, setSanctionArticle] = useState("Art. 7.º");
-  const [sanctionStartDate, setSanctionStartDate] = useState(
-    new Intl.DateTimeFormat("en-CA").format(new Date()),
+  const [sanctionPeriod, setSanctionPeriod] = useState<SanctionPeriod>(() =>
+    defaultSanctionPeriod(),
   );
   const [sanctionCommission, setSanctionCommission] = useState(false);
   const [isSubmittingSanction, setIsSubmittingSanction] = useState(false);
@@ -132,7 +145,7 @@ export default function IncidentesPage() {
         consoleId: createConsoleId || undefined,
         responsibleLogin: createLogin.trim() || undefined,
         estimatedCost: createCost ? Number(createCost) : undefined,
-        compensationStatus: createCompStatus,
+        compensationStatus: createCompStatus || undefined,
       });
 
       setToastMessage({
@@ -155,14 +168,23 @@ export default function IncidentesPage() {
       return;
     }
 
+    // Custo vazio = limpar (null); caso contrário tem de ser um valor válido
+    const costText = updateCost.trim();
+    const estimatedCost = costText === "" ? null : Number(costText);
+    if (estimatedCost !== null && (Number.isNaN(estimatedCost) || estimatedCost < 0)) {
+      setUpdateError("O custo estimado tem de ser um valor igual ou superior a 0.");
+      return;
+    }
+
     setIsSubmittingUpdate(true);
     setUpdateError(null);
     try {
       const res = await updateIncident(incidentToUpdate.id, {
         status: updateStatus,
-        estimatedCost: updateCost ? Number(updateCost) : undefined,
+        estimatedCost,
         compensationStatus: updateCompStatus,
-        resolutionNote: updateResolutionNote.trim() || undefined,
+        // Nota vazia = limpar (a API recusa-o num incidente resolvido)
+        resolutionNote: updateResolutionNote.trim() || null,
       });
 
       setToastMessage({
@@ -182,7 +204,8 @@ export default function IncidentesPage() {
     const login = inc.responsible?.login || "";
     setSanctionLogin(login);
     setSanctionType("COMPENSATION");
-    setSanctionSeverity(inc.type === "DAMAGE" ? "MINOR" : "SERIOUS");
+    setSanctionSeverity("MINOR");
+    setSanctionPeriod(defaultSanctionPeriod());
     setSanctionReason(
       `Na sequência do incidente #${inc.id.slice(-6)}: ${inc.description.slice(0, 100)}`,
     );
@@ -197,22 +220,32 @@ export default function IncidentesPage() {
       setSanctionError("O login e o motivo são obrigatórios.");
       return;
     }
+    if (!isValidLogin(sanctionLogin.trim())) {
+      setSanctionError(INVALID_LOGIN_MESSAGE);
+      return;
+    }
+    const { startsAt, endsAt, error: periodError } = sanctionPeriodToApi(sanctionPeriod, timeZone);
+    if (periodError) {
+      setSanctionError(periodError);
+      return;
+    }
 
     setIsSubmittingSanction(true);
     setSanctionError(null);
     try {
-      await createSanction({
+      const res = await createSanction({
         login: sanctionLogin.trim(),
         type: sanctionType,
         severity: sanctionSeverity,
         reason: sanctionReason.trim(),
         articleViolated: sanctionArticle.trim() || undefined,
-        startsAt: toApiDateTime(sanctionStartDate, "08:00"),
+        startsAt,
+        endsAt,
         approvedByCommission: sanctionCommission,
         incidentId: incidentToUpdate?.id,
       });
 
-      setToastMessage({ title: "Medida disciplinar aplicada ao responsável.", variant: "success" });
+      setToastMessage({ title: res.message || "Medida registada.", variant: "success" });
       setSanctionModalOpen(false);
     } catch (err) {
       setSanctionError(errorMessage(err, "Falha ao aplicar medida disciplinar."));
@@ -227,23 +260,25 @@ export default function IncidentesPage() {
         title="Incidentes & Danos (Art. 7.º)"
         description="Registo de avarias, danos materiais, cálculo de indemnizações em Kwanzas e acompanhamento técnico."
         actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => {
-              setCreateType("DAMAGE");
-              setCreateDesc("");
-              setCreateConsoleId("");
-              setCreateLogin("");
-              setCreateCost("");
-              setCreateCompStatus("PENDING");
-              setCreateError(null);
-              setIsCreateModalOpen(true);
-            }}
-            iconLeft="Plus"
-          >
-            Registar Incidente
-          </Button>
+          canManage ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setCreateType("DAMAGE");
+                setCreateDesc("");
+                setCreateConsoleId("");
+                setCreateLogin("");
+                setCreateCost("");
+                setCreateCompStatus("");
+                setCreateError(null);
+                setIsCreateModalOpen(true);
+              }}
+              iconLeft="Plus"
+            >
+              Registar Incidente
+            </Button>
+          ) : undefined
         }
       />
 
@@ -370,21 +405,23 @@ export default function IncidentesPage() {
                   </td>
 
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => {
-                        setIncidentToUpdate(inc);
-                        setUpdateStatus(inc.status);
-                        setUpdateCost(inc.estimatedCost ? String(inc.estimatedCost) : "");
-                        setUpdateCompStatus(inc.compensationStatus);
-                        setUpdateResolutionNote(inc.resolutionNote || "");
-                        setUpdateError(null);
-                      }}
-                      iconLeft="Edit"
-                    >
-                      Gerir
-                    </Button>
+                    {canManage && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          setIncidentToUpdate(inc);
+                          setUpdateStatus(inc.status);
+                          setUpdateCost(inc.estimatedCost !== null ? String(inc.estimatedCost) : "");
+                          setUpdateCompStatus(inc.compensationStatus);
+                          setUpdateResolutionNote(inc.resolutionNote || "");
+                          setUpdateError(null);
+                        }}
+                        iconLeft="Edit"
+                      >
+                        Gerir
+                      </Button>
+                    )}
                   </td>
                 </tr>
               ))
@@ -511,9 +548,10 @@ export default function IncidentesPage() {
               </label>
               <select
                 value={createCompStatus}
-                onChange={(e) => setCreateCompStatus(e.target.value as PsCompensationStatus)}
+                onChange={(e) => setCreateCompStatus(e.target.value as PsCompensationStatus | "")}
                 className="border-input bg-surface text-text-primary h-11 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
               >
+                <option value="">Automático (Por pagar se houver custo)</option>
                 <option value="PENDING">Por Pagar (Pendente)</option>
                 <option value="PAID">Paga</option>
                 <option value="WAIVED">Dispensada</option>
@@ -610,9 +648,11 @@ export default function IncidentesPage() {
               <Input
                 label="Custo Actualizado (Kz)"
                 type="number"
+                min={0}
                 value={updateCost}
                 onChange={(e) => setUpdateCost(e.target.value)}
                 placeholder="Ex.: 30000"
+                helperText="Deixe vazio para limpar o custo estimado."
               />
             </div>
 
@@ -700,26 +740,37 @@ export default function IncidentesPage() {
                 <option value="COMPENSATION">Indemnização por Danos</option>
                 <option value="ACCESS_SUSPENSION">Suspensão de Acesso</option>
                 <option value="WARNING">Advertência</option>
+                <option value="OTHER">Outra Medida</option>
               </select>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <Input
-                label="Data de Início"
-                type="date"
-                value={sanctionStartDate}
-                onChange={(e) => setSanctionStartDate(e.target.value)}
-              />
-            </div>
-            <div>
-              <Input
-                label="Artigo Violado"
-                value={sanctionArticle}
-                onChange={(e) => setSanctionArticle(e.target.value)}
-              />
-            </div>
+          <div>
+            <label className="text-text-primary mb-1 block text-xs font-black tracking-wider uppercase">
+              Gravidade *
+            </label>
+            <select
+              value={sanctionSeverity}
+              onChange={(e) => setSanctionSeverity(e.target.value as PsSanctionSeverity)}
+              className="border-input bg-surface text-text-primary h-11 w-full border-2 px-3 text-xs focus:border-[#2E75FF]"
+            >
+              <option value="MINOR">Leve</option>
+              <option value="SERIOUS">Grave (impede o acesso até ser revogada)</option>
+            </select>
+          </div>
+
+          <SanctionPeriodFields
+            value={sanctionPeriod}
+            onChange={setSanctionPeriod}
+            timeZone={timeZone}
+          />
+
+          <div>
+            <Input
+              label="Artigo Violado"
+              value={sanctionArticle}
+              onChange={(e) => setSanctionArticle(e.target.value)}
+            />
           </div>
 
           <div>
@@ -732,6 +783,20 @@ export default function IncidentesPage() {
               rows={3}
               className="border-input bg-surface text-text-primary w-full border-2 p-2.5 text-xs focus:border-[#2E75FF]"
             />
+          </div>
+
+          <div className="bg-secondary/50 border-border border p-3">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={sanctionCommission}
+                onChange={(e) => setSanctionCommission(e.target.checked)}
+                className="h-4 w-4"
+              />
+              <span className="text-text-primary font-bold">
+                Aprovada pela Comissão de Gestão da 42 Luanda (Art. 9.º)
+              </span>
+            </label>
           </div>
 
           <div className="border-border flex flex-wrap justify-end gap-2 border-t pt-2">

@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { enablePush, getPushState, isPushSupported } from "@/lib/notifications/push";
 import type { PushState } from "@/lib/notifications/types";
+import { ApiError } from "@/lib/http/errors";
 
 const DISMISSED_KEY = "checkcadete:admin:push-banner-dismissed-at";
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -12,6 +13,7 @@ const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 export function PushActivationBanner() {
   const [isVisible, setIsVisible] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isPushSupported()) return;
@@ -39,6 +41,7 @@ export function PushActivationBanner() {
 
   const handleActivate = async () => {
     setIsActivating(true);
+    setError(null);
     try {
       const newState = await enablePush();
       if (newState === "enabled" || newState === "denied") {
@@ -46,6 +49,9 @@ export function PushActivationBanner() {
       }
     } catch (err) {
       console.warn("Banner activation error:", err);
+      setError(
+        err instanceof ApiError ? err.message : "Não foi possível activar as notificações neste dispositivo.",
+      );
     } finally {
       setIsActivating(false);
     }
@@ -67,6 +73,7 @@ export function PushActivationBanner() {
             Sabe imediatamente quando um posto ficar inutilizável, quando te atribuírem um ticket ou
             quando um ticket passar o prazo de SLA.
           </p>
+          {error && <p className="text-[11px] font-medium text-red-400">{error}</p>}
         </div>
       </div>
 

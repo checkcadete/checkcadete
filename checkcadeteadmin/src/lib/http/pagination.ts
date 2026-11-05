@@ -3,6 +3,8 @@ export interface PaginationMeta {
   perPage: number;
   total: number;
   totalPages: number;
+  hasNextPage?: boolean;
+  hasPreviousPage?: boolean;
 }
 
 export interface PaginatedResponse<T> {

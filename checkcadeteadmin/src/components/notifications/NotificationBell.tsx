@@ -14,6 +14,7 @@ import {
 } from "@/lib/notifications/client";
 import type { AppNotification } from "@/lib/notifications/types";
 import { playNotificationTone } from "@/lib/sound";
+import { useAuthStore } from "@/store/auth-store";
 
 /** Formata data para relativo em português */
 function formatTimeAgo(isoString: string): string {
@@ -32,6 +33,7 @@ function formatTimeAgo(isoString: string): string {
     return new Date(isoString).toLocaleDateString("pt-PT", {
       day: "2-digit",
       month: "2-digit",
+      timeZone: "Africa/Luanda",
     });
   } catch {
     return "";
@@ -111,19 +113,35 @@ export function NotificationBell() {
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("checkcadete:notification-read", handleExternalRead);
 
-    // Conexão em tempo real SSE
-    const cleanupStream = subscribeToNotificationsStream((newNotif) => {
-      setUnreadCount((c) => c + 1);
-      setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== newNotif.id)]);
-      playNotificationTone();
-    });
-
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("checkcadete:notification-read", handleExternalRead);
-      cleanupStream();
     };
   }, [refreshUnread]);
+
+  // Conexão em tempo real SSE — só com sessão iniciada; o logout muda o estado da store e
+  // a limpeza do efeito fecha a ligação. Renovação da sessão e religação ficam no cliente.
+  const isAuthenticated = useAuthStore((state) => state.status === "authenticated");
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    return subscribeToNotificationsStream(
+      (newNotif) => {
+        setUnreadCount((c) => c + 1);
+        setNotifications((prev) => [newNotif, ...prev.filter((n) => n.id !== newNotif.id)]);
+        playNotificationTone();
+      },
+      {
+        // O que chegou enquanto a ligação esteve em baixo não vem pelo stream
+        onReconnect: () => void refreshUnread(),
+        // Refresh recusado: a sessão acabou mesmo, como no apiClient
+        onSessionExpired: () => {
+          window.location.href = "/?error=session_expired";
+        },
+      },
+    );
+  }, [isAuthenticated, refreshUnread]);
 
   // Recarrega sempre que abrir ou mudar o filtro
   useEffect(() => {
@@ -161,7 +179,11 @@ export function NotificationBell() {
         prev.map((n) => (n.id === notif.id ? { ...n, readAt: new Date().toISOString() } : n)),
       );
       setUnreadCount((c) => Math.max(0, c - 1));
-      void markNotificationRead(notif.id);
+      // Se falhar, volta a ler o contador real em vez de deixar o sino dessincronizado
+      markNotificationRead(notif.id).catch((err) => {
+        console.warn("Failed to mark notification read:", err);
+        void refreshUnread();
+      });
     }
 
     setIsOpen(false);

@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -28,7 +29,7 @@ export class IntraClient {
     private readonly http: HttpService,
     private readonly config: ConfigService,
     private readonly accessService: AccessService,
-  ) { }
+  ) {}
 
   async exchangeCode(code: string): Promise<IntraTokenResponse> {
     try {
@@ -140,10 +141,9 @@ export class IntraClient {
     const apiUrl = this.config.getOrThrow<string>('oauth.baseUrl');
 
     // 1. Define a rota correta dinamicamente com base no perfil (Staff ou Aluno)
-    const endpoint =
-      isStaff
-        ? `/v2/campus/${campusId}/events`
-        : `/v2/campus/${campusId}/cursus/${cursusId}/events`;
+    const endpoint = isStaff
+      ? `/v2/campus/${campusId}/events`
+      : `/v2/campus/${campusId}/cursus/${cursusId}/events`;
 
     // 2. Faz a chamada HTTP sem enviar o filter[cursus_id]
     const response = await firstValueFrom(
@@ -171,15 +171,40 @@ export class IntraClient {
   ): Promise<IntraEvent> {
     const apiUrl = this.config.getOrThrow<string>('oauth.baseUrl');
 
-    const response = await firstValueFrom(
-      this.http.get<IntraEvent>(`${apiUrl}/v2/events/${eventId}`, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      }),
-    );
+    try {
+      const response = await firstValueFrom(
+        this.http.get<IntraEvent>(`${apiUrl}/v2/events/${eventId}`, {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+        }),
+      );
 
-    return response.data;
+      return response.data;
+    } catch (error) {
+      // Só um 404 da Intra significa "evento inexistente". Sessão expirada ou
+      // falha da Intra não podem chegar ao cliente como 404 nem como um 500
+      // genérico com o erro do axios.
+      if (error instanceof AxiosError) {
+        const status = error.response?.status;
+
+        if (status === 404) {
+          throw new NotFoundException('Evento não encontrado.');
+        }
+
+        if (status === 401) {
+          throw new UnauthorizedException(
+            'A sessão do Intra expirou. Faça login novamente.',
+          );
+        }
+
+        throw new BadGatewayException(
+          'Não foi possível obter o evento da Intra. Tente novamente.',
+        );
+      }
+
+      throw error;
+    }
   }
 
   async getEventUsers(
@@ -188,24 +213,18 @@ export class IntraClient {
     page = 1,
     perPage = 30,
   ): Promise<IntraPaginatedResponse<IntraUser[]>> {
-    const apiUrl =
-      this.config.getOrThrow<string>(
-        'oauth.baseUrl',
-      );
+    const apiUrl = this.config.getOrThrow<string>('oauth.baseUrl');
 
     const response = await firstValueFrom(
-      this.http.get<IntraUser[]>(
-        `${apiUrl}/v2/events/${eventId}/users`,
-        {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          params: {
-            'page[number]': page,
-            'page[size]': perPage,
-          },
+      this.http.get<IntraUser[]>(`${apiUrl}/v2/events/${eventId}/users`, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
         },
-      ),
+        params: {
+          'page[number]': page,
+          'page[size]': perPage,
+        },
+      }),
     );
 
     return {
@@ -214,13 +233,17 @@ export class IntraClient {
     };
   }
 
-  async getCursus(accessToken: string, userLogin: string, cursusId: number, role: Role): Promise<IntraCursusDetails[]> {
-
+  async getCursus(
+    accessToken: string,
+    userLogin: string,
+    cursusId: number,
+    role: Role,
+  ): Promise<IntraCursusDetails[]> {
     const CURSUS_IDS = [
       21, //  42cursus
       66, //  c-piscine-reloaded
-      9,  //  c-piscine
-      3   //  discovery-piscine-web-programming-essentials
+      9, //  c-piscine
+      3, //  discovery-piscine-web-programming-essentials
     ];
 
     const apiUrl = this.config.getOrThrow<string>('oauth.baseUrl');
@@ -232,7 +255,10 @@ export class IntraClient {
           Authorization: `Bearer ${accessToken}`,
         },
         params: {
-          'filter[id]': role !== Role.STUDENT || isSuperAdmin ? CURSUS_IDS.join(',') : cursusId.toString(),
+          'filter[id]':
+            role !== Role.STUDENT || isSuperAdmin
+              ? CURSUS_IDS.join(',')
+              : cursusId.toString(),
           'page[number]': 1,
           'page[size]': 100,
         },
@@ -248,9 +274,7 @@ export class IntraClient {
     page: number,
     perPage: number,
   ): Promise<IntraPaginatedResponse<IntraCursusUser[]>> {
-    const apiUrl = this.config.getOrThrow<string>(
-      'oauth.baseUrl',
-    );
+    const apiUrl = this.config.getOrThrow<string>('oauth.baseUrl');
 
     const response = await firstValueFrom(
       this.http.get<IntraCursusUser[]>(
@@ -277,26 +301,49 @@ export class IntraClient {
     };
   }
 
-  async getUserProfileByUser(accessToken: string, user: string, cursusId: number): Promise<IntraUserProfile> {
+  async getUserProfileByUser(
+    accessToken: string,
+    user: string,
+    cursusId: number,
+  ): Promise<IntraUserProfile> {
     try {
       const baseUrl = this.config.getOrThrow<string>('oauth.baseUrl');
 
       const { data } = await firstValueFrom(
-        this.http.get<IntraUserProfile>(`${baseUrl}/v2/users/${user.trim().toLowerCase()}`, {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
+        this.http.get<IntraUserProfile>(
+          `${baseUrl}/v2/users/${user.trim().toLowerCase()}`,
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+            params: {
+              'filter[campus_id]': 68,
+              'filter[cursus_id]': cursusId.toString(),
+            },
           },
-          params: {
-            'filter[campus_id]': 68,
-            'filter[cursus_id]': cursusId.toString(),
-          },
-        }),
+        ),
       );
 
       return data;
     } catch (error) {
+      // Um login inexistente é 404 na Intra: não pode chegar ao cliente como 401,
+      // senão o admin trata-o como sessão expirada (e vice-versa).
       if (error instanceof AxiosError) {
-        throw new UnauthorizedException(error.response?.data);
+        const status = error.response?.status;
+
+        if (status === 404) {
+          throw new NotFoundException('Estudante não encontrado na Intra.');
+        }
+
+        if (status === 401) {
+          throw new UnauthorizedException(
+            'A sessão do Intra expirou. Faça login novamente.',
+          );
+        }
+
+        throw new BadGatewayException(
+          'Não foi possível consultar o estudante na Intra. Tente novamente.',
+        );
       }
 
       throw error;

@@ -42,6 +42,21 @@ export function isPastDateInput(date: string): boolean {
   return new Date(iso).getTime() <= Date.now();
 }
 
+/**
+ * Mesma regra do backend (`isManualBlockActive` em users/utils/block.util.ts):
+ * um bloqueio temporário cuja data já passou deixa de contar, mesmo que o
+ * registo continue com `isBlocked = true` até alguém o levantar.
+ */
+export function isBlockActive(
+  student: { isBlocked: boolean; blockedUntil?: string | null },
+  now: number = Date.now(),
+): boolean {
+  if (!student.isBlocked) return false;
+  if (!student.blockedUntil) return true;
+  const until = new Date(student.blockedUntil).getTime();
+  return Number.isNaN(until) || until > now;
+}
+
 /** Valida a escolha do modal de bloqueio. Devolve o erro ou null se estiver ok. */
 export function validateBlockInput(kind: BlockKind, reason: string, until: string): string | null {
   if (!reason.trim()) return "Indique o motivo do bloqueio.";
