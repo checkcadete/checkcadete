@@ -20,7 +20,9 @@ checkcadete/
 ├── checkcadeteapp/        # 📱 Aplicação Web / Mobile dos Cadetes (Next.js 16 + PWA)
 │   ├── Dockerfile
 │   └── src/
-├── docker-compose.yml     # 🐳 Orquestração unificada de todos os serviços
+├── docker-compose.yml        # 🐳 Produção (Temps): todos os serviços
+├── docker-compose.dev.yml    # 🔧 Desenvolvimento com hot reload
+├── docker-compose.mobile.yml # 📱 Override para testar no telemóvel (ngrok)
 ├── Makefile               # ⚡ Automação de comandos (up, build, logs, db, etc.)
 ├── .env.example           # 📋 Modelo centralizado de variáveis de ambiente
 └── backups/               # 💾 Diretório de dumps do PostgreSQL
@@ -30,14 +32,21 @@ checkcadete/
 
 ## 🐳 Serviços Docker
 
-| Serviço | Container | Porta Externa | Descrição |
+Em produção (`docker-compose.yml`) só o app e o admin recebem tráfego, pelo
+domínio configurado no Temps. A API, a base de dados, o Redis e o MinIO ficam
+na rede interna do Docker; o browser chega à API e às imagens através do
+app/admin (`/api/v1/*` e `/storage/*`).
+
+| Serviço | Porta interna | Domínio | Descrição |
 | :--- | :--- | :--- | :--- |
-| **api** | `checkcadete-api` | `3000` | NestJS API REST, Swagger e Prisma ORM |
-| **admin** | `checkcadete-admin` | `3002` | Dashboard Next.js para Staff e Admin |
-| **app** | `checkcadete-app` | `3001` | Interface Web Next.js para os Cadetes |
-| **postgres** | `checkcadete-postgres`| `5432` | Banco de Dados PostgreSQL 16 Alpine |
-| **redis** | `checkcadete-redis` | `6380:6379` | Cache e Filas Redis 7 Alpine |
-| **minio** | `checkcadete-minio` | `9000`, `9001` | Armazenamento de Objetos S3-compatível |
+| **app** | `3001` | `checkcadete.42luanda.com` | Interface Web Next.js para os Cadetes |
+| **admin** | `3002` | `admincheckcadete.42luanda.com` | Dashboard Next.js para Staff e Admin |
+| **api** | `3000` | — | NestJS API REST, Swagger e Prisma ORM |
+| **postgres** | `5432` | — | Banco de Dados PostgreSQL 16 Alpine |
+| **redis** | `6379` | — | Cache e Filas Redis 7 Alpine |
+| **minio** | `9000` | — | Armazenamento de Objetos S3-compatível |
+
+Passo a passo do deploy em produção: [DEPLOY_TEMPS.md](DEPLOY_TEMPS.md).
 
 ---
 

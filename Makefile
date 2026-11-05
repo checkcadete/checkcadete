@@ -4,8 +4,6 @@
 
 # Variáveis
 DOCKER_COMPOSE ?= docker compose
-POSTGRES_CONTAINER = checkcadete-postgres
-API_CONTAINER = checkcadete-api
 DB_USER ?= checkcadete_user
 DB_NAME ?= checkcadete
 
@@ -124,13 +122,13 @@ prod-down: down ## Desactiva o ambiente de produção
 .PHONY: db-shell
 db-shell: ## Acessa o terminal psql dentro do container PostgreSQL
 	@echo "Conectando ao PostgreSQL..."
-	docker exec -it $(POSTGRES_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)
+	$(DOCKER_COMPOSE) exec postgres psql -U $(DB_USER) -d $(DB_NAME)
 
 .PHONY: db-backup
 db-backup: ## Cria um backup (.sql) do banco de dados na pasta ./backups
 	@echo "Gerando backup do banco de dados..."
 	@mkdir -p backups
-	docker exec -t $(POSTGRES_CONTAINER) pg_dump -U $(DB_USER) $(DB_NAME) > backups/backup_$$(date +%Y%m%d_%H%M%S).sql
+	$(DOCKER_COMPOSE) exec -T postgres pg_dump -U $(DB_USER) $(DB_NAME) > backups/backup_$$(date +%Y%m%d_%H%M%S).sql
 	@echo "Backup salvo na pasta ./backups"
 
 .PHONY: db-restore
@@ -140,7 +138,7 @@ db-restore: ## Restaura um backup (ex: make db-restore FILE=backups/arquivo.sql)
 		exit 1; \
 	fi
 	@echo "Restaurando banco a partir de $(FILE)..."
-	docker exec -i $(POSTGRES_CONTAINER) psql -U $(DB_USER) $(DB_NAME) < $(FILE)
+	$(DOCKER_COMPOSE) exec -T postgres psql -U $(DB_USER) $(DB_NAME) < $(FILE)
 	@echo "Backup restaurado!"
 
 .PHONY: prisma-deploy
@@ -164,19 +162,19 @@ prisma-gen: ## Regenera o client do Prisma dentro do container da API
 
 .PHONY: shell-api
 shell-api: ## Entra no terminal sh do container da API
-	docker exec -it $(API_CONTAINER) sh
+	$(DOCKER_COMPOSE) exec api sh
 
 .PHONY: shell-admin
 shell-admin: ## Entra no terminal sh do container do Admin
-	docker exec -it checkcadete-admin sh
+	$(DOCKER_COMPOSE) exec admin sh
 
 .PHONY: shell-app
 shell-app: ## Entra no terminal sh do container do App
-	docker exec -it checkcadete-app sh
+	$(DOCKER_COMPOSE) exec app sh
 
 .PHONY: shell-redis
 shell-redis: ## Entra no console do Redis (redis-cli)
-	docker exec -it checkcadete-redis redis-cli
+	$(DOCKER_COMPOSE) exec redis redis-cli
 
 # ==============================================================================
 # MANUTENÇÃO & LIMPEZA

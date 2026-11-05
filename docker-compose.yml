@@ -1,17 +1,34 @@
+# ==============================================================================
+# CHECKCADETE — PRODUÇÃO (Temps, Docker Compose)
+# ==============================================================================
+# Domínios (configurados no Temps, cada um ligado à porta do seu contentor):
+#   app   → https://checkcadete.42luanda.com       → serviço "app",   porta 3001
+#   admin → https://admincheckcadete.42luanda.com  → serviço "admin", porta 3002
+# O DNS dos dois aponta para o IP da máquina (portas 80/443); o proxy do Temps
+# trata do HTTPS e encaminha para a porta do contentor.
+#
+# A API, a base de dados, o Redis e o MinIO NÃO têm domínio nem portas
+# abertas: só são acessíveis dentro da rede do Docker. O browser fala com a
+# API e com o MinIO através do app/admin, que reencaminham:
+#   /api/v1/*  → http://api:3000/api/v1/*
+#   /storage/* → http://minio:9000/*
+#
+# Variáveis: definidas nas variáveis de ambiente do projecto no Temps.
+# As marcadas com ":?" são obrigatórias. Variáveis NEXT_PUBLIC_* e URLs dos
+# frontends entram no build: ao mudá-las é preciso fazer "Redeploy".
+# ==============================================================================
+
 services:
-  # ============================================
-  # BANCO DE DADOS POSTGRESQL (Original)
-  # ============================================
+  # --------------------------------------------------------------------------
+  # PostgreSQL
+  # --------------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
-    container_name: checkcadete-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
-    ports:
-      - '${DB_PORT}:${DB_PORT}'
+      POSTGRES_USER: ${DB_USER:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+      POSTGRES_DB: ${DB_NAME:?}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -19,18 +36,13 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - checkcadete-network
 
-  # ============================================
-  # CACHE REDIS (Original)
-  # ============================================
+  # --------------------------------------------------------------------------
+  # Redis
+  # --------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
-    container_name: checkcadete-redis
     restart: unless-stopped
-    ports:
-      - '6380:6379'
     volumes:
       - redis_data:/data
     healthcheck:
@@ -38,136 +50,149 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - checkcadete-network
 
-  # ============================================
-  # STORAGE S3 COMPATÍVEL MINIO (Original)
-  # ============================================
+  # --------------------------------------------------------------------------
+  # MinIO (armazenamento das imagens e anexos)
+  # --------------------------------------------------------------------------
   minio:
-    image: pgsty/silo:latest 
-    container_name: checkcadete-minio
+    image: pgsty/silo:latest
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: checkcadete
-      MINIO_ROOT_PASSWORD: minio_password
-    ports:
-      - "9000:9000"
-      - "9001:9001"
+      # As mesmas credenciais que a API usa — uma só fonte de verdade.
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?}
     volumes:
       - minio_data:/data
-    networks:
-      - checkcadete-network
 
-  # ============================================
-  # BACKEND API (NestJS + Prisma)
-  # ============================================
+  # --------------------------------------------------------------------------
+  # API (NestJS + Prisma) — aplica as migrações ao arrancar
+  # --------------------------------------------------------------------------
   api:
     build:
       context: ./checkcadeteapi
       dockerfile: Dockerfile
-    container_name: checkcadete-api
     restart: unless-stopped
-    ports:
-      - '${PORT:-3000}:3000'
-    env_file:
-      - .env
     environment:
       NODE_ENV: production
       PORT: 3000
-      DB_HOST: postgres
-      DB_PORT: 5432
+
+      # Frontends (CORS e redirecções depois do login)
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL:-https://checkcadete.42luanda.com}
+      ADMIN_FRONTEND_URL: ${ADMIN_FRONTEND_URL:-https://admincheckcadete.42luanda.com}
+
+      # Sessão partilhada entre app e admin (subdomínios de 42luanda.com)
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-.42luanda.com}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+
+      # Base de dados e cache (rede interna)
+      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
+
+      # MinIO (rede interna) + prefixo público servido pelos frontends
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
-      DATABASE_URL: "postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?schema=public"
+      MINIO_USE_SSL: 'false'
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?}
+      MINIO_BUCKET: ${MINIO_BUCKET:-checkcadete}
+      STORAGE_PUBLIC_URL: /storage
+
+      # JWT e criptografia
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_SECRET: ${JWT_SECRET:?}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-30d}
+      INTRA_TOKEN_ENCRYPTION_KEY: ${INTRA_TOKEN_ENCRYPTION_KEY:?}
+      KEY_CRYPTO_QR_CODE: ${KEY_CRYPTO_QR_CODE:?}
+
+      # Intra 42 (OAuth). O callback passa pelo domínio do app.
+      INTRA_CLIENT_ID: ${INTRA_CLIENT_ID:?}
+      INTRA_CLIENT_SECRET: ${INTRA_CLIENT_SECRET:?}
+      INTRA_REDIRECT_URI: ${INTRA_REDIRECT_URI:-https://checkcadete.42luanda.com/api/v1/auth/intra/callback}
+      INTRA_BASE_URL: ${INTRA_BASE_URL:-https://api.intra.42.fr}
+      INTRA_OAUTH_URL: ${INTRA_OAUTH_URL:-https://api.intra.42.fr/oauth}
+
+      # Notificações push
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+
+      # Integrações
+      PING_API_URL: ${PING_API_URL:-}
+      PING_SYNC_SECRET: ${PING_SYNC_SECRET:-}
+      PACE_WEBHOOK_SECRET: ${PACE_WEBHOOK_SECRET:-}
+      FREEZE_WEBHOOK_SECRET: ${FREEZE_WEBHOOK_SECRET:-}
+      PACE_CAMPUS_ID: ${PACE_CAMPUS_ID:-68}
+      PACE_CAMPUS_NAME: ${PACE_CAMPUS_NAME:-42 Luanda}
+      PACE_SUSPENSION_TOLERANCE: ${PACE_SUSPENSION_TOLERANCE:-5}
+      WS_CAMPUS_ID: ${WS_CAMPUS_ID:-68}
+      WS_LOCATIONS_SYNC_ENABLED: ${WS_LOCATIONS_SYNC_ENABLED:-true}
+
+      # Logins da Intra com acesso total (separados por vírgula)
+      SUPER_ADMINS: ${SUPER_ADMINS:-}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - checkcadete-network
+      minio:
+        condition: service_started
 
-  # ============================================
-  # FRONTEND ADMIN (Next.js)
-  # ============================================
+  # --------------------------------------------------------------------------
+  # App dos cadetes (Next.js) → https://checkcadete.42luanda.com:3001
+  # --------------------------------------------------------------------------
+  app:
+    build:
+      context: ./checkcadeteapp
+      dockerfile: Dockerfile
+      args:
+        # O browser chama a API pelo próprio domínio do app (proxy /api/v1).
+        NEXT_PUBLIC_API_URL: ${APP_FRONTEND_URL:-https://checkcadete.42luanda.com}/api/v1
+        NEXT_PUBLIC_SITE_URL: ${APP_FRONTEND_URL:-https://checkcadete.42luanda.com}
+        API_URL: http://api:3000
+        STORAGE_INTERNAL_URL: http://minio:9000
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+      API_URL: http://api:3000
+    depends_on:
+      - api
+
+  # --------------------------------------------------------------------------
+  # Painel de administração (Next.js) → https://admincheckcadete.42luanda.com:3002
+  # --------------------------------------------------------------------------
   admin:
     build:
       context: ./checkcadeteadmin
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CheckCadeteAdmin}
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_ADMIN_API_URL:-}
-        API_URL: http://api:3000
-        JWT_SECRET: ${JWT_SECRET}
-        NEXT_PUBLIC_APP_URL: ${ADMIN_FRONTEND_URL:-http://localhost:3002}
+        # Vazio = o browser usa /api/v1 no próprio domínio do admin (proxy).
+        NEXT_PUBLIC_API_URL: ''
+        NEXT_PUBLIC_APP_URL: ${ADMIN_FRONTEND_URL:-https://admincheckcadete.42luanda.com}
+        NEXT_PUBLIC_CADET_APP_URL: ${APP_FRONTEND_URL:-https://checkcadete.42luanda.com}
         NEXT_PUBLIC_MEAL_IMAGE_BASE_URL: ${NEXT_PUBLIC_MEAL_IMAGE_BASE_URL:-}
         NEXT_PUBLIC_LEGACY_QR_AES_KEY: ${NEXT_PUBLIC_LEGACY_QR_AES_KEY:-}
-    container_name: checkcadete-admin
+        API_URL: http://api:3000
+        STORAGE_INTERNAL_URL: http://minio:9000
     restart: unless-stopped
-    ports:
-      - '${ADMIN_PORT:-3002}:3000'
-    env_file:
-      - .env
     environment:
       NODE_ENV: production
       PORT: 3002
+      HOSTNAME: 0.0.0.0
       API_URL: http://api:3000
-      JWT_SECRET: ${JWT_SECRET}
-      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-CheckCadeteAdmin}
+      # O proxy do admin valida o access_token com este segredo.
+      JWT_SECRET: ${JWT_SECRET:?}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-.42luanda.com}
     depends_on:
-      api:
-        condition: service_started
-    networks:
-      - checkcadete-network
+      - api
 
-  # ============================================
-  # FRONTEND APP (Next.js)
-  # ============================================
-  app:
-    build:
-      context: ./checkcadeteapp
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_APP_API_URL:-http://localhost:3000/api/v1}
-        NEXT_PUBLIC_SITE_URL: ${APP_FRONTEND_URL:-http://localhost:3001}
-        API_URL: http://api:3000
-    container_name: checkcadete-app
-    restart: unless-stopped
-    ports:
-      - '${APP_PORT:-3001}:3000'
-    env_file:
-      - .env
-    environment:
-      NODE_ENV: production
-      PORT: 3001
-      API_URL: http://api:3000
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_APP_API_URL:-http://localhost:3000/api/v1}
-      NEXT_PUBLIC_SITE_URL: ${APP_FRONTEND_URL:-http://localhost:3001}
-    depends_on:
-      api:
-        condition: service_started
-    networks:
-      - checkcadete-network
-
-# ============================================
-# REDES
-# ============================================
-networks:
-  checkcadete-network:
-    name: checkcadete-network
-    driver: bridge
-
-# ============================================
-# VOLUMES (Preservados exatamente como os originais)
-# ============================================
 volumes:
   postgres_data:
-    name: checkcadete-postgres-data
   redis_data:
-    name: checkcadete-redis-data
   minio_data:
-    name: checkcadete-minio-data
