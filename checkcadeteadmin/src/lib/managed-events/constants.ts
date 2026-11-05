@@ -42,7 +42,11 @@ export const EVENT_SPACES = [
   "Cluster Sul",
   "Cluster Norte",
   "Cluster Luanda",
+  "Cluster Baía de Luanda",
+  "Zona de Descompressão",
   "Bocal",
+  "Sala de Reuniões",
+  "42 Luanda",
   "Outros",
 ] as const;
 

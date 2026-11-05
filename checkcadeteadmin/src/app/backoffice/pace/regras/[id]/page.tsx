@@ -389,7 +389,7 @@ export default function PaceRuleReportPage() {
                   variant={preview.deadlinePassed ? "error" : "secondary"}
                   size="sm"
                   showPrefix={false}
-                  className="mt-1"
+                  className="m-1"
                 >
                   {preview.deadlinePassed ? "Prazo ultrapassado" : "Prazo ainda não atingido"}
                 </Badge>

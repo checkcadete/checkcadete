@@ -3214,7 +3214,7 @@ export default function GestaoEventosPage() {
                 <Badge variant="info" size="sm">
                   Planeado
                 </Badge>
-                <span>Novos eventos começam sempre como Planeado.</span>
+                <span>Padrão</span>
               </div>
             </div>
           )}
