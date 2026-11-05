@@ -33,7 +33,7 @@ export const en: Record<string, string> = {
   "A validar credenciais com a Intra 42...": "Validating credentials with 42 Intra...",
   "A carregar a tua sessão": "Loading your session",
   "A carregar...": "Loading...",
-  "CARTÃO QR DE PRESENÇA": "ATTENDANCE QR CARD",
+  "QR CODE": "QR CODE",
   "Não disponível": "Not available",
   "Estado da conta": "Account status",
   "Informação da tua conta no CheckCadete.": "Information about your CheckCadete account.",

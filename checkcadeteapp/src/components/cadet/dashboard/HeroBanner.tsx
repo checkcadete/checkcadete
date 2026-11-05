@@ -78,7 +78,7 @@ export const HeroBanner: React.FC = () => {
             className="flex-1 sm:flex-initial bg-turquoise text-purple-deep hover:bg-teal transition-colors font-black text-xs flex justify-center items-center gap-2 shadow-lg px-4 py-3 rounded-sm uppercase tracking-wide"
           >
             <Icon name="QrCode" size="sm" />
-            <span>{t("CARTÃO QR DE PRESENÇA")}</span>
+            <span>{t("QR CODE")}</span>
           </Link>
           <Link
             href="/cadet/como-usar"
