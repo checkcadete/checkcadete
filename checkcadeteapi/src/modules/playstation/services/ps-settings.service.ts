@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../database/prisma.service';
+import { Prisma } from '../../../../generated/prisma/client';
 import type { PsSettings } from '../../../../generated/prisma/client';
 
 import { parseHHMM } from '../domain/schedule';
@@ -17,12 +18,24 @@ export class PsSettingsService {
     ) { }
 
     // A linha de configuração é criada com os valores por defeito da política na primeira leitura
-    get(): Promise<PsSettings> {
-        return this.prisma.psSettings.upsert({
-            where: { id: SETTINGS_ID },
-            create: { id: SETTINGS_ID },
-            update: {},
-        });
+    async get(): Promise<PsSettings> {
+        try {
+            return await this.prisma.psSettings.upsert({
+                where: { id: SETTINGS_ID },
+                create: { id: SETTINGS_ID },
+                update: {},
+            });
+        } catch (error) {
+            // Dois jobs podem tentar criar a configuração inicial ao mesmo tempo.
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+                const settings = await this.prisma.psSettings.findUnique({ where: { id: SETTINGS_ID } });
+                if (settings) {
+                    return settings;
+                }
+            }
+
+            throw error;
+        }
     }
 
     async update(dto: UpdatePsSettingsDto, actorId: string): Promise<PsSettings> {
