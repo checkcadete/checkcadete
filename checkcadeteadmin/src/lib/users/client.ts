@@ -1,6 +1,6 @@
 import { apiClient } from "../http/client";
 import { ApiError } from "../http/errors";
-import { INTRA_REQUEST_DELAY_MS, mapSequential, withRetry } from "../http/throttle";
+import { delay, INTRA_REQUEST_DELAY_MS, withRetry } from "../http/throttle";
 import type {
   BlockedStudentQuery,
   BlockedStudentsResponse,
@@ -98,29 +98,50 @@ export async function findCourseStudentByLogin(
 }
 
 const FETCH_ALL_PER_PAGE = 100;
+/** Travão de segurança (10 000 estudantes) caso o servidor repita páginas. */
+const MAX_PAGES = 100;
 
-/** Percorre todas as páginas de estudantes de um curso (exportações e agregados). */
+/**
+ * Percorre todas as páginas de estudantes de um curso (exportações e agregados).
+ *
+ * Não confia só em `totalPages`: o total vem do cabeçalho X-Total do Intra e,
+ * se vier errado ou em falta, a lista ficava cortada na primeira página. Por
+ * isso continua enquanto as páginas vierem cheias e pára na primeira página
+ * incompleta (ou vazia).
+ *
+ * `onPage` recebe os estudantes acumulados a cada página, para quem quiser
+ * mostrar a lista à medida que chega.
+ */
 export async function fetchAllCourseStudents(
   cursusId: number,
   query: Omit<StudentQuery, "page" | "perPage"> = {},
+  onPage?: (loaded: Student[], total: number | null) => void,
 ): Promise<Student[]> {
-  const first = await fetchCourseStudents(cursusId, {
-    ...query,
-    page: 1,
-    perPage: FETCH_ALL_PER_PAGE,
-  });
+  const fetchPage = (page: number) =>
+    fetchCourseStudents(cursusId, { ...query, page, perPage: FETCH_ALL_PER_PAGE });
+
+  const first = await fetchPage(1);
   const all = [...first.data];
+  const total = first.pagination?.total ?? null;
   const totalPages = first.pagination?.totalPages ?? 1;
-  const remaining = Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => index + 2);
+  onPage?.(all, total);
 
   // Em série: um curso grande tem várias páginas e o Intra recusa pedidos
   // simultâneos com 429, que o backend reexpõe como 500.
-  const pages = await mapSequential(
-    remaining,
-    (page) => fetchCourseStudents(cursusId, { ...query, page, perPage: FETCH_ALL_PER_PAGE }),
-    hitsIntra(query) ? INTRA_REQUEST_DELAY_MS : 0,
-  );
-  for (const result of pages) all.push(...result.data);
+  const throttleMs = hitsIntra(query) ? INTRA_REQUEST_DELAY_MS : 0;
+  let lastSize = first.data.length;
+  for (
+    let page = 2;
+    page <= MAX_PAGES && (page <= totalPages || lastSize === FETCH_ALL_PER_PAGE);
+    page++
+  ) {
+    if (throttleMs) await delay(throttleMs);
+    const result = await fetchPage(page);
+    if (result.data.length === 0) break;
+    all.push(...result.data);
+    lastSize = result.data.length;
+    onPage?.(all, total);
+  }
 
   return all;
 }
@@ -228,7 +249,9 @@ function buildBlockedQuery(query: BlockedStudentQuery): string {
 }
 
 /** GET /users/blocked — bloqueios manuais de todos os cursos (base de dados local). */
-export function fetchBlockedStudents(query: BlockedStudentQuery = {}): Promise<BlockedStudentsResponse> {
+export function fetchBlockedStudents(
+  query: BlockedStudentQuery = {},
+): Promise<BlockedStudentsResponse> {
   return apiClient<BlockedStudentsResponse>(`/users/blocked${buildBlockedQuery(query)}`);
 }
 
@@ -241,7 +264,8 @@ export async function fetchAllBlockedStudents(
   const remaining = Array.from({ length: Math.max(0, totalPages - 1) }, (_, index) => index + 2);
   const rest = await Promise.all(
     remaining.map(
-      async (page) => (await fetchBlockedStudents({ ...query, page, perPage: FETCH_ALL_PER_PAGE })).data,
+      async (page) =>
+        (await fetchBlockedStudents({ ...query, page, perPage: FETCH_ALL_PER_PAGE })).data,
     ),
   );
   return [...first.data, ...rest.flat()];

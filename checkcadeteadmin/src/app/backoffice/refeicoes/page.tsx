@@ -22,7 +22,13 @@ import { useAuthStore } from "@/store/auth-store";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-const TABLE_MEAL_TYPES: MealType[] = ["BREAKFAST", "MORNING_SNACK", "LUNCH", "AFTERNOON_SNACK", "DINNER"];
+const TABLE_MEAL_TYPES: MealType[] = [
+  "BREAKFAST",
+  "MORNING_SNACK",
+  "LUNCH",
+  "AFTERNOON_SNACK",
+  "DINNER",
+];
 
 const MEAL_TAB_OPTIONS: { value: "all" | MealType; label: string }[] = [
   { value: "all", label: "Todas" },
@@ -45,6 +51,16 @@ export default function RefeicoesPage() {
   // Seleção de curso (portão antes da página de refeições em si)
   // ---------------------------------------------------------------------
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+
+  // O curso escolhido fica no URL (?curso=ID): o botão "Voltar às refeições"
+  // do detalhe e o botão Recuar do browser regressam à lista deste curso.
+  const selectCourse = useCallback((course: Course | null) => {
+    setSelectedCourse(course);
+    const url = new URL(window.location.href);
+    if (course) url.searchParams.set("curso", String(course.id));
+    else url.searchParams.delete("curso");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
   const [courseSearch, setCourseSearch] = useState("");
   const [courseSortBy, setCourseSortBy] = useState<"name" | "-name">("name");
   const [courses, setCourses] = useState<Course[]>([]);
@@ -62,8 +78,12 @@ export default function RefeicoesPage() {
         .then((result) => {
           if (!cancelled) {
             const list = result && result.length > 0 ? result : [];
-            // Não escolhe curso automaticamente: a página abre sempre na lista de cursos.
             setCourses(list);
+            // Abre na lista de cursos, a não ser que o URL traga o curso
+            // (?curso=ID, ao voltar do detalhe de uma refeição).
+            const fromUrl = Number(new URLSearchParams(window.location.search).get("curso"));
+            const course = fromUrl ? list.find((item) => item.id === fromUrl) : undefined;
+            if (course) setSelectedCourse((prev) => prev ?? course);
           }
         })
         .catch((err) => {
@@ -287,11 +307,11 @@ export default function RefeicoesPage() {
 
         {/* Hero Banner 42 Luanda */}
         <div
-          className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
+          className="bg-brand-purple relative overflow-hidden border border-[#3E1C7E] p-5 text-white shadow-2xl sm:p-6 md:p-8"
           style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
         >
           <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-          <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
+          <div className="bg-brand-turquoise absolute top-0 bottom-0 left-0 w-2" />
           <div
             className="pointer-events-none absolute inset-0 opacity-40"
             style={{
@@ -350,9 +370,9 @@ export default function RefeicoesPage() {
                 elevation="md"
                 radius="lg"
                 cutCorner
-                className="h-full cursor-pointer transition-colors hover:border-brand-turquoise"
+                className="hover:border-brand-turquoise h-full cursor-pointer transition-colors"
                 onClick={() => {
-                  setSelectedCourse(course);
+                  selectCourse(course);
                   setCurrentPage(1);
                 }}
               >
@@ -422,11 +442,11 @@ export default function RefeicoesPage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="bg-brand-purple relative overflow-hidden border border-[#3E1C7E] p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
+        <div className="bg-brand-turquoise absolute top-0 bottom-0 left-0 w-2" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -440,7 +460,7 @@ export default function RefeicoesPage() {
               <Badge variant="brand" icon="Coffee">
                 {selectedCourse.name}
               </Badge>
-              <span className="text-xs font-extrabold tracking-widest text-brand-turquoise uppercase">
+              <span className="text-brand-turquoise text-xs font-extrabold tracking-widest uppercase">
                 42 Network Luanda
               </span>
             </div>
@@ -468,7 +488,7 @@ export default function RefeicoesPage() {
               iconLeft="ArrowLeft"
               size="sm"
               className="min-w-36 flex-1 lg:flex-none"
-              onClick={() => setSelectedCourse(null)}
+              onClick={() => selectCourse(null)}
             >
               Trocar Curso
             </Button>
@@ -483,10 +503,10 @@ export default function RefeicoesPage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Total de Refeições
               </CardTitle>
-              <Icon name="Coffee" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="Coffee" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {mealStats.totalMeals}
               </div>
               <p className="text-text-secondary mt-1 text-xs">Refeições registadas no sistema</p>
@@ -500,10 +520,10 @@ export default function RefeicoesPage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Refeições Hoje
               </CardTitle>
-              <Icon name="CalendarClock" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="CalendarClock" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {mealStats.mealsToday}
               </div>
               <p className="text-text-secondary mt-1 text-xs">Registadas no dia de hoje</p>
@@ -517,10 +537,10 @@ export default function RefeicoesPage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Porções Produzidas
               </CardTitle>
-              <Icon name="Database" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="Database" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {mealStats.totalQuantity}
               </div>
               <p className="text-text-secondary mt-1 text-xs">Total de porções disponibilizadas</p>
@@ -538,7 +558,7 @@ export default function RefeicoesPage() {
               onClick={() => handleTabChange(tab.value)}
               className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                 activeTab === tab.value
-                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                  ? "text-brand-on-surface border-brand-turquoise border-b-2"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -595,7 +615,7 @@ export default function RefeicoesPage() {
                     return (
                       <div
                         key={meal.id}
-                        className="border-border/60 bg-secondary/10 flex flex-col overflow-hidden border transition-colors hover:border-brand-turquoise"
+                        className="border-border/60 bg-secondary/10 hover:border-brand-turquoise flex flex-col overflow-hidden border transition-colors"
                       >
                         {/* Foto da refeição (ver lib/meals/image.ts). */}
                         <div className="bg-secondary/30 relative flex h-36 items-center justify-center overflow-hidden">
@@ -639,7 +659,10 @@ export default function RefeicoesPage() {
 
                         <div className="flex flex-1 flex-col gap-3 p-4">
                           <div>
-                            <div className="text-text-primary font-black wrap-break-word" title={meal.name}>
+                            <div
+                              className="text-text-primary font-black wrap-break-word"
+                              title={meal.name}
+                            >
                               {meal.name}
                             </div>
                             <div className="text-text-muted mt-0.5 text-xs">
@@ -734,13 +757,13 @@ export default function RefeicoesPage() {
                                 e.stopPropagation();
                                 setViewingMeal(meal);
                               }}
-                              className="flex items-center gap-1 text-brand-turquoise hover:underline"
+                              className="text-brand-turquoise flex items-center gap-1 hover:underline"
                             >
                               <Icon name="Camera" size="xs" />
                               <span className="text-xs font-bold">Ver foto</span>
                             </button>
                           ) : meal.imageKey ? (
-                            <span className="flex items-center gap-1 text-brand-turquoise">
+                            <span className="text-brand-turquoise flex items-center gap-1">
                               <Icon name="Camera" size="xs" />
                               <span className="text-xs font-bold">Registada</span>
                             </span>
@@ -825,7 +848,9 @@ export default function RefeicoesPage() {
                   variant="outline"
                   size="sm"
                   iconRight="ChevronRight"
-                  onClick={() => setCurrentPage(Math.min(paginationInfo.totalPages, currentPage + 1))}
+                  onClick={() =>
+                    setCurrentPage(Math.min(paginationInfo.totalPages, currentPage + 1))
+                  }
                   disabled={currentPage === paginationInfo.totalPages}
                 >
                   Próximo

@@ -756,8 +756,19 @@ export class UsersService {
       };
     });
 
-    const total = Number(result.headers['x-total'] ?? 0);
-    const totalPages = Math.ceil(total / perPage);
+    // O total vem do cabeçalho X-Total do Intra. Se faltar, não se pode
+    // afirmar que é a última página: uma página cheia indica que há mais.
+    const headerTotal = Number(result.headers['x-total']);
+    const hasHeaderTotal = Number.isFinite(headerTotal) && headerTotal >= 0;
+    const pageIsFull = students.length >= perPage;
+    const total = hasHeaderTotal
+      ? headerTotal
+      : (page - 1) * perPage + students.length;
+    const totalPages = hasHeaderTotal
+      ? Math.ceil(total / perPage)
+      : pageIsFull
+        ? page + 1
+        : page;
 
     return {
       success: true,
@@ -767,7 +778,7 @@ export class UsersService {
         perPage,
         total,
         totalPages,
-        hasNextPage: page < totalPages,
+        hasNextPage: hasHeaderTotal ? page < totalPages : pageIsFull,
         hasPreviousPage: page > 1,
       },
     };
@@ -881,12 +892,17 @@ export class UsersService {
 
       students.push(...result.data);
 
-      const total = Number(result.headers['x-total'] ?? 0);
-
-      totalPages = Math.ceil(total / 100);
+      // Sem X-Total do Intra, continua enquanto as páginas vierem cheias.
+      const total = Number(result.headers['x-total']);
+      totalPages =
+        Number.isFinite(total) && total >= 0
+          ? Math.ceil(total / 100)
+          : result.data.length >= 100
+            ? page + 1
+            : page;
 
       page++;
-    } while (page <= totalPages);
+    } while (page <= totalPages && page <= 100);
 
     /*
      * ============================================================

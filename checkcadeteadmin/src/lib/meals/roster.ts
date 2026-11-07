@@ -76,12 +76,57 @@ export function buildMealRoster(students: Student[], receptions: MealReception[]
   return rows.sort((a, b) => a.displayName.localeCompare(b.displayName, "pt"));
 }
 
+/**
+ * Estudantes de cada curso, guardados em memória durante a sessão.
+ *
+ * A lista vem do Intra, página a página e com pausas para não levar 429 —
+ * demora segundos num curso grande e quase nunca muda durante o serviço de
+ * uma refeição. Por isso pede-se uma vez; as leituras de QR Code só voltam a
+ * pedir as recepções (base de dados local, rápido).
+ */
+const STUDENTS_TTL_MS = 10 * 60 * 1000;
+const studentsCache = new Map<number, { at: number; students: Promise<Student[]> }>();
+
+export interface MealRosterOptions {
+  /** Ignora a memória e volta a pedir os estudantes ao Intra. */
+  refreshStudents?: boolean;
+  /** Recebe a lista parcial à medida que chegam as páginas de estudantes. */
+  onProgress?: (rows: MealRosterRow[], loaded: number, total: number | null) => void;
+}
+
+function courseStudents(
+  cursusId: number,
+  refresh: boolean,
+  onPage?: (loaded: Student[], total: number | null) => void,
+): Promise<Student[]> {
+  const cached = studentsCache.get(cursusId);
+  if (!refresh && cached && Date.now() - cached.at < STUDENTS_TTL_MS) return cached.students;
+
+  const students = fetchAllCourseStudents(cursusId, { status: "all" }, onPage);
+  studentsCache.set(cursusId, { at: Date.now(), students });
+  // Uma falha não fica guardada: o próximo pedido tenta de novo.
+  students.catch(() => {
+    if (studentsCache.get(cursusId)?.students === students) studentsCache.delete(cursusId);
+  });
+  return students;
+}
+
 /** Carrega a lista completa de uma refeição (alunos do curso + recepções). */
-export async function fetchMealRoster(mealId: string, cursusId: number): Promise<MealRosterRow[]> {
-  const [students, receptions] = await Promise.all([
-    fetchAllCourseStudents(cursusId, { status: "all" }),
-    fetchAllMealReceptions(mealId),
-  ]);
+export async function fetchMealRoster(
+  mealId: string,
+  cursusId: number,
+  options: MealRosterOptions = {},
+): Promise<MealRosterRow[]> {
+  // As recepções vêm primeiro (são rápidas) para a lista parcial já as marcar.
+  const receptions = await fetchAllMealReceptions(mealId);
+  const students = await courseStudents(
+    cursusId,
+    options.refreshStudents ?? false,
+    options.onProgress
+      ? (loaded, total) =>
+          options.onProgress?.(buildMealRoster(loaded, receptions), loaded.length, total)
+      : undefined,
+  );
 
   return buildMealRoster(students, receptions);
 }

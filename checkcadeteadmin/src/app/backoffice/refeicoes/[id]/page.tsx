@@ -142,23 +142,45 @@ export default function RefeicaoDetalhePage() {
    */
   const [justReceived, setJustReceived] = useState<Set<number>>(new Set());
 
+  /** Estudantes já recebidos do Intra enquanto a lista ainda está a chegar. */
+  const [rosterProgress, setRosterProgress] = useState<{
+    loaded: number;
+    total: number | null;
+  } | null>(null);
+
   const loadRoster = useCallback(
     async (
       mealId: string,
       cursusId: number,
-      isCancelled: () => boolean = () => false,
-      // Depois de um scan a lista actualiza-se por baixo, sem a trocar pelo
-      // texto "A carregar" a cada leitura.
-      silent = false,
+      {
+        isCancelled = () => false,
+        // Depois de um scan a lista actualiza-se por baixo, sem a trocar pelo
+        // texto "A carregar" a cada leitura, e só pede as recepções.
+        silent = false,
+        // "Tentar novamente": volta a pedir os estudantes ao Intra.
+        refreshStudents = false,
+      }: { isCancelled?: () => boolean; silent?: boolean; refreshStudents?: boolean } = {},
     ) => {
       if (!silent) setIsLoadingRoster(true);
       setRosterError(null);
       try {
-        const rows = await fetchMealRoster(mealId, cursusId);
+        const rows = await fetchMealRoster(mealId, cursusId, {
+          refreshStudents,
+          // A lista aparece logo com a primeira página; as seguintes juntam-se.
+          onProgress: silent
+            ? undefined
+            : (partial, loaded, total) => {
+                if (isCancelled()) return;
+                setRoster(partial);
+                setRosterProgress({ loaded, total });
+                setIsLoadingRoster(false);
+              },
+        });
         if (!isCancelled()) setRoster(rows ?? []);
       } catch (err) {
         if (!isCancelled()) {
-          setRoster([]);
+          // Uma actualização silenciosa que falhe não apaga a lista que já está no ecrã.
+          if (!silent) setRoster([]);
           setRosterError(
             err instanceof Error
               ? err.message
@@ -166,7 +188,10 @@ export default function RefeicaoDetalhePage() {
           );
         }
       } finally {
-        if (!isCancelled()) setIsLoadingRoster(false);
+        if (!isCancelled()) {
+          setIsLoadingRoster(false);
+          if (!silent) setRosterProgress(null);
+        }
       }
     },
     [],
@@ -176,7 +201,9 @@ export default function RefeicaoDetalhePage() {
     if (!meal) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
-      if (!cancelled) void loadRoster(meal.id, meal.cursusId, () => cancelled);
+      if (!cancelled) {
+        void loadRoster(meal.id, meal.cursusId, { isCancelled: () => cancelled });
+      }
     });
     return () => {
       cancelled = true;
@@ -346,7 +373,7 @@ export default function RefeicaoDetalhePage() {
       // Transição imediata na lista, sem esperar pelo refetch.
       setRoster((rows) => markReceived(rows, student.intraId, receivedAt));
       markJustReceived(student.intraId);
-      void loadRoster(meal.id, meal.cursusId, undefined, true);
+      void loadRoster(meal.id, meal.cursusId, { silent: true });
     } catch (error) {
       // Quem foi lido vem na recusa (o admin já não decifra o QR Code).
       const rejection = readReceptionRejection(error);
@@ -357,7 +384,7 @@ export default function RefeicaoDetalhePage() {
       setScanFeedback(mealScanErrorFeedback(error, person, rosterRow?.receivedAt ?? null));
       // Pode ter sido registado noutro telemóvel: a lista passa a mostrá-lo.
       if (error instanceof ApiError && error.status === 409) {
-        void loadRoster(meal.id, meal.cursusId, undefined, true);
+        void loadRoster(meal.id, meal.cursusId, { silent: true });
       }
     }
   };
@@ -392,7 +419,7 @@ export default function RefeicaoDetalhePage() {
     setIsDeletingMeal(true);
     try {
       await deleteMeal(meal.id);
-      router.push("/backoffice/refeicoes");
+      router.push(`/backoffice/refeicoes?curso=${meal.cursusId}`);
     } catch (error) {
       setToastMessage({
         title: error instanceof Error ? error.message : "Não foi possível remover a refeição.",
@@ -563,7 +590,7 @@ export default function RefeicaoDetalhePage() {
   return (
     <div className="animate-fade-in relative z-10 space-y-8 pb-24 sm:pb-0">
       <Link
-        href="/backoffice/refeicoes"
+        href={`/backoffice/refeicoes?curso=${meal.cursusId}`}
         className="text-text-secondary hover:text-text-primary inline-flex items-center gap-2 text-xs font-black tracking-wider uppercase"
       >
         <Icon name="ArrowLeft" size="xs" />
@@ -781,6 +808,8 @@ export default function RefeicaoDetalhePage() {
                 size="sm"
                 iconLeft="Printer"
                 isLoading={isExportingReceberam}
+                // Com a lista a meio de chegar, o PDF sairia incompleto.
+                disabled={rosterProgress !== null || isLoadingRoster}
                 onClick={exportReceptionsPdf}
               >
                 Imprimir
@@ -789,7 +818,7 @@ export default function RefeicaoDetalhePage() {
                 variant="outline"
                 size="sm"
                 iconLeft="FileSpreadsheet"
-                disabled={roster.length === 0}
+                disabled={roster.length === 0 || rosterProgress !== null || isLoadingRoster}
                 onClick={exportReceptionsCsv}
               >
                 CSV
@@ -848,10 +877,19 @@ export default function RefeicaoDetalhePage() {
                   variant="outline"
                   size="sm"
                   iconLeft="RefreshCw"
-                  onClick={() => meal && void loadRoster(meal.id, meal.cursusId)}
+                  onClick={() =>
+                    meal && void loadRoster(meal.id, meal.cursusId, { refreshStudents: true })
+                  }
                 >
                   Tentar novamente
                 </Button>
+              </div>
+            )}
+            {rosterProgress && (
+              <div className="text-text-secondary mb-3 flex items-center gap-2 text-xs font-bold">
+                <Icon name="Loader2" size="xs" className="animate-spin" />A carregar mais cadetes do
+                Intra... {rosterProgress.loaded}
+                {rosterProgress.total ? ` de ${rosterProgress.total}` : ""}
               </div>
             )}
             {isLoadingRoster ? (
