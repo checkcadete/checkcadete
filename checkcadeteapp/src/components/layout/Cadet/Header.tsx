@@ -7,6 +7,7 @@ import { useAuth } from "@/shared/hooks/useAuth";
 import { PreferenceToggles } from "@/components/common/PreferenceToggles";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { resolveAvatarUrl } from "@/shared/utils/avatar.utils";
 
 interface HeaderProps {
   onToggleMobileSidebar?: () => void;
@@ -17,7 +18,7 @@ export default function Header({ onToggleMobileSidebar }: HeaderProps) {
   const { t } = useI18n();
 
   const profile = {
-    avatar: user?.imageUrl ?? null,
+    avatar: resolveAvatarUrl(user?.imageUrl),
     login: user?.login || "cadet",
     displayName: user?.displayName || user?.firstName || "Cadet",
     role: user?.role || "STUDENT",

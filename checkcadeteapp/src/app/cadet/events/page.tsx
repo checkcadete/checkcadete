@@ -29,6 +29,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CardSkeleton } from "@/components/common/Skeleton";
 import { EmptyState } from "@/components/common/EmptyState";
 import { Markdown } from "@/components/common/Markdown";
+import { resolveAvatarUrl } from "@/shared/utils/avatar.utils";
 
 const COMMENTS_PER_PAGE = 8;
 const USERS_PER_PAGE = 10;
@@ -645,7 +646,7 @@ export default function CadetEventsPage() {
                         {typeof user.imageUrl === "string" && user.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={user.imageUrl}
+                            src={resolveAvatarUrl(user.imageUrl)!}
                             alt={user.displayName}
                             className="h-8 w-8 rounded-full object-cover shrink-0"
                           />

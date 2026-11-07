@@ -21,6 +21,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { INTL_LOCALE, type Locale } from "@/shared/i18n/config";
+import { resolveAvatarUrl } from "@/shared/utils/avatar.utils";
 
 const MEALS_PER_PAGE = 12;
 const REVIEWS_PER_PAGE = 5;
@@ -616,7 +617,7 @@ export default function CadetMealsPage() {
                         {reception.student.imageUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={reception.student.imageUrl}
+                            src={resolveAvatarUrl(reception.student.imageUrl)!}
                             alt={reception.student.displayName}
                             className="h-8 w-8 rounded-full object-cover shrink-0"
                           />

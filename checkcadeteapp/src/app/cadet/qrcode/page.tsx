@@ -8,6 +8,7 @@ import { getMyQrCode } from "@/shared/api/generated/utilizadores/utilizadores";
 import { generateCadetCardPdf } from "@/lib/cadetPdfGenerator";
 import { useI18n } from "@/shared/i18n/I18nProvider";
 import { WorkstationQrScannerModal } from "@/components/cadet/workstations/WorkstationQrScannerModal";
+import { resolveAvatarUrl } from "@/shared/utils/avatar.utils";
 
 const blobToDataUrl = (blob: Blob): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -58,7 +59,8 @@ export default function CadetQRCodePage() {
 
   // Pre-load profile image as base64 so jsPDF can embed it reliably
   useEffect(() => {
-    if (!user?.imageUrl) return;
+    const src = resolveAvatarUrl(user?.imageUrl);
+    if (!src) return;
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
@@ -72,7 +74,7 @@ export default function CadetQRCodePage() {
         // taint error — skip image in PDF
       }
     };
-    img.src = user.imageUrl;
+    img.src = src;
   }, [user?.imageUrl]);
 
   // O CDN da Intra pode recusar o pedido (403); nesse caso mostramos a inicial.
@@ -188,7 +190,7 @@ export default function CadetQRCodePage() {
             {showAvatar ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={user.imageUrl!}
+                src={resolveAvatarUrl(user.imageUrl)!}
                 alt={user.login}
                 onError={() => setFailedAvatar(user.imageUrl)}
                 className="w-16 h-16 object-cover border-2 border-turquoise rounded-sm shadow-lg mx-auto sm:mx-0"

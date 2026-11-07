@@ -5,13 +5,14 @@ import Link from "next/link";
 import { Icon } from "@/components/common/Icon";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { useI18n } from "@/shared/i18n/I18nProvider";
+import { resolveAvatarUrl } from "@/shared/utils/avatar.utils";
 
 export const HeroBanner: React.FC = () => {
   const { user, loading } = useAuth();
   const { t } = useI18n();
 
   const profile = {
-    avatar: user?.imageUrl ?? null,
+    avatar: resolveAvatarUrl(user?.imageUrl),
     displayname: user?.displayName || user?.firstName || (loading ? t("A carregar...") : "Cadet"),
     login: user?.login || "cadet",
     role: user?.role || "STUDENT",

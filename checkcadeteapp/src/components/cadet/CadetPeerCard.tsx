@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useI18n } from "@/shared/i18n/I18nProvider";
+import { resolveAvatarUrl } from "@/shared/utils/avatar.utils";
 
 interface CadetPeerCardProps {
   student: any;
@@ -30,7 +31,7 @@ export function CadetPeerCard({ student }: CadetPeerCardProps) {
           <div className="w-18 h-18 bg-surface p-1 shadow-md rounded-sm border border-lavender/30 overflow-hidden group-hover:border-purple transition-colors">
             <div className="w-full h-full relative bg-purple/10 rounded-xs overflow-hidden">
               <img
-                src={student.imageUrl || `https://ui-avatars.com/api/?name=${student.login}&background=5b0fe0&color=ffffff&bold=true`}
+                src={resolveAvatarUrl(student.imageUrl) || `https://ui-avatars.com/api/?name=${student.login}&background=5b0fe0&color=ffffff&bold=true`}
                 alt={student.login}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 onError={handleImageError}
