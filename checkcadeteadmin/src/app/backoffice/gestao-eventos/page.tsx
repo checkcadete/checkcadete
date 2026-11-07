@@ -11,7 +11,16 @@ import { Modal } from "@/components/ui/Modal";
 import { QrScannerScreen, type QrScanFeedback } from "@/components/ui/QrScannerScreen";
 import { Grid, Col } from "@/components/layout/Grid";
 import { FeedbackLinks } from "@/components/events/FeedbackLinks";
-import type { jsPDF } from "jspdf";
+import {
+  drawPdfBulletList,
+  drawPdfHeader,
+  drawPdfSectionTitle,
+  drawPdfStatBoxes,
+  drawPdfTable,
+  loadPdfBrand,
+  PDF_TABLE_WIDTH,
+  savePdf,
+} from "@/lib/pdf-report";
 import { EVENT_TYPES, EVENT_SPACES, PARTICIPANT_CATEGORIES } from "@/lib/managed-events/constants";
 import {
   checkInParticipant,
@@ -115,164 +124,6 @@ const downloadBlob = (blob: Blob, filename: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
-const loadPdfLogo = () =>
-  new Promise<string>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      canvas.getContext("2d")?.drawImage(image, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
-    };
-    image.onerror = () => reject(new Error("Não foi possível carregar o logótipo 42 Luanda."));
-    image.src = "/42logo.png";
-  });
-
-// ---------------------------------------------------------------------------
-// Helpers de desenho partilhados pelos PDFs deste módulo (relatório por
-// evento e relatório geral) — mesma linguagem visual dos outros exports em
-// PDF do backoffice: cabeçalho claro com o logótipo, cartões de estatística
-// e tabelas com cabeçalho cinzento.
-// ---------------------------------------------------------------------------
-
-const PDF_PAGE_WIDTH = 210;
-const PDF_PAGE_HEIGHT = 297;
-const PDF_MARGIN = 15;
-const PDF_TABLE_WIDTH = PDF_PAGE_WIDTH - PDF_MARGIN * 2;
-
-const drawPdfHeader = (pdf: jsPDF, logo: string, title: string, subtitle: string): number => {
-  pdf.setFillColor(250, 250, 250);
-  pdf.rect(0, 0, PDF_PAGE_WIDTH, 32, "F");
-  pdf.setDrawColor(190, 190, 190);
-  pdf.line(0, 32, PDF_PAGE_WIDTH, 32);
-  pdf.addImage(logo, "PNG", PDF_MARGIN, 8, 33, 15.1);
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(12);
-  pdf.text(title.toUpperCase(), PDF_PAGE_WIDTH - PDF_MARGIN, 15, { align: "right" });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.setTextColor(85, 85, 85);
-  pdf.text(
-    `${subtitle}  •  Emitido em ${new Date().toLocaleString("pt-BR")}`,
-    PDF_PAGE_WIDTH - PDF_MARGIN,
-    21,
-    { align: "right" },
-  );
-  return 44;
-};
-
-const drawPdfSectionTitle = (pdf: jsPDF, y: number, text: string): number => {
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text(text, PDF_MARGIN, y);
-  pdf.setDrawColor(20, 232, 196);
-  pdf.setLineWidth(0.6);
-  pdf.line(PDF_MARGIN, y + 2, PDF_MARGIN + 30, y + 2);
-  return y + 9;
-};
-
-const drawPdfStatBoxes = (
-  pdf: jsPDF,
-  y: number,
-  stats: { label: string; value: string }[],
-): number => {
-  const gap = 4;
-  const boxHeight = 18;
-  const boxWidth = (PDF_TABLE_WIDTH - gap * (stats.length - 1)) / stats.length;
-  stats.forEach((stat, index) => {
-    const x = PDF_MARGIN + index * (boxWidth + gap);
-    pdf.setFillColor(250, 250, 250);
-    pdf.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "F");
-    pdf.setDrawColor(210, 210, 210);
-    pdf.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "S");
-    pdf.setTextColor(35, 35, 35);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(12);
-    pdf.text(stat.value, x + boxWidth / 2, y + 9, { align: "center", maxWidth: boxWidth - 4 });
-    pdf.setTextColor(85, 85, 85);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6.5);
-    pdf.text(stat.label, x + boxWidth / 2, y + 14.5, { align: "center", maxWidth: boxWidth - 4 });
-  });
-  return y + boxHeight + 8;
-};
-
-const drawPdfBulletList = (pdf: jsPDF, y: number, title: string, lines: string[]): number => {
-  if (lines.length === 0) return y;
-  let cursorY = y;
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(9);
-  pdf.text(title, PDF_MARGIN, cursorY);
-  cursorY += 6;
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.setTextColor(85, 85, 85);
-  lines.forEach((line) => {
-    const wrapped = pdf.splitTextToSize(`•  ${line}`, PDF_TABLE_WIDTH - 2);
-    pdf.text(wrapped, PDF_MARGIN, cursorY);
-    cursorY += wrapped.length * 5;
-  });
-  return cursorY + 4;
-};
-
-const drawPdfTable = (
-  pdf: jsPDF,
-  startY: number,
-  headers: string[],
-  colWidths: number[],
-  rows: string[][],
-  redrawHeader: () => number,
-): number => {
-  let y = startY;
-  const rowHeight = 8;
-  const headerHeight = 9;
-
-  const drawHeaderRow = () => {
-    pdf.setFillColor(232, 232, 232);
-    pdf.rect(PDF_MARGIN, y, PDF_TABLE_WIDTH, headerHeight, "F");
-    pdf.setTextColor(35, 35, 35);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(7);
-    let x = PDF_MARGIN;
-    headers.forEach((header, index) => {
-      pdf.text(header, x + 2, y + 6, { maxWidth: colWidths[index] - 3 });
-      x += colWidths[index];
-    });
-    y += headerHeight;
-  };
-
-  drawHeaderRow();
-
-  rows.forEach((row, rowIndex) => {
-    if (y + rowHeight > PDF_PAGE_HEIGHT - PDF_MARGIN) {
-      pdf.addPage();
-      y = redrawHeader();
-      drawHeaderRow();
-    }
-    if (rowIndex % 2 === 1) {
-      pdf.setFillColor(248, 248, 248);
-      pdf.rect(PDF_MARGIN, y, PDF_TABLE_WIDTH, rowHeight, "F");
-    }
-    pdf.setTextColor(60, 60, 60);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7.5);
-    let x = PDF_MARGIN;
-    row.forEach((cell, cellIndex) => {
-      pdf.text(cell, x + 2, y + 5.5, { maxWidth: colWidths[cellIndex] - 3 });
-      x += colWidths[cellIndex];
-    });
-    pdf.setDrawColor(225, 225, 225);
-    pdf.line(PDF_MARGIN, y + rowHeight, PDF_MARGIN + PDF_TABLE_WIDTH, y + rowHeight);
-    y += rowHeight;
-  });
-
-  return y + 8;
-};
-
 const formatDate = (value: string) =>
   new Date(`${value}T00:00:00`).toLocaleDateString("pt-BR", {
     day: "2-digit",
@@ -290,7 +141,8 @@ const hojeLocal = () => {
 };
 
 /** Célula de CSV: aspas à volta quando tem vírgula, aspas ou quebra de linha. */
-const csvCell = (value: string) => (/[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+const csvCell = (value: string) =>
+  /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
 const formatDateTime = (iso: string | null) =>
   iso
@@ -632,7 +484,10 @@ export default function GestaoEventosPage() {
         setEventos((prev) =>
           prev.map((e) =>
             e.id === editingEventId
-              ? { ...mapeado, totalParticipantes: mapeado.totalParticipantes ?? e.totalParticipantes }
+              ? {
+                  ...mapeado,
+                  totalParticipantes: mapeado.totalParticipantes ?? e.totalParticipantes,
+                }
               : e,
           ),
         );
@@ -1449,11 +1304,11 @@ export default function GestaoEventosPage() {
     setReportError(null);
     try {
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
       const { headers, rows } = getReportRows();
       const reportLabel = REPORT_OPTIONS.find((o) => o.value === reportKind)?.label ?? "";
-      const redrawHeader = () => drawPdfHeader(pdf, logo, reportLabel, selectedEvent.nome);
+      const redrawHeader = () => drawPdfHeader(pdf, brand, reportLabel, selectedEvent.nome);
 
       const registados = eventParticipants.length;
       const presentesCount = eventParticipants.filter((p) => p.checkinAt).length;
@@ -1479,7 +1334,7 @@ export default function GestaoEventosPage() {
         redrawHeader,
       );
 
-      pdf.save(`${reportKind}-${selectedEvent.id}.pdf`);
+      savePdf(pdf, brand, `${reportKind}-${selectedEvent.id}.pdf`);
     } catch (erro) {
       setReportError(mensagemDeErro(erro, "Não foi possível exportar o relatório."));
     } finally {
@@ -1498,10 +1353,9 @@ export default function GestaoEventosPage() {
     setReportError(null);
     try {
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-      const redrawHeader = () =>
-        drawPdfHeader(pdf, logo, "Relatório Geral", "Gestão de Eventos — 42 Luanda");
+      const redrawHeader = () => drawPdfHeader(pdf, brand, "Relatório Geral", "Gestão de Eventos");
 
       // O estado só tem os participantes do evento aberto, e este relatório
       // cobre todos. Em vez de descarregar os participantes de cada evento,
@@ -1573,7 +1427,7 @@ export default function GestaoEventosPage() {
         redrawHeader,
       );
 
-      pdf.save("relatorio-geral-gestao-eventos.pdf");
+      savePdf(pdf, brand, "relatorio-geral-gestao-eventos.pdf");
     } catch (erro) {
       setReportError(mensagemDeErro(erro, "Não foi possível exportar o relatório geral."));
     } finally {
@@ -2247,7 +2101,12 @@ export default function GestaoEventosPage() {
                   Actualizar
                 </Button>
                 {canManage && (
-                  <Button variant="brand" size="sm" iconLeft="Plus" onClick={openNewParticipantForm}>
+                  <Button
+                    variant="brand"
+                    size="sm"
+                    iconLeft="Plus"
+                    onClick={openNewParticipantForm}
+                  >
                     Adicionar Participante
                   </Button>
                 )}
@@ -3162,9 +3021,7 @@ export default function GestaoEventosPage() {
                 // Sem data o ISO do `date` não se constrói (e o DTO exige-o).
                 !eventForm.data ||
                 isSavingEvent ||
-                (!editingEventId &&
-                  !!eventForm.data &&
-                  eventForm.data < hojeLocal())
+                (!editingEventId && !!eventForm.data && eventForm.data < hojeLocal())
               }
               iconLeft={isSavingEvent ? "Loader" : undefined}
               className={isSavingEvent ? "animate-pulse" : ""}
@@ -3425,14 +3282,12 @@ export default function GestaoEventosPage() {
                       />
                     </div>
                   </div>
-                  {cadeteSearchError && (
-                    <p className="text-sm text-red-500">{cadeteSearchError}</p>
-                  )}
+                  {cadeteSearchError && <p className="text-sm text-red-500">{cadeteSearchError}</p>}
                   <div className="max-h-56 overflow-y-auto rounded-md border border-[#5B21C4]/20">
                     {cadeteSearchTerm.length < CADETE_SEARCH_MIN ? (
                       <p className="text-text-muted p-3 text-xs">
-                        Escreva pelo menos {CADETE_SEARCH_MIN} caracteres para pesquisar. Só aparecem
-                        cadetes com conta no CheckCadete e sem bloqueio ativo.
+                        Escreva pelo menos {CADETE_SEARCH_MIN} caracteres para pesquisar. Só
+                        aparecem cadetes com conta no CheckCadete e sem bloqueio ativo.
                       </p>
                     ) : isSearchingCadetes ? (
                       <p className="text-text-muted p-3 text-xs">A pesquisar…</p>

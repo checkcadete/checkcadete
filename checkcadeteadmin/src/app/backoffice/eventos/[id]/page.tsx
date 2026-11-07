@@ -42,7 +42,8 @@ import {
   drawPdfSectionTitle,
   drawPdfStatBoxes,
   drawPdfTable,
-  loadPdfLogo,
+  loadPdfBrand,
+  savePdf,
   PDF_TABLE_WIDTH,
 } from "@/lib/pdf-report";
 import Link from "next/link";
@@ -147,7 +148,10 @@ function toScanPerson(
 
 /** Cores da mensagem do registo manual (fora do scanner). */
 const MANUAL_FEEDBACK_STYLE: Record<QrScanFeedback["tone"], { box: string; icon: string }> = {
-  success: { box: "border-emerald-400/40 bg-emerald-400/10 text-emerald-500", icon: "CheckCircle2" },
+  success: {
+    box: "border-emerald-400/40 bg-emerald-400/10 text-emerald-500",
+    icon: "CheckCircle2",
+  },
   warning: { box: "border-amber-500/40 bg-amber-500/10 text-amber-500", icon: "AlertTriangle" },
   error: { box: "border-red-500/40 bg-red-500/10 text-red-500", icon: "XCircle" },
   pace: { box: "border-orange-500/40 bg-orange-500/10 text-orange-500", icon: "Gauge" },
@@ -540,9 +544,9 @@ export default function EventoDetalhePage() {
     setLoading(true);
     try {
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-      const redrawHeader = () => drawPdfHeader(pdf, logo, title, event.name);
+      const redrawHeader = () => drawPdfHeader(pdf, brand, title, event.name);
 
       let y = redrawHeader();
       y = drawPdfStatBoxes(pdf, y, [
@@ -570,7 +574,7 @@ export default function EventoDetalhePage() {
         redrawHeader,
       );
 
-      pdf.save(`${slug}-${event.id}.pdf`);
+      savePdf(pdf, brand, `${slug}-${event.id}.pdf`);
     } finally {
       setLoading(false);
     }
@@ -581,9 +585,9 @@ export default function EventoDetalhePage() {
     setIsExportingAvaliacoes(true);
     try {
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-      const redrawHeader = () => drawPdfHeader(pdf, logo, "Avaliações e Comentários", event.name);
+      const redrawHeader = () => drawPdfHeader(pdf, brand, "Avaliações e Comentários", event.name);
 
       let y = redrawHeader();
       y = drawPdfStatBoxes(pdf, y, [
@@ -599,7 +603,10 @@ export default function EventoDetalhePage() {
           y,
           ["ESTRELAS", "AVALIAÇÕES"],
           [40, PDF_TABLE_WIDTH - 40],
-          [5, 4, 3, 2, 1].map((star) => [`${star} ★`, String(rating.distribution[star] ?? 0)]),
+          [5, 4, 3, 2, 1].map((star) => [
+            star === 1 ? "1 estrela" : `${star} estrelas`,
+            String(rating.distribution[star] ?? 0),
+          ]),
           redrawHeader,
         );
       }
@@ -617,7 +624,7 @@ export default function EventoDetalhePage() {
         ]),
         redrawHeader,
       );
-      pdf.save(`avaliacoes-${event.id}.pdf`);
+      savePdf(pdf, brand, `avaliacoes-${event.id}.pdf`);
     } finally {
       setIsExportingAvaliacoes(false);
     }
@@ -658,11 +665,11 @@ export default function EventoDetalhePage() {
         <>
           {/* Hero Banner 42 Luanda */}
           <div
-            className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
+            className="bg-brand-purple relative overflow-hidden border border-[#3E1C7E] p-5 text-white shadow-2xl sm:p-6 md:p-8"
             style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
           >
             <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-            <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
+            <div className="bg-brand-turquoise absolute top-0 bottom-0 left-0 w-2" />
             <div
               className="pointer-events-none absolute inset-0 opacity-40"
               style={{
@@ -698,7 +705,7 @@ export default function EventoDetalhePage() {
             <>
               {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
               <div
-                className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
+                className="bg-brand-purple/95 fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] px-4 pt-3 backdrop-blur-sm sm:hidden"
                 style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
               >
                 <Button
@@ -715,7 +722,7 @@ export default function EventoDetalhePage() {
               {/* Entrada manual pelo user, para quando não há QR Code ou a câmara falha */}
               <form
                 onSubmit={handleManualSubmit}
-                className="flex flex-col gap-3 border border-brand-purple-vibrant/20 p-4 sm:flex-row sm:items-end"
+                className="border-brand-purple-vibrant/20 flex flex-col gap-3 border p-4 sm:flex-row sm:items-end"
               >
                 <div className="relative flex-1">
                   <label
@@ -756,7 +763,7 @@ export default function EventoDetalhePage() {
                             aria-selected={
                               normalizeLogin(participant.login) === normalizeLogin(manualLogin)
                             }
-                            className="group flex w-full items-center gap-3 border-b border-brand-turquoise/10 px-3 py-2.5 text-left last:border-b-0 hover:bg-brand-turquoise/10 focus:bg-brand-turquoise/10 focus:outline-none"
+                            className="group border-brand-turquoise/10 hover:bg-brand-turquoise/10 focus:bg-brand-turquoise/10 flex w-full items-center gap-3 border-b px-3 py-2.5 text-left last:border-b-0 focus:outline-none"
                             onMouseDown={(mouseEvent) => mouseEvent.preventDefault()}
                             onClick={() => {
                               setManualLogin(participant.login);
@@ -780,7 +787,7 @@ export default function EventoDetalhePage() {
                             <Icon
                               name="UserCheck"
                               size="sm"
-                              className="ml-auto text-brand-turquoise opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                              className="text-brand-turquoise ml-auto opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
                             />
                           </button>
                         ))
@@ -848,7 +855,7 @@ export default function EventoDetalhePage() {
           {/* Presença */}
           <div className="grid gap-3 sm:grid-cols-2">
             <EventDetailCard icon="LogIn" label="Fizeram Check-in">
-              <p className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
+              <p className="text-brand-purple-vibrant dark:text-brand-turquoise text-3xl font-black">
                 {checkinCount}
                 <span className="text-text-secondary text-base font-normal">
                   {" "}
@@ -857,7 +864,7 @@ export default function EventoDetalhePage() {
               </p>
             </EventDetailCard>
             <EventDetailCard icon="LogOut" label="Fizeram Check-out">
-              <p className="text-3xl font-black text-brand-purple-vibrant dark:text-brand-turquoise">
+              <p className="text-brand-purple-vibrant dark:text-brand-turquoise text-3xl font-black">
                 {checkoutCount}
                 <span className="text-text-secondary text-base font-normal">
                   {" "}
@@ -898,9 +905,9 @@ export default function EventoDetalhePage() {
                 )}
               </p>
               {event.maxPeople ? (
-                <div className="mt-3 h-1.5 overflow-hidden bg-brand-purple-vibrant/15">
+                <div className="bg-brand-purple-vibrant/15 mt-3 h-1.5 overflow-hidden">
                   <div
-                    className="h-full bg-brand-turquoise"
+                    className="bg-brand-turquoise h-full"
                     style={{
                       width: `${Math.min(((event.subscribers ?? 0) / event.maxPeople) * 100, 100)}%`,
                     }}
@@ -910,7 +917,7 @@ export default function EventoDetalhePage() {
             </EventDetailCard>
           </div>
 
-          <section className="border border-brand-purple-vibrant/20 p-5">
+          <section className="border-brand-purple-vibrant/20 border p-5">
             <p className="text-xs font-black tracking-widest text-[#C4B5FD] uppercase">Descrição</p>
             <EventDescription text={event.description} />
           </section>
@@ -921,7 +928,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("todos")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "todos"
-                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                  ? "text-brand-on-surface border-brand-turquoise border-b-2"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -931,7 +938,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("avaliacoes")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "avaliacoes"
-                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                  ? "text-brand-on-surface border-brand-turquoise border-b-2"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -941,7 +948,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("presentes")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "presentes"
-                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                  ? "text-brand-on-surface border-brand-turquoise border-b-2"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -951,7 +958,7 @@ export default function EventoDetalhePage() {
               onClick={() => setActiveSection("ausentes")}
               className={`shrink-0 px-4 py-2 text-sm font-black tracking-wider whitespace-nowrap uppercase transition-colors ${
                 activeSection === "ausentes"
-                  ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                  ? "text-brand-on-surface border-brand-turquoise border-b-2"
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
@@ -1010,11 +1017,7 @@ export default function EventoDetalhePage() {
                   <div className="mb-4 flex flex-wrap items-start gap-2 border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
                     <Icon name="AlertTriangle" size="sm" className="mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1 wrap-break-word">{participantsError}</div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void loadParticipants()}
-                    >
+                    <Button variant="outline" size="sm" onClick={() => void loadParticipants()}>
                       Tentar novamente
                     </Button>
                   </div>
@@ -1141,11 +1144,11 @@ export default function EventoDetalhePage() {
                   {!isLoadingRating && rating && rating.total > 0 && (
                     <div className="grid gap-6 md:grid-cols-2">
                       <div className="flex items-center gap-4">
-                        <p className="text-3xl font-black text-brand-purple-vibrant sm:text-4xl dark:text-brand-turquoise">
+                        <p className="text-brand-purple-vibrant dark:text-brand-turquoise text-3xl font-black sm:text-4xl">
                           {rating.average.toFixed(1)}
                         </p>
                         <div>
-                          <div className="flex text-brand-turquoise">
+                          <div className="text-brand-turquoise flex">
                             {[1, 2, 3, 4, 5].map((star) => (
                               <Icon
                                 key={star}
@@ -1173,9 +1176,9 @@ export default function EventoDetalhePage() {
                               <span className="text-text-secondary w-8 shrink-0 font-bold">
                                 {star} ★
                               </span>
-                              <div className="h-2 flex-1 overflow-hidden bg-brand-purple-vibrant/15">
+                              <div className="bg-brand-purple-vibrant/15 h-2 flex-1 overflow-hidden">
                                 <div
-                                  className="h-full bg-brand-turquoise"
+                                  className="bg-brand-turquoise h-full"
                                   style={{ width: `${percent}%` }}
                                 />
                               </div>
@@ -1576,7 +1579,7 @@ function EventDetailCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-surface border border-brand-purple-vibrant/20 p-5 shadow-sm">
+    <section className="bg-surface border-brand-purple-vibrant/20 border p-5 shadow-sm">
       <div className="mb-4 flex items-center gap-2">
         <Icon name={icon} size="sm" className="text-brand-turquoise" />
         <p className="text-xs font-black tracking-widest text-[#C4B5FD] uppercase">{label}</p>

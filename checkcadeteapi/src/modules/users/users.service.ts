@@ -32,6 +32,18 @@ import { IntraService } from '../integrations/intra/intra.service';
 
 import { ConfigService } from '@nestjs/config';
 import { AccountNotificationsService } from './account-notifications.service';
+import PDFDocument from 'pdfkit';
+import * as QRCode from 'qrcode';
+import {
+  PDF_COLORS,
+  PDF_MARGIN,
+  drawPdfCutBox,
+  drawPdfFooters,
+  drawPdfHeader,
+  drawPdfQrCode,
+  mm,
+  textLine,
+} from '@/common/pdf/pdf-brand';
 
 const userSelect = {
   id: true,
@@ -847,9 +859,6 @@ export class UsersService {
     cursusId: number,
     rangeBegin?: string,
   ): Promise<Buffer> {
-    const PDFDocument = require('pdfkit');
-    const QRCode = require('qrcode');
-
     /*
      * ============================================================
      * BUSCAR TODOS OS ESTUDANTES DO CURSO
@@ -881,111 +890,81 @@ export class UsersService {
 
     /*
      * ============================================================
-     * CRIAR PDF
+     * CRIAR PDF (identidade 42 Luanda · CheckCadete)
      * ============================================================
      */
 
-    // O PDFDocument do pdfkit gera o PDF em partes (chunks) à medida que ele é criado. Para obter o PDF completo como um Buffer, precisamos coletar esses chunks e concatená-los no final.
+    // bufferPages: os rodapés ("Página x de y") escrevem-se no fim, quando já se sabe o total.
     const doc = new PDFDocument({
       size: 'A4',
-      margin: 40,
+      margin: 0,
+      bufferPages: true,
+      info: {
+        Title: `QR Codes - ${cursusName}`,
+        Author: '42 Luanda',
+        Subject: 'QR Codes dos estudantes',
+        Creator: 'CheckCadete',
+      },
     });
 
-    // Array para armazenar os chunks de dados do PDF gerado.
-    // Buffer é uma classe do Node.js que representa uma sequência de bytes. Aqui, estamos usando um array de Buffer para armazenar os dados do PDF à medida que ele é gerado.
+    // O PDFKit gera o PDF em partes (chunks); juntam-se num Buffer no fim.
     const chunks: Buffer[] = [];
-
-    // Evento que é acionado sempre que um novo chunk de dados do PDF é gerado. Cada chunk é adicionado ao array chunks.
     doc.on('data', (chunk: Buffer) => {
       chunks.push(chunk);
     });
-
-    // Promise que será resolvida quando o PDF estiver completamente gerado. O evento 'end' é acionado quando o PDF é finalizado, e nesse momento concatenamos todos os chunks em um único Buffer e resolvemos a Promise com esse Buffer.
     const pdfPromise = new Promise<Buffer>((resolve, reject) => {
       doc.on('end', () => {
         resolve(Buffer.concat(chunks));
       });
-
       doc.on('error', reject);
     });
 
-    /*
-     * ============================================================
-     * CABEÇALHO
-     * ============================================================
-     */
-
-    doc.fontSize(18).font('Helvetica-Bold').text('CheckCadete');
-
-    doc
-      .moveDown(0.3)
-      .fontSize(13)
-      .font('Helvetica')
-      .text('QR Codes dos Estudantes');
-
-    doc
-      .moveDown(0.2)
-      .fontSize(10)
-      .text(`Curso: ${cursusName} - ID: ${cursusId}`);
-
-    doc
-      .moveDown(0.2)
-      .text(
-        `Data: ${new Date().toLocaleDateString()} - Hora: ${new Date().toLocaleTimeString()}`,
-      );
-
-    doc
-      .moveDown(0.2)
-      .text(`Intervalo de datas: ${rangeBegin ?? 'Não especificado'}`);
-
-    doc.moveDown(0.2).text(`Total de estudantes: ${students.length}`);
-
-    doc.moveDown(1);
+    const subtitle = [
+      `${cursusName} (ID ${cursusId})`,
+      `${students.length} estudante(s)`,
+      rangeBegin ? `Início do cursus: ${rangeBegin}` : null,
+    ]
+      .filter(Boolean)
+      .join('  ·  ');
+    const header = () =>
+      drawPdfHeader(doc, { title: 'QR Codes dos estudantes', subtitle });
 
     /*
      * ============================================================
-     * CONFIGURAÇÃO DA GRELHA
+     * GRELHA DE CARTÕES (3 × 4 por página, com linhas de corte)
      * ============================================================
      */
-
-    const pageWidth =
-      doc.page.width - doc.page.margins.left - doc.page.margins.right;
 
     const columns = 3;
+    const rows = 4;
+    const gapX = mm(5);
+    const gapY = mm(4);
+    const usableWidth = doc.page.width - PDF_MARGIN * 2;
+    const cardWidth = (usableWidth - gapX * (columns - 1)) / columns;
+    const cardHeight = mm(57);
+    const qrSize = mm(34);
+    const perPage = columns * rows;
 
-    const cardWidth = pageWidth / columns;
+    let gridTop = header();
 
-    const cardHeight = 190;
-
-    const qrSize = 120;
-
-    const startX = doc.page.margins.left;
-
-    let currentX = startX;
-    let currentY = doc.y;
-
-    /*
-     * ============================================================
-     * GERAR QR CODES
-     * ============================================================
-     */
+    if (students.length === 0) {
+      doc.font('Helvetica').fontSize(11).fillColor(PDF_COLORS.muted);
+      textLine(doc, 'Nenhum estudante encontrado.', PDF_MARGIN, gridTop);
+    }
 
     for (let index = 0; index < students.length; index++) {
       const student = students[index];
+      const slot = index % perPage;
 
-      /*
-       * Nova página quando necessário
-       */
-      if (currentY + cardHeight > doc.page.height - doc.page.margins.bottom) {
-        doc.addPage();
-
-        currentX = startX;
-        currentY = doc.page.margins.top;
+      if (index > 0 && slot === 0) {
+        doc.addPage({ size: 'A4', margin: 0 });
+        gridTop = header();
       }
 
-      /*
-       * Conteúdo cifrado do QR (mesmo formato de GET /users/me/qr)
-       */
+      const cardX = PDF_MARGIN + (slot % columns) * (cardWidth + gapX);
+      const cardY = gridTop + Math.floor(slot / columns) * (cardHeight + gapY);
+
+      // Conteúdo cifrado do QR (mesmo formato de GET /users/me/qr)
       const encryptedQr = encodeStudentQr(
         {
           intraId: student.user?.id,
@@ -1002,97 +981,59 @@ export class UsersService {
         );
       }
 
-      const qrDataUrl = await QRCode.toDataURL(encryptedQr, {
+      const qrBuffer: Buffer = await QRCode.toBuffer(encryptedQr, {
         ...STUDENT_QR_OPTIONS,
-        width: qrSize,
+        type: 'png',
+        width: 360,
       });
 
-      const base64Data = qrDataUrl.replace(/^data:image\/png;base64,/, '');
-
-      const qrBuffer = Buffer.from(base64Data, 'base64');
-
-      /*
-       * Caixa do estudante
-       */
-
-      doc
-        .rect(currentX + 5, currentY, cardWidth - 10, cardHeight - 10)
-        .stroke();
-
-      /*
-       * QR
-       */
-
-      const qrX = currentX + (cardWidth - qrSize) / 2;
-
-      doc.image(qrBuffer, qrX, currentY + 10, {
-        width: qrSize,
-        height: qrSize,
-      });
-
-      /*
-       * Nome
-       */
+      drawPdfCutBox(doc, cardX, cardY, cardWidth, cardHeight);
+      drawPdfQrCode(
+        doc,
+        qrBuffer,
+        cardX + (cardWidth - qrSize) / 2,
+        cardY + mm(5),
+        qrSize,
+      );
 
       const displayName =
         student.user?.displayname ??
         `${student.user?.first_name ?? ''} ${
           student.user?.last_name ?? ''
         }`.trim();
+      const textWidth = cardWidth - mm(6);
+      const textX = cardX + mm(3);
 
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(PDF_COLORS.ink);
+      textLine(doc, displayName, textX, cardY + mm(43), {
+        width: textWidth,
+        align: 'center',
+      });
+      doc.font('Helvetica').fontSize(8).fillColor(PDF_COLORS.muted);
+      textLine(
+        doc,
+        `@${student.user?.login}  ·  ID ${student.user?.id}`,
+        textX,
+        cardY + mm(48),
+        { width: textWidth, align: 'center' },
+      );
       doc
         .font('Helvetica-Bold')
-        .fontSize(9)
-        .text(displayName, currentX + 10, currentY + 135, {
-          width: cardWidth - 20,
+        .fontSize(5.5)
+        .fillColor(PDF_COLORS.turquoiseText);
+      textLine(
+        doc,
+        'VÁLIDO PARA REFEIÇÕES E EVENTOS',
+        textX,
+        cardY + mm(52.3),
+        {
+          width: textWidth,
           align: 'center',
-        });
-
-      /*
-       * Login
-       */
-
-      doc
-        .font('Helvetica')
-        .fontSize(8)
-        .text(`@${student.user?.login}`, currentX + 10, currentY + 150, {
-          width: cardWidth - 20,
-          align: 'center',
-        });
-
-      /*
-       * ID
-       */
-
-      doc
-        .fontSize(7)
-        .fillColor('#555555')
-        .text(`ID: ${student.user?.id}`, currentX + 10, currentY + 165, {
-          width: cardWidth - 20,
-          align: 'center',
-        })
-        .fillColor('#000000');
-
-      /*
-       * Próxima coluna
-       */
-
-      currentX += cardWidth;
-
-      if (index % columns === columns - 1) {
-        currentX = startX;
-        currentY += cardHeight;
-      }
+        },
+      );
     }
 
-    /*
-     * Caso não existam estudantes
-     */
-
-    if (students.length === 0) {
-      doc.font('Helvetica').fontSize(12).text('Nenhum estudante encontrado.');
-    }
-
+    drawPdfFooters(doc);
     doc.end();
 
     return pdfPromise;

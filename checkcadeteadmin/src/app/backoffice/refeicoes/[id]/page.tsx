@@ -8,10 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import {
-  QrScannerScreen,
-  type QrScanFeedback,
-} from "@/components/ui/QrScannerScreen";
+import { QrScannerScreen, type QrScanFeedback } from "@/components/ui/QrScannerScreen";
 import { Table } from "@/components/ui/Table";
 import { Toast } from "@/components/ui/Toast";
 import { MealFormModal } from "@/components/meals/MealFormModal";
@@ -52,7 +49,8 @@ import {
   drawPdfSectionTitle,
   drawPdfStatBoxes,
   drawPdfTable,
-  loadPdfLogo,
+  loadPdfBrand,
+  savePdf,
   PDF_TABLE_WIDTH,
 } from "@/lib/pdf-report";
 import { useAuthStore } from "@/store/auth-store";
@@ -421,9 +419,9 @@ export default function RefeicaoDetalhePage() {
       // Exporta a lista visível (respeita o filtro e a pesquisa activos).
       const rows = filteredRoster;
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-      const redrawHeader = () => drawPdfHeader(pdf, logo, "Lista do curso", meal.name);
+      const redrawHeader = () => drawPdfHeader(pdf, brand, "Lista do curso", meal.name);
 
       let y = redrawHeader();
       y = drawPdfStatBoxes(pdf, y, [
@@ -448,7 +446,7 @@ export default function RefeicaoDetalhePage() {
         redrawHeader,
       );
 
-      pdf.save(`lista-curso-${meal.id}.pdf`);
+      savePdf(pdf, brand, `lista-curso-${meal.id}.pdf`);
     } catch (error) {
       setToastMessage({
         title: error instanceof Error ? error.message : "Não foi possível gerar o PDF.",
@@ -489,9 +487,9 @@ export default function RefeicaoDetalhePage() {
     try {
       const allReviews = await fetchAllMealReviews(meal.id);
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
-      const redrawHeader = () => drawPdfHeader(pdf, logo, "Avaliações e Comentários", meal.name);
+      const redrawHeader = () => drawPdfHeader(pdf, brand, "Avaliações e Comentários", meal.name);
 
       let y = redrawHeader();
       y = drawPdfStatBoxes(pdf, y, [
@@ -516,7 +514,7 @@ export default function RefeicaoDetalhePage() {
         ]),
         redrawHeader,
       );
-      pdf.save(`avaliacoes-${meal.id}.pdf`);
+      savePdf(pdf, brand, `avaliacoes-${meal.id}.pdf`);
     } catch (error) {
       setToastMessage({
         title: error instanceof Error ? error.message : "Não foi possível gerar o PDF.",
@@ -574,11 +572,11 @@ export default function RefeicaoDetalhePage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="bg-brand-purple relative overflow-hidden border border-[#3E1C7E] p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
+        <div className="bg-brand-turquoise absolute top-0 bottom-0 left-0 w-2" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -651,7 +649,7 @@ export default function RefeicaoDetalhePage() {
       {/* Barra fixa no telemóvel: o scanner é o uso principal deste ecrã. */}
       {canManage && (
         <div
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] bg-brand-purple/95 px-4 pt-3 backdrop-blur-sm sm:hidden"
+          className="bg-brand-purple/95 fixed inset-x-0 bottom-0 z-30 border-t border-[#3E1C7E] px-4 pt-3 backdrop-blur-sm sm:hidden"
           style={{ paddingBottom: "max(env(safe-area-inset-bottom), 12px)" }}
         >
           <Button
@@ -674,10 +672,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Porções
               </CardTitle>
-              <Icon name="Database" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="Database" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {meal.quantity}
               </div>
             </CardContent>
@@ -689,10 +687,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Receberam
               </CardTitle>
-              <Icon name="CheckCircle2" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="CheckCircle2" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {rosterStats.received}
               </div>
             </CardContent>
@@ -704,10 +702,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Avaliação Média
               </CardTitle>
-              <Icon name="Star" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="Star" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {avgRating > 0 ? avgRating.toFixed(1) : "—"}
               </div>
             </CardContent>
@@ -719,10 +717,10 @@ export default function RefeicaoDetalhePage() {
               <CardTitle className="text-text-primary min-w-0 text-xs font-black uppercase sm:text-sm">
                 Total de Avaliações
               </CardTitle>
-              <Icon name="MessageSquare" size="md" className="shrink-0 text-brand-turquoise" />
+              <Icon name="MessageSquare" size="md" className="text-brand-turquoise shrink-0" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-black text-brand-purple-vibrant sm:text-3xl dark:text-brand-turquoise">
+              <div className="text-brand-purple-vibrant dark:text-brand-turquoise text-2xl font-black sm:text-3xl">
                 {reviewsSummary?.total ?? 0}
               </div>
             </CardContent>
@@ -736,7 +734,7 @@ export default function RefeicaoDetalhePage() {
           onClick={() => setActiveSection("receberam")}
           className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
             activeSection === "receberam"
-              ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+              ? "text-brand-on-surface border-brand-turquoise border-b-2"
               : "text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -746,7 +744,7 @@ export default function RefeicaoDetalhePage() {
           onClick={() => setActiveSection("avaliacoes")}
           className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
             activeSection === "avaliacoes"
-              ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+              ? "text-brand-on-surface border-brand-turquoise border-b-2"
               : "text-text-secondary hover:text-text-primary"
           }`}
         >
@@ -813,7 +811,7 @@ export default function RefeicaoDetalhePage() {
                   onClick={() => setRosterFilter(tab.value)}
                   className={`px-2 py-1.5 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-3 ${
                     rosterFilter === tab.value
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -915,7 +913,7 @@ export default function RefeicaoDetalhePage() {
                                 variant="brand"
                                 size="sm"
                                 icon="CheckCircle2"
-                                className="animate-pulse border-brand-turquoise bg-brand-turquoise/25"
+                                className="border-brand-turquoise bg-brand-turquoise/25 animate-pulse"
                               >
                                 Acabou de levantar
                               </Badge>
@@ -1041,19 +1039,23 @@ export default function RefeicaoDetalhePage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex shrink-0 text-brand-turquoise">
+                    <div className="text-brand-turquoise flex shrink-0">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Icon
                           key={star}
                           name="Star"
                           size="xs"
-                          className={star <= review.rating ? "fill-current" : "text-brand-purple-vibrant/30"}
+                          className={
+                            star <= review.rating ? "fill-current" : "text-brand-purple-vibrant/30"
+                          }
                         />
                       ))}
                     </div>
                   </div>
                   {review.comment && (
-                    <p className="text-text-secondary mt-3 text-sm wrap-break-word">{review.comment}</p>
+                    <p className="text-text-secondary mt-3 text-sm wrap-break-word">
+                      {review.comment}
+                    </p>
                   )}
                 </div>
               ))

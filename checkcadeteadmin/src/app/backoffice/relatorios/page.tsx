@@ -32,15 +32,16 @@ import { MEAL_TYPE_LABELS, type MealType } from "@/lib/meals/types";
 import { fetchCourses } from "@/lib/courses/client";
 import { downloadCsv, toCsv } from "@/lib/reports/csv";
 import type { Course } from "@/lib/courses/types";
-import type { jsPDF } from "jspdf";
 import {
+  drawPdfBulletList,
+  drawPdfHeader,
   drawPdfSectionTitle,
+  drawPdfStatBoxes,
+  drawPdfWrapTable as drawPdfTable,
   ensureSpace as ensurePdfSpace,
-  loadPdfLogo,
-  PDF_MARGIN,
-  PDF_PAGE_HEIGHT,
-  PDF_PAGE_WIDTH,
+  loadPdfBrand,
   PDF_TABLE_WIDTH,
+  savePdf,
 } from "@/lib/reports/pdf-kit";
 import { MealsRecipientsSection } from "@/components/reports/MealsRecipientsSection";
 import {
@@ -196,7 +197,7 @@ function AttendeeListSection({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Pesquisar por nome..."
-              className="bg-secondary/20 border-border/50 text-text-primary w-full rounded-md border py-1.5 pr-2 pl-7 text-xs focus:border-brand-turquoise focus:outline-none"
+              className="bg-secondary/20 border-border/50 text-text-primary focus:border-brand-turquoise w-full rounded-md border py-1.5 pr-2 pl-7 text-xs focus:outline-none"
             />
           </div>
         )}
@@ -234,7 +235,7 @@ function AttendeeListSection({
       {remaining > 0 && (
         <button
           onClick={onToggle}
-          className="text-text-secondary mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors hover:text-brand-turquoise"
+          className="text-text-secondary hover:text-brand-turquoise mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors"
         >
           <Icon name="ChevronDown" size="xs" /> Mostrar mais {remaining} usuários
         </button>
@@ -242,7 +243,7 @@ function AttendeeListSection({
       {isExpanded && attendees.length > 5 && (
         <button
           onClick={onToggle}
-          className="text-text-secondary mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors hover:text-brand-turquoise"
+          className="text-text-secondary hover:text-brand-turquoise mt-3 flex w-full items-center justify-center gap-1 text-xs font-bold uppercase transition-colors"
         >
           <Icon name="ChevronUp" size="xs" /> Mostrar menos
         </button>
@@ -303,166 +304,6 @@ const getConsumptionStatus = (rate: number): { label: string; variant: BadgeVari
   if (rate >= 70) return { label: "Bom", variant: "info" };
   if (rate >= 40) return { label: "Moderado", variant: "warning" };
   return { label: "Baixo", variant: "error" };
-};
-
-// ---------------------------------------------------------------------------
-// Geração do PDF de "Exportar Relatório" — layout partilhado por Eventos e
-// Refeições. Medidas, logótipo, títulos de secção e quebra de página vêm de
-// `@/lib/reports/pdf-kit`. O cabeçalho com a faixa escura, os cartões com
-// barra de destaque, as tabelas de altura variável e o rodapé são próprios
-// deste relatório e ficam aqui para não mudar o seu aspecto.
-// ---------------------------------------------------------------------------
-
-const drawPdfHeader = (pdf: jsPDF, logo: string, title: string, periodLabel: string): number => {
-  pdf.setFillColor(27, 11, 63);
-  pdf.rect(0, 0, PDF_PAGE_WIDTH, 4, "F");
-  pdf.setFillColor(250, 250, 250);
-  pdf.rect(0, 4, PDF_PAGE_WIDTH, 30, "F");
-  pdf.setDrawColor(190, 190, 190);
-  pdf.line(0, 34, PDF_PAGE_WIDTH, 34);
-  pdf.addImage(logo, "PNG", PDF_MARGIN, 10, 36, 16.4);
-  pdf.setFillColor(20, 232, 196);
-  pdf.rect(PDF_PAGE_WIDTH - PDF_MARGIN - 1.5, 10, 1.5, 16, "F");
-  pdf.setTextColor(27, 11, 63);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(11);
-  pdf.text(title, PDF_PAGE_WIDTH - PDF_MARGIN - 4, 16, { align: "right" });
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.setTextColor(85, 85, 85);
-  pdf.text(
-    `Período: ${periodLabel}  •  Emitido em ${new Date().toLocaleString("pt-BR")}`,
-    PDF_PAGE_WIDTH - PDF_MARGIN - 4,
-    23,
-    { align: "right" },
-  );
-  return 46;
-};
-
-const drawPdfStatBoxes = (
-  pdf: jsPDF,
-  y: number,
-  stats: { label: string; value: string }[],
-): number => {
-  const gap = 4;
-  const boxHeight = 18;
-  const boxWidth = (PDF_TABLE_WIDTH - gap * (stats.length - 1)) / stats.length;
-  stats.forEach((stat, index) => {
-    const x = PDF_MARGIN + index * (boxWidth + gap);
-    pdf.setFillColor(250, 250, 250);
-    pdf.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "F");
-    pdf.setDrawColor(210, 210, 210);
-    pdf.roundedRect(x, y, boxWidth, boxHeight, 1.5, 1.5, "S");
-    pdf.setFillColor(20, 232, 196);
-    pdf.roundedRect(x, y, boxWidth, 2, 1.5, 1.5, "F");
-    pdf.setTextColor(35, 35, 35);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(12);
-    pdf.text(stat.value, x + boxWidth / 2, y + 9, { align: "center", maxWidth: boxWidth - 4 });
-    pdf.setTextColor(85, 85, 85);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6.5);
-    pdf.text(stat.label, x + boxWidth / 2, y + 14.5, { align: "center", maxWidth: boxWidth - 4 });
-  });
-  return y + boxHeight + 8;
-};
-
-const drawPdfBulletList = (pdf: jsPDF, y: number, title: string, lines: string[]): number => {
-  if (lines.length === 0) return y;
-  let cursorY = y;
-  pdf.setTextColor(35, 35, 35);
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(9);
-  pdf.text(title, PDF_MARGIN, cursorY);
-  cursorY += 6;
-  pdf.setFont("helvetica", "normal");
-  pdf.setFontSize(8);
-  pdf.setTextColor(85, 85, 85);
-  lines.forEach((line) => {
-    const wrapped = pdf.splitTextToSize(`•  ${line}`, PDF_TABLE_WIDTH - 2);
-    pdf.text(wrapped, PDF_MARGIN + 2, cursorY);
-    cursorY += wrapped.length * 5;
-  });
-  return cursorY + 4;
-};
-
-const drawPdfTable = (
-  pdf: jsPDF,
-  startY: number,
-  headers: string[],
-  colWidths: number[],
-  rows: string[][],
-  redrawHeader: () => number,
-): number => {
-  let y = startY;
-  const headerHeight = 10;
-  const cellPadding = 2;
-  const lineHeight = 3.4;
-
-  const drawHeaderRow = () => {
-    pdf.setFillColor(27, 11, 63);
-    pdf.rect(PDF_MARGIN, y, PDF_TABLE_WIDTH, headerHeight, "F");
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(7);
-    let x = PDF_MARGIN;
-    headers.forEach((header, index) => {
-      pdf.text(header, x + cellPadding, y + 6.5, { maxWidth: colWidths[index] - cellPadding * 2 });
-      x += colWidths[index];
-    });
-    y += headerHeight;
-  };
-
-  drawHeaderRow();
-
-  rows.forEach((row, rowIndex) => {
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7.5);
-    const cellLines = row.map((cell, cellIndex) =>
-      pdf.splitTextToSize(String(cell), colWidths[cellIndex] - cellPadding * 2),
-    );
-    const rowHeight = Math.max(
-      8,
-      Math.max(...cellLines.map((lines) => lines.length)) * lineHeight + 3.5,
-    );
-
-    if (y + rowHeight > PDF_PAGE_HEIGHT - PDF_MARGIN) {
-      pdf.addPage();
-      y = redrawHeader();
-      drawHeaderRow();
-    }
-    if (rowIndex % 2 === 1) {
-      pdf.setFillColor(248, 248, 248);
-      pdf.rect(PDF_MARGIN, y, PDF_TABLE_WIDTH, rowHeight, "F");
-    }
-    pdf.setTextColor(60, 60, 60);
-    let x = PDF_MARGIN;
-    cellLines.forEach((lines, cellIndex) => {
-      pdf.text(lines, x + cellPadding, y + 5, { maxWidth: colWidths[cellIndex] - cellPadding * 2 });
-      x += colWidths[cellIndex];
-    });
-    pdf.setDrawColor(225, 225, 225);
-    pdf.line(PDF_MARGIN, y + rowHeight, PDF_MARGIN + PDF_TABLE_WIDTH, y + rowHeight);
-    y += rowHeight;
-  });
-
-  return y + 8;
-};
-
-const drawPdfFooters = (pdf: jsPDF) => {
-  const pages = pdf.getNumberOfPages();
-  for (let page = 1; page <= pages; page++) {
-    pdf.setPage(page);
-    pdf.setDrawColor(210, 210, 210);
-    pdf.line(PDF_MARGIN, PDF_PAGE_HEIGHT - 11, PDF_PAGE_WIDTH - PDF_MARGIN, PDF_PAGE_HEIGHT - 11);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7);
-    pdf.setTextColor(110, 110, 110);
-    pdf.text("42 Luanda • CheckCadete Admin", PDF_MARGIN, PDF_PAGE_HEIGHT - 6);
-    pdf.text(`Página ${page} de ${pages}`, PDF_PAGE_WIDTH - PDF_MARGIN, PDF_PAGE_HEIGHT - 6, {
-      align: "right",
-    });
-  }
 };
 
 type MealPoint = {
@@ -967,12 +808,12 @@ export default function RelatoriosPage() {
     setIsPdfExporting(true);
     try {
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
       const periodLabel = PERIOD_OPTIONS.find((p) => p.value === period)?.label ?? "";
       const title =
         selectedCategory === "events" ? "RELATÓRIO DE EVENTOS" : "RELATÓRIO DE REFEIÇÕES";
-      const redrawHeader = () => drawPdfHeader(pdf, logo, title, periodLabel);
+      const redrawHeader = () => drawPdfHeader(pdf, brand, title, `Período: ${periodLabel}`);
 
       let y = redrawHeader();
 
@@ -1116,8 +957,9 @@ export default function RelatoriosPage() {
         );
       }
 
-      drawPdfFooters(pdf);
-      pdf.save(
+      savePdf(
+        pdf,
+        brand,
         `relatorio-${selectedCategory === "events" ? "eventos" : "refeicoes"}-${period}.pdf`,
       );
     } finally {
@@ -1219,11 +1061,11 @@ export default function RelatoriosPage() {
 
       {/* Hero Banner 42 Luanda */}
       <div
-        className="relative overflow-hidden border border-[#3E1C7E] bg-brand-purple p-5 text-white shadow-2xl sm:p-6 md:p-8"
+        className="bg-brand-purple relative overflow-hidden border border-[#3E1C7E] p-5 text-white shadow-2xl sm:p-6 md:p-8"
         style={{ clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" }}
       >
         <div className="bg-42-stripe absolute top-0 right-0 left-0 h-1.5" />
-        <div className="absolute top-0 bottom-0 left-0 w-2 bg-brand-turquoise" />
+        <div className="bg-brand-turquoise absolute top-0 bottom-0 left-0 w-2" />
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -1238,7 +1080,7 @@ export default function RelatoriosPage() {
               <Badge variant="brand" icon="FileText">
                 Análises
               </Badge>
-              <span className="text-xs font-extrabold tracking-widest text-brand-turquoise uppercase">
+              <span className="text-brand-turquoise text-xs font-extrabold tracking-widest uppercase">
                 42 Network Luanda
               </span>
             </div>
@@ -1392,7 +1234,7 @@ export default function RelatoriosPage() {
                 onClick={() => setActiveTab("dashboard")}
                 className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "dashboard"
-                    ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                    ? "text-brand-on-surface border-brand-turquoise border-b-2"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -1402,7 +1244,7 @@ export default function RelatoriosPage() {
                 onClick={() => setActiveTab("participation")}
                 className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "participation"
-                    ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                    ? "text-brand-on-surface border-brand-turquoise border-b-2"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -1412,7 +1254,7 @@ export default function RelatoriosPage() {
                 onClick={() => setActiveTab("attendance")}
                 className={`shrink-0 px-3 py-2 text-xs font-black tracking-wider whitespace-nowrap uppercase transition-colors sm:px-4 sm:text-sm ${
                   activeTab === "attendance"
-                    ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                    ? "text-brand-on-surface border-brand-turquoise border-b-2"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
@@ -1516,7 +1358,7 @@ export default function RelatoriosPage() {
                             </div>
                             <p className="text-text-muted mt-1 text-xs">Média geral</p>
                           </div>
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-purple-vibrant/10 text-brand-purple-vibrant">
+                          <div className="bg-brand-purple-vibrant/10 text-brand-purple-vibrant flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                             <Icon name="BarChart2" size="sm" />
                           </div>
                         </CardContent>
@@ -1831,7 +1673,7 @@ export default function RelatoriosPage() {
                                       {event.name}
                                     </td>
                                     <td className="px-4 py-3 whitespace-nowrap">{event.date}</td>
-                                    <td className="px-4 py-3 font-bold text-brand-turquoise">
+                                    <td className="text-brand-turquoise px-4 py-3 font-bold">
                                       {event.participants}
                                     </td>
                                     <td className="px-4 py-3">{event.capacity}</td>
@@ -1878,7 +1720,7 @@ export default function RelatoriosPage() {
                     <Col span={6} mdSpan={3}>
                       <Card elevation="sm" radius="lg" className="h-full">
                         <CardContent className="p-4 text-center">
-                          <div className="text-3xl font-black text-brand-turquoise">
+                          <div className="text-brand-turquoise text-3xl font-black">
                             {occupancyBuckets.moderate}
                           </div>
                           <p className="text-text-secondary mt-1 text-xs">
@@ -1977,7 +1819,7 @@ export default function RelatoriosPage() {
                         value={eventSearch}
                         onChange={(e) => setEventSearch(e.target.value)}
                         placeholder="Pesquisar por nome do evento ou data..."
-                        className="bg-secondary/20 border-border/50 text-text-primary w-full rounded-md border py-2 pr-2 pl-7 text-sm focus:border-brand-turquoise focus:outline-none"
+                        className="bg-secondary/20 border-border/50 text-text-primary focus:border-brand-turquoise w-full rounded-md border py-2 pr-2 pl-7 text-sm focus:outline-none"
                       />
                     </div>
                   )}
@@ -2271,7 +2113,7 @@ export default function RelatoriosPage() {
                         </div>
                         <p className="text-text-muted mt-1 text-xs">No período selecionado</p>
                       </div>
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-purple-vibrant/10 text-brand-purple-vibrant">
+                      <div className="bg-brand-purple-vibrant/10 text-brand-purple-vibrant flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
                         <Icon name="Coffee" size="sm" />
                       </div>
                     </CardContent>
@@ -2346,7 +2188,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("overview")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "overview"
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2356,7 +2198,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("byType")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "byType"
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2366,7 +2208,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("detailed")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "detailed"
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2376,7 +2218,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("trends")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "trends"
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2386,7 +2228,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("ratings")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "ratings"
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2396,7 +2238,7 @@ export default function RelatoriosPage() {
                   onClick={() => setMealsSubTab("recipients")}
                   className={`px-4 py-2 text-sm font-black tracking-wider uppercase transition-colors ${
                     mealsSubTab === "recipients"
-                      ? "text-brand-on-surface border-b-2 border-brand-turquoise"
+                      ? "text-brand-on-surface border-brand-turquoise border-b-2"
                       : "text-text-secondary hover:text-text-primary"
                   }`}
                 >
@@ -2791,7 +2633,7 @@ export default function RelatoriosPage() {
                         </ResponsiveContainer>
                         <div className="text-text-secondary mt-2 flex flex-wrap justify-center gap-4 text-xs font-bold uppercase">
                           <span className="flex items-center gap-1.5">
-                            <span className="h-0.5 w-4 bg-brand-turquoise" /> Levantadas
+                            <span className="bg-brand-turquoise h-0.5 w-4" /> Levantadas
                           </span>
                           <span className="flex items-center gap-1.5">
                             <span className="h-0.5 w-4 border-t-2 border-dashed border-[#F59E0B]" />{" "}
@@ -2907,9 +2749,7 @@ export default function RelatoriosPage() {
                 </Grid>
               )}
 
-              {mealsSubTab === "recipients" && (
-                <MealsRecipientsSection courses={courses} />
-              )}
+              {mealsSubTab === "recipients" && <MealsRecipientsSection courses={courses} />}
             </div>
           )}
         </div>

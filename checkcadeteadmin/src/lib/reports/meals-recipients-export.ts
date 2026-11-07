@@ -1,6 +1,14 @@
 import { jsPDF } from "jspdf";
 import { downloadCsv, toCsv } from "./csv";
-import { downloadBlob, loadPdfLogo } from "./pdf-kit";
+import {
+  downloadBlob,
+  drawPdfHeader,
+  drawPdfStatBoxes,
+  drawPdfTable,
+  finalizePdf,
+  loadPdfBrand,
+  pdfContentWidth,
+} from "./pdf-kit";
 import type {
   MealsRecipientsReport,
   MealsReceptionsResponse,
@@ -212,115 +220,58 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
     unit: "mm",
     format: "a4",
   });
-
-  const PAGE_WIDTH = 297;
-  const PAGE_HEIGHT = 210;
-  const MARGIN = 12;
-  const USABLE_WIDTH = PAGE_WIDTH - MARGIN * 2; // 273mm
-
-  let logoDataUrl: string | null = null;
-  try {
-    logoDataUrl = await loadPdfLogo();
-  } catch {
-    logoDataUrl = null;
-  }
+  const brand = await loadPdfBrand();
+  const usableWidth = pdfContentWidth(pdf); // 267mm
 
   const fromPart = sanitizeFilePart(report.period.from);
   const toPart = sanitizeFilePart(report.period.to);
   const cursusId = report.filters.cursusId;
   const filename = `refeicoes_${cursusFilePart(cursusId)}_${fromPart}_${toPart}.pdf`;
 
-  const redrawHeader = (): number => {
-    pdf.setFillColor(250, 250, 250);
-    pdf.rect(0, 0, PAGE_WIDTH, 26, "F");
-    pdf.setDrawColor(210, 210, 210);
-    pdf.line(0, 26, PAGE_WIDTH, 26);
-
-    if (logoDataUrl) {
-      pdf.addImage(logoDataUrl, "PNG", MARGIN, 5, 26, 12);
-    } else {
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(14);
-      pdf.setTextColor(20, 232, 196);
-      pdf.text("42 LUANDA", MARGIN, 15);
-    }
-
-    pdf.setTextColor(30, 30, 30);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(12);
-    pdf.text("RELATÓRIO DE REFEIÇÕES RECEBIDAS", PAGE_WIDTH - MARGIN, 11, { align: "right" });
-
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(7.5);
-    pdf.setTextColor(80, 80, 80);
-    const subtitle = `${cursusId ? `Estudantes do cursus ${cursusId}` : "Estudantes de todos os cursus"}  •  Período: ${formatLuandaDate(fromPart)} até ${formatLuandaDate(toPart)}`;
-    pdf.text(subtitle, PAGE_WIDTH - MARGIN, 17, { align: "right" });
-
-    return 34;
-  };
+  const subtitle = `${cursusId ? `Estudantes do cursus ${cursusId}` : "Estudantes de todos os cursus"}  ·  Período: ${formatLuandaDate(fromPart)} até ${formatLuandaDate(toPart)}`;
+  const redrawHeader = () =>
+    drawPdfHeader(pdf, brand, "Relatório de refeições recebidas", subtitle);
 
   let cursorY = redrawHeader();
 
-  // Summary Stat Cards
+  // Cartões de resumo: totais e um por mês
   const stats = [
     { label: "Estudantes", value: String(report.totals.students) },
-    { label: "Refeições Servidas", value: String(report.totals.mealsServed) },
+    { label: "Refeições servidas", value: String(report.totals.mealsServed) },
     { label: "Preparadas", value: String(report.totals.quantity) },
-    { label: "Total Recebidas", value: String(report.totals.receptions) },
+    { label: "Total recebidas", value: String(report.totals.receptions) },
     { label: "Sobraram", value: String(report.totals.remaining) },
   ];
-
-  // Adicionar meses
   const withYear = monthsSpanYears(report.months);
   report.months.forEach((m) => {
-    const monthRec = report.totals.byMonth[m] ?? 0;
-    stats.push({ label: formatMonthLabel(m, { withYear }), value: String(monthRec) });
+    stats.push({
+      label: formatMonthLabel(m, { withYear }),
+      value: String(report.totals.byMonth[m] ?? 0),
+    });
   });
+  cursorY = drawPdfStatBoxes(pdf, cursorY, stats);
 
-  const gap = 3;
-  const boxHeight = 15;
-  const boxWidth = (USABLE_WIDTH - gap * (stats.length - 1)) / stats.length;
-
-  stats.forEach((stat, index) => {
-    const x = MARGIN + index * (boxWidth + gap);
-    pdf.setFillColor(252, 252, 252);
-    pdf.roundedRect(x, cursorY, boxWidth, boxHeight, 1, 1, "F");
-    pdf.setDrawColor(215, 215, 215);
-    pdf.roundedRect(x, cursorY, boxWidth, boxHeight, 1, 1, "S");
-
-    pdf.setTextColor(30, 30, 30);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(10.5);
-    pdf.text(stat.value, x + boxWidth / 2, cursorY + 7, { align: "center", maxWidth: boxWidth - 2 });
-
-    pdf.setTextColor(85, 85, 85);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6);
-    pdf.text(stat.label, x + boxWidth / 2, cursorY + 12, { align: "center", maxWidth: boxWidth - 2 });
-  });
-
-  cursorY += boxHeight + 6;
-
-  // Table Columns
-  // Nº · Login · Nome completo · Email · Situação · [Meal types] · [Months] · Total
+  // Nº · Login · Nome completo · Email · Situação · [Tipos] · [Meses] · Total
   const typeHeaders = report.mealTypes.map((t) => MEALS_RECIPIENT_TYPE_LABELS[t]?.pdf || t);
   const monthCols = report.months.map((m) => formatMonthLabel(m, { withYear, short: true }));
+  const headers = [
+    "Nº",
+    "Login",
+    "Nome completo",
+    "Email",
+    "Situação",
+    ...typeHeaders,
+    ...monthCols,
+    "Total",
+  ];
 
-  const baseHeaders = ["Nº", "Login", "Nome completo", "Email", "Situação"];
-  const endHeaders = ["Total"];
-  const allHeaders = [...baseHeaders, ...typeHeaders, ...monthCols, ...endHeaders];
-
-  // Column widths proportional to available width (273mm total)
-  // Nº: 10, Login: 24, Nome: 55, Email: 50, Situação: 24, Total: 16
-  // Remaining width distributed across types and months
-  const fixedBaseWidths = [9, 20, 52, 48, 22]; // sum = 151
+  const fixedBaseWidths = [9, 20, 52, 48, 22];
   const totalColWidth = 14;
-  const remainingWidth = USABLE_WIDTH - 151 - totalColWidth; // ~108mm
-  const variableColsCount = typeHeaders.length + monthCols.length;
+  const fixedSum = fixedBaseWidths.reduce((a, b) => a + b, 0);
   // Sem mínimo fixo: com 5 tipos e 13 meses um mínimo de 10mm empurrava a
-  // tabela para fora da página. Os cabeçalhos estreitos são cortados por clip().
-  const varColWidth = remainingWidth / (variableColsCount || 1);
-
+  // tabela para fora da página. Os cabeçalhos estreitos são cortados.
+  const variableColsCount = typeHeaders.length + monthCols.length;
+  const varColWidth = (usableWidth - fixedSum - totalColWidth) / (variableColsCount || 1);
   const colWidths = [
     ...fixedBaseWidths,
     ...typeHeaders.map(() => varColWidth),
@@ -328,109 +279,26 @@ export async function exportMealsRecipientsPdf(report: MealsRecipientsReport): P
     totalColWidth,
   ];
 
-  const rowHeight = 6.2;
-  const headerHeight = 7.5;
-
-  const clip = (text: string, maxWidth: number): string => {
-    if (maxWidth <= 0) return "";
-    if (pdf.getTextWidth(text) <= maxWidth) return text;
-    let b = 0;
-    let c = text.length;
-    while (b < c) {
-      const m = Math.ceil((b + c) / 2);
-      if (pdf.getTextWidth(text.slice(0, m) + "...") <= maxWidth) b = m;
-      else c = m - 1;
-    }
-    return b > 0 ? text.slice(0, b).trimEnd() + "..." : "";
-  };
-
-  const drawTableHeader = () => {
-    pdf.setFillColor(236, 236, 236);
-    pdf.rect(MARGIN, cursorY, USABLE_WIDTH, headerHeight, "F");
-    pdf.setDrawColor(200, 200, 200);
-    pdf.line(MARGIN, cursorY + headerHeight, MARGIN + USABLE_WIDTH, cursorY + headerHeight);
-
-    pdf.setTextColor(40, 40, 40);
-    pdf.setFont("helvetica", "bold");
-    pdf.setFontSize(6.5);
-
-    let x = MARGIN;
-    allHeaders.forEach((h, idx) => {
-      pdf.text(clip(h, colWidths[idx] - 2), x + 1.5, cursorY + 5);
-      x += colWidths[idx];
-    });
-
-    cursorY += headerHeight;
-  };
-
-  drawTableHeader();
-
-  report.students.forEach((student, rowIndex) => {
-    if (cursorY + rowHeight > PAGE_HEIGHT - MARGIN - 8) {
-      pdf.addPage();
-      cursorY = redrawHeader();
-      drawTableHeader();
-    }
-
-    if (rowIndex % 2 === 1) {
-      pdf.setFillColor(250, 250, 250);
-      pdf.rect(MARGIN, cursorY, USABLE_WIDTH, rowHeight, "F");
-    }
-
-    pdf.setDrawColor(230, 230, 230);
-    pdf.line(MARGIN, cursorY + rowHeight, MARGIN + USABLE_WIDTH, cursorY + rowHeight);
-
-    const typeValues = report.mealTypes.map((t) => String(student.byType[t] ?? 0));
-    const monthValues = report.months.map((m) => String(student.byMonth[m] ?? 0));
-
-    const rowCells = [
+  drawPdfTable(
+    pdf,
+    cursorY,
+    headers,
+    colWidths,
+    report.students.map((student) => [
       String(student.position),
       student.login,
       student.displayName,
       student.email,
       formatSituation(student.situation),
-      ...typeValues,
-      ...monthValues,
+      ...report.mealTypes.map((t) => String(student.byType[t] ?? 0)),
+      ...report.months.map((m) => String(student.byMonth[m] ?? 0)),
       String(student.total),
-    ];
+    ]),
+    redrawHeader,
+    { fontSize: 6.5, rowHeight: 6.2, boldColumns: [headers.length - 1] },
+  );
 
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6.5);
-    pdf.setTextColor(60, 60, 60);
-
-    let x = MARGIN;
-    rowCells.forEach((cell, idx) => {
-      const isTotal = idx === rowCells.length - 1;
-      if (isTotal) {
-        pdf.setFont("helvetica", "bold");
-        pdf.setTextColor(20, 20, 20);
-      } else {
-        pdf.setFont("helvetica", "normal");
-        pdf.setTextColor(60, 60, 60);
-      }
-      pdf.text(clip(cell, colWidths[idx] - 2), x + 1.5, cursorY + 4.2);
-      x += colWidths[idx];
-    });
-
-    cursorY += rowHeight;
-  });
-
-  // Footer on each page
-  const totalPages = pdf.getNumberOfPages();
-  for (let p = 1; p <= totalPages; p += 1) {
-    pdf.setPage(p);
-    pdf.setFont("helvetica", "normal");
-    pdf.setFontSize(6.5);
-    pdf.setTextColor(120, 120, 120);
-    pdf.text(
-      `42 Luanda  •  CheckCadete  •  Gerado em ${formatLuandaDateTime(report.generatedAt)}`,
-      MARGIN,
-      PAGE_HEIGHT - 6,
-    );
-    pdf.text(`Página ${p} de ${totalPages}`, PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 6, {
-      align: "right",
-    });
-  }
-
+  const generatedAt = report.generatedAt ? new Date(report.generatedAt) : new Date();
+  finalizePdf(pdf, brand, Number.isNaN(generatedAt.getTime()) ? new Date() : generatedAt);
   downloadBlob(pdf.output("blob"), filename);
 }

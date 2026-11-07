@@ -35,7 +35,8 @@ import {
   drawPdfStatBoxes,
   drawPdfTable,
   ensureSpace,
-  loadPdfLogo,
+  loadPdfBrand,
+  savePdf,
 } from "@/lib/reports/pdf-kit";
 
 const rotuloResposta = (r: Resposta) => (r === "" ? "—" : RESPOSTA_LABELS[r]);
@@ -173,12 +174,12 @@ export async function exportarRelatorioFeedbackPdf(
   contexto: ContextoRelatorio,
 ): Promise<void> {
   const { jsPDF } = await import("jspdf");
-  const logo = await loadPdfLogo();
+  const brand = await loadPdfBrand();
   const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
 
   const analise: AnaliseFeedback = analisarFeedback(avaliacoes);
   const accoes = recomendacoes(analise);
-  const redrawHeader = () => drawPdfHeader(pdf, logo, "Feedback dos Convidados", contexto.ambito);
+  const redrawHeader = () => drawPdfHeader(pdf, brand, "Feedback dos Convidados", contexto.ambito);
 
   let y = redrawHeader();
 
@@ -193,7 +194,7 @@ export async function exportarRelatorioFeedbackPdf(
 
   if (analise.total === 0) {
     drawPdfBulletList(pdf, y, "", ["Ainda não há avaliações submetidas para este âmbito."]);
-    pdf.save(contexto.ficheiro);
+    savePdf(pdf, brand, contexto.ficheiro);
     return;
   }
 
@@ -384,5 +385,5 @@ export async function exportarRelatorioFeedbackPdf(
     redrawHeader,
   );
 
-  pdf.save(contexto.ficheiro);
+  savePdf(pdf, brand, contexto.ficheiro);
 }

@@ -21,7 +21,8 @@ import {
   drawPdfStatBoxes,
   drawPdfTable,
   ensureSpace,
-  loadPdfLogo,
+  loadPdfBrand,
+  savePdf,
   PDF_MARGIN,
   PDF_TABLE_WIDTH,
 } from "@/lib/reports/pdf-kit";
@@ -147,10 +148,10 @@ export default function AnalisesPage() {
     setIsPdfExporting(true);
     try {
       const { jsPDF } = await import("jspdf");
-      const logo = await loadPdfLogo();
+      const brand = await loadPdfBrand();
       const pdf = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm" });
       const redrawHeader = () =>
-        drawPdfHeader(pdf, logo, "Análise Inteligente", `Período: ${periodLabel}`);
+        drawPdfHeader(pdf, brand, "Análise Inteligente", `Período: ${periodLabel}`);
 
       let y = redrawHeader();
 
@@ -202,7 +203,7 @@ export default function AnalisesPage() {
       pdf.setTextColor(85, 85, 85);
       pdf.text(analysisLines, PDF_MARGIN, y);
 
-      pdf.save(`analise-42luanda-${period}.pdf`);
+      savePdf(pdf, brand, `analise-42luanda-${period}.pdf`);
     } finally {
       setIsPdfExporting(false);
     }
@@ -456,7 +457,8 @@ export default function AnalisesPage() {
                       {metrics.activeUsers}
                     </div>
                     <p className="mt-1 flex items-center gap-1 text-xs font-bold text-green-500">
-                      <Icon name="TrendingUp" size="xs" /> {metrics.engagementRate}% presença em eventos
+                      <Icon name="TrendingUp" size="xs" /> {metrics.engagementRate}% presença em
+                      eventos
                     </p>
                   </CardContent>
                 </Card>
@@ -539,7 +541,8 @@ export default function AnalisesPage() {
                             {meal.subscriptions} levant.
                           </p>
                           <p className="flex items-center justify-end gap-1 text-xs font-bold text-[#14E8C4]">
-                            <Icon name="Star" size="xs" /> {meal.rating > 0 ? meal.rating.toFixed(1) : "—"}
+                            <Icon name="Star" size="xs" />{" "}
+                            {meal.rating > 0 ? meal.rating.toFixed(1) : "—"}
                           </p>
                         </div>
                       </div>

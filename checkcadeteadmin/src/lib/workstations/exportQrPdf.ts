@@ -1,6 +1,13 @@
 import { generateQrCodeDataUrl } from "@/lib/qrcode";
 import { fetchWorkstations } from "./client";
 import type { WsWorkstation } from "./types";
+import {
+  drawPdfHeader,
+  drawPdfQrCode,
+  loadPdfBrand,
+  PDF_COLORS,
+  savePdf,
+} from "@/lib/reports/pdf-kit";
 
 /** A API devolve qrUrl: null quando não tem o endereço da app dos cadetes configurado */
 export const QR_URL_MISSING_MESSAGE =
@@ -37,14 +44,16 @@ export async function fetchAllWorkstationsForExport(clusterId?: string): Promise
   }
 
   // Postos desactivados (RETIRED) não levam etiqueta; ordenar por cluster, fila, lugar e host
-  return all.filter((ws) => ws.active !== false).sort((a, b) => {
-    const clusterA = a.cluster?.name || "";
-    const clusterB = b.cluster?.name || "";
-    if (clusterA !== clusterB) return clusterA.localeCompare(clusterB);
-    if ((a.row ?? 0) !== (b.row ?? 0)) return (a.row ?? 0) - (b.row ?? 0);
-    if ((a.seat ?? 0) !== (b.seat ?? 0)) return (a.seat ?? 0) - (b.seat ?? 0);
-    return a.host.localeCompare(b.host);
-  });
+  return all
+    .filter((ws) => ws.active !== false)
+    .sort((a, b) => {
+      const clusterA = a.cluster?.name || "";
+      const clusterB = b.cluster?.name || "";
+      if (clusterA !== clusterB) return clusterA.localeCompare(clusterB);
+      if ((a.row ?? 0) !== (b.row ?? 0)) return (a.row ?? 0) - (b.row ?? 0);
+      if ((a.seat ?? 0) !== (b.seat ?? 0)) return (a.seat ?? 0) - (b.seat ?? 0);
+      return a.host.localeCompare(b.host);
+    });
 }
 
 /**
@@ -91,6 +100,7 @@ export async function generateWorkstationsQrPdf({
 
   // 3. Setup jsPDF (A4 Portrait: 210mm x 297mm)
   const { jsPDF } = await import("jspdf");
+  const brand = await loadPdfBrand();
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -98,17 +108,15 @@ export async function generateWorkstationsQrPdf({
   });
 
   const PAGE_WIDTH = 210;
-  const PAGE_HEIGHT = 297;
 
-  // Layout parameters
+  // Layout parameters (cabe entre o cabeçalho compacto e o rodapé da marca)
   let COLS = 3;
   let ROWS = 4;
   let CARD_W = 58;
   let CARD_H = 63;
   let QR_SIZE = 34;
   let GAP_X = 6;
-  let GAP_Y = 5;
-  let START_Y = 14;
+  let GAP_Y = 4;
 
   if (layout === "compact18") {
     COLS = 3;
@@ -117,48 +125,51 @@ export async function generateWorkstationsQrPdf({
     CARD_H = 42;
     QR_SIZE = 23;
     GAP_X = 6;
-    GAP_Y = 3.5;
-    START_Y = 13;
+    GAP_Y = 2.5;
   }
 
   const itemsPerPage = COLS * ROWS;
   const totalPages = Math.ceil(total / itemsPerPage);
   const START_X = (PAGE_WIDTH - (COLS * CARD_W + (COLS - 1) * GAP_X)) / 2;
+  const subtitle = `${clusterName} · ${total} posto(s)`;
+  let START_Y = 17;
 
-  let pageNum = 1;
+  // Logótipos pequenos de cada etiqueta (proporções dos ficheiros em /public/pdf)
+  const drawCardBrand = (cardX: number, cardY: number, logoH: number) => {
+    doc.addImage(
+      brand.logo42,
+      "PNG",
+      cardX + 3.5,
+      cardY + 2.6,
+      logoH * (631 / 245),
+      logoH,
+      "logo42",
+    );
+    if (brand.logoCheckCadete) {
+      const ccH = logoH * 0.62;
+      const ccW = ccH * (720 / 99);
+      doc.addImage(
+        brand.logoCheckCadete,
+        "PNG",
+        cardX + CARD_W - 3.5 - ccW,
+        cardY + 2.6 + (logoH - ccH) / 2,
+        ccW,
+        ccH,
+        "logoCheckCadete",
+      );
+    }
+  };
 
   for (let i = 0; i < qrImages.length; i++) {
     const indexOnPage = i % itemsPerPage;
 
-    // Start a new page if needed
-    if (i > 0 && indexOnPage === 0) {
-      doc.addPage();
-      pageNum++;
-    }
-
-    // Draw header on top of every page
+    if (i > 0 && indexOnPage === 0) doc.addPage();
     if (indexOnPage === 0) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7);
-      doc.setTextColor(100, 116, 139); // slate-500
-      doc.text(
-        `42 LUANDA • CHECKCADETE — FOLHA DE ETIQUETAS (${clusterName.toUpperCase()})`,
-        START_X,
-        8.5,
-      );
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6.5);
-      doc.text(
-        `Página ${pageNum} de ${totalPages} • Emitido em ${new Date().toLocaleDateString("pt-PT")}`,
-        PAGE_WIDTH - START_X,
-        8.5,
-        { align: "right" },
-      );
-
-      doc.setDrawColor(226, 232, 240); // slate-200
-      doc.setLineWidth(0.2);
-      doc.line(START_X, 10.5, PAGE_WIDTH - START_X, 10.5);
+      START_Y =
+        drawPdfHeader(doc, brand, "Etiquetas QR dos postos", subtitle, {
+          compact: true,
+          watermark: false,
+        }) + 1;
     }
 
     const col = indexOnPage % COLS;
@@ -168,95 +179,63 @@ export async function generateWorkstationsQrPdf({
 
     const { ws, qrDataUrl } = qrImages[i];
 
-    // Card border with subtle dashed cut guides
-    doc.setDrawColor(203, 213, 225); // slate-300
+    // Linha de corte tracejada
+    doc.setDrawColor(203, 198, 218);
     doc.setLineWidth(0.25);
     doc.setLineDashPattern([2, 1.5], 0);
     doc.roundedRect(cardX, cardY, CARD_W, CARD_H, 2, 2, "S");
-    doc.setLineDashPattern([], 0); // Reset dash
+    doc.setLineDashPattern([], 0);
+
+    const cName = ws.cluster?.name || "Cluster";
 
     if (layout === "standard12") {
-      // 1. Sticker Top Header
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(7.5);
-      doc.setTextColor(27, 11, 63); // 42 deep purple
-      doc.text("42 LUANDA", cardX + 3.5, cardY + 5);
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(6);
-      doc.setTextColor(100, 116, 139);
-      doc.text("CHECKCADETE", cardX + CARD_W - 3.5, cardY + 5, { align: "right" });
-
-      doc.setDrawColor(241, 245, 249);
+      drawCardBrand(cardX, cardY, 3.6);
+      doc.setDrawColor(...PDF_COLORS.hairline);
       doc.setLineWidth(0.2);
-      doc.line(cardX + 3.5, cardY + 6.8, cardX + CARD_W - 3.5, cardY + 6.8);
+      doc.line(cardX + 3.5, cardY + 8, cardX + CARD_W - 3.5, cardY + 8);
 
-      // 2. QR Code Image centered
-      const qrX = cardX + (CARD_W - QR_SIZE) / 2;
-      const qrY = cardY + 8.5;
-      doc.addImage(qrDataUrl, "PNG", qrX, qrY, QR_SIZE, QR_SIZE);
+      drawPdfQrCode(doc, qrDataUrl, cardX + (CARD_W - QR_SIZE) / 2, cardY + 10.5, QR_SIZE);
 
-      // 3. Workstation Host in bold uppercase monospace
       doc.setFont("courier", "bold");
       doc.setFontSize(12.5);
-      doc.setTextColor(15, 23, 42); // slate-900
-      doc.text(ws.host.toUpperCase(), cardX + CARD_W / 2, cardY + 47.5, { align: "center" });
+      doc.setTextColor(...PDF_COLORS.ink);
+      doc.text(ws.host.toUpperCase(), cardX + CARD_W / 2, cardY + 50.5, { align: "center" });
 
-      // 4. Cluster & Location Info
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6.8);
-      doc.setTextColor(71, 85, 105); // slate-600
-
-      const cName = ws.cluster?.name || "Cluster";
+      doc.setTextColor(...PDF_COLORS.muted);
       const posDetails =
-        ws.row != null && ws.seat != null ? ` • Fila ${ws.row}, Lugar ${ws.seat}` : "";
-      const locString = `${cName}${posDetails}`;
-      doc.text(locString, cardX + CARD_W / 2, cardY + 52.5, { align: "center" });
+        ws.row != null && ws.seat != null ? ` · Fila ${ws.row}, Lugar ${ws.seat}` : "";
+      doc.text(`${cName}${posDetails}`, cardX + CARD_W / 2, cardY + 55, { align: "center" });
 
-      // 5. Instruction Footer
       doc.setFont("helvetica", "normal");
       doc.setFontSize(5.5);
-      doc.setTextColor(148, 163, 184); // slate-400
-      doc.text("Aponte a câmara do CheckCadete App", cardX + CARD_W / 2, cardY + 57.5, {
+      doc.setTextColor(...PDF_COLORS.turquoiseText);
+      doc.text("Leia com a câmara da app CheckCadete", cardX + CARD_W / 2, cardY + 59.5, {
         align: "center",
       });
     } else {
-      // Compact 18 layout
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
-      doc.setTextColor(27, 11, 63);
-      doc.text("42 LUANDA", cardX + 3, cardY + 4.5);
+      drawCardBrand(cardX, cardY, 3);
+      drawPdfQrCode(doc, qrDataUrl, cardX + (CARD_W - QR_SIZE) / 2, cardY + 8, QR_SIZE);
 
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(5.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text(ws.cluster?.name || "Cluster", cardX + CARD_W - 3, cardY + 4.5, { align: "right" });
-
-      // QR Image centered
-      const qrX = cardX + (CARD_W - QR_SIZE) / 2;
-      const qrY = cardY + 6.5;
-      doc.addImage(qrDataUrl, "PNG", qrX, qrY, QR_SIZE, QR_SIZE);
-
-      // Hostname
       doc.setFont("courier", "bold");
       doc.setFontSize(10.5);
-      doc.setTextColor(15, 23, 42);
-      doc.text(ws.host.toUpperCase(), cardX + CARD_W / 2, cardY + 33.5, { align: "center" });
+      doc.setTextColor(...PDF_COLORS.ink);
+      doc.text(ws.host.toUpperCase(), cardX + CARD_W / 2, cardY + 35.5, { align: "center" });
 
-      // Position
       doc.setFont("helvetica", "bold");
       doc.setFontSize(6);
-      doc.setTextColor(71, 85, 105);
+      doc.setTextColor(...PDF_COLORS.muted);
       const posText =
-        ws.row != null && ws.seat != null ? `Fila ${ws.row} • Lugar ${ws.seat}` : "CheckCadete";
-      doc.text(posText, cardX + CARD_W / 2, cardY + 38, { align: "center" });
+        ws.row != null && ws.seat != null ? `${cName} · Fila ${ws.row} · Lugar ${ws.seat}` : cName;
+      doc.text(posText, cardX + CARD_W / 2, cardY + 39.3, { align: "center" });
     }
   }
 
   // 4. Save and trigger download
   const safeClusterSlug = clusterName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const fileName = `etiquetas-qr-postos-${safeClusterSlug}.pdf`;
-  doc.save(fileName);
+  savePdf(doc, brand, fileName);
 
   return { total, pages: totalPages };
 }

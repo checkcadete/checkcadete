@@ -41,6 +41,14 @@ import {
 import { can } from "@/lib/auth/permissions";
 import { useAuthStore } from "@/store/auth-store";
 import { generateQrCodeDataUrl, useQrCodeImage } from "@/lib/qrcode";
+import {
+  drawPdfHeader,
+  drawPdfQrCode,
+  drawPdfSeal,
+  loadPdfBrand,
+  PDF_COLORS,
+  savePdf,
+} from "@/lib/reports/pdf-kit";
 import { INTRA_REQUEST_DELAY_MS, mapSequential } from "@/lib/http/throttle";
 
 const STUDENTS_PER_PAGE = 10;
@@ -476,8 +484,7 @@ export default function CursosPage() {
     };
   }, [qrCadet]);
 
-  const qrCadetCode =
-    qrCadet && qrValue?.intraId === qrCadet.intraId ? qrValue.qrCode : null;
+  const qrCadetCode = qrCadet && qrValue?.intraId === qrCadet.intraId ? qrValue.qrCode : null;
 
   const qrProblem: string | null = qrCadet
     ? (() => {
@@ -525,41 +532,47 @@ export default function CursosPage() {
       const payload = qrCadetCode;
       if (!payload) return;
       const { jsPDF } = await import("jspdf");
-      const pngDataUrl = await generateQrCodeDataUrl(payload);
-      const pageWidth = 148;
+      const [brand, pngDataUrl] = await Promise.all([
+        loadPdfBrand(),
+        generateQrCodeDataUrl(payload),
+      ]);
       const pdf = new jsPDF({ format: "a5", orientation: "portrait", unit: "mm" });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const centerX = pageWidth / 2;
 
-      pdf.setFillColor(27, 11, 63);
-      pdf.rect(0, 0, pageWidth, 28, "F");
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(13);
-      pdf.text("42 LUANDA — QR CODE", pageWidth / 2, 16, { align: "center" });
+      let y = drawPdfHeader(pdf, brand, "QR Code do cadete", selectedCourse?.name ?? "42 Luanda");
 
-      pdf.setTextColor(35, 35, 35);
+      // Nome e login
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(12);
-      pdf.text(qrCadet.login, pageWidth / 2, 42, { align: "center" });
+      pdf.setFontSize(16);
+      pdf.setTextColor(...PDF_COLORS.ink);
+      const nameLines: string[] = pdf
+        .splitTextToSize(qrCadet.displayName || qrCadet.login, pageWidth - 40)
+        .slice(0, 2);
+      pdf.text(nameLines, centerX, y + 8, { align: "center", lineHeightFactor: 1.15 });
+      y += 8 + (nameLines.length - 1) * 7;
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-      pdf.setTextColor(120, 120, 120);
-      pdf.text("QR Code criptografado para uso exclusivo do usuário", pageWidth / 2, 48, {
-        align: "center",
-      });
+      pdf.setFontSize(10);
+      pdf.setTextColor(...PDF_COLORS.muted);
+      pdf.text(`@${qrCadet.login}`, centerX, y + 6.5, { align: "center" });
 
-      const qrSize = 80;
-      pdf.setDrawColor(20, 232, 196);
-      pdf.setLineWidth(0.6);
-      pdf.rect((pageWidth - qrSize) / 2 - 4, 54, qrSize + 8, qrSize + 8);
-      pdf.addImage(pngDataUrl, "PNG", (pageWidth - qrSize) / 2, 58, qrSize, qrSize);
+      // QR Code
+      const qrSize = 78;
+      const qrY = y + 16;
+      drawPdfQrCode(pdf, pngDataUrl, centerX - qrSize / 2, qrY, qrSize);
+      drawPdfSeal(pdf, "VÁLIDO PARA REFEIÇÕES E EVENTOS", centerX, qrY + qrSize + 11, qrSize + 16);
 
-      pdf.setFontSize(7);
-      pdf.setTextColor(150, 150, 150);
-      pdf.text(`Emitido em ${new Date().toLocaleString("pt-BR")}`, pageWidth / 2, 160, {
-        align: "center",
-      });
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(...PDF_COLORS.muted);
+      pdf.text(
+        "QR Code cifrado, pessoal e intransmissível. Não partilhe este documento.",
+        centerX,
+        qrY + qrSize + 18,
+        { align: "center" },
+      );
 
-      pdf.save(`qr-${qrCadet.login}.pdf`);
+      savePdf(pdf, brand, `qr-${qrCadet.login}.pdf`);
     } catch (error) {
       setToastMessage({
         title: errorMessage(error, "Não foi possível gerar o PDF do QR Code."),
@@ -1638,9 +1651,7 @@ export default function CursosPage() {
               {qrProblem ? (
                 <div className="flex flex-col items-center gap-2 px-4 text-center">
                   <Icon name="ImageOff" size="lg" className="text-[#1B0B3F]/50" />
-                  <span className="text-xs font-bold text-[#1B0B3F]/70">
-                    {qrProblem}
-                  </span>
+                  <span className="text-xs font-bold text-[#1B0B3F]/70">{qrProblem}</span>
                 </div>
               ) : qrCadetImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
