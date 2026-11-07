@@ -20,7 +20,8 @@ import { deleteMeal, fetchAllMeals } from "@/lib/meals/client";
 import { MEAL_TYPE_LABELS, type Meal, type MealType } from "@/lib/meals/types";
 import { useAuthStore } from "@/store/auth-store";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 
 const TABLE_MEAL_TYPES: MealType[] = [
   "BREAKFAST",
@@ -43,29 +44,49 @@ function isSameDay(a: Date, b: Date): boolean {
   );
 }
 
+/**
+ * `useSearchParams` obriga a uma fronteira Suspense no build de produção
+ * (o curso escolhido vive no URL, ver `RefeicoesContent`).
+ */
 export default function RefeicoesPage() {
+  return (
+    <Suspense fallback={null}>
+      <RefeicoesContent />
+    </Suspense>
+  );
+}
+
+function RefeicoesContent() {
   // POST/PATCH/DELETE /meals exigem MEALS:MANAGE; quem só tem VIEW apenas consulta.
   const canManage = useAuthStore((s) => can(s.user, "MEALS", "MANAGE"));
 
   // ---------------------------------------------------------------------
   // Seleção de curso (portão antes da página de refeições em si)
   // ---------------------------------------------------------------------
-  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const courseIdFromUrl = Number(searchParams.get("curso")) || null;
 
-  // O curso escolhido fica no URL (?curso=ID): o botão "Voltar às refeições"
-  // do detalhe e o botão Recuar do browser regressam à lista deste curso.
-  const selectCourse = useCallback((course: Course | null) => {
-    setSelectedCourse(course);
-    const url = new URL(window.location.href);
-    if (course) url.searchParams.set("curso", String(course.id));
-    else url.searchParams.delete("curso");
-    window.history.replaceState(window.history.state, "", url);
-  }, []);
+  // O URL é a única fonte do curso escolhido (?curso=ID). Sem o parâmetro —
+  // por exemplo ao entrar pelo menu lateral — a página abre na lista de
+  // cursos. "Voltar às refeições" no detalhe e o Recuar do browser trazem
+  // o parâmetro e regressam à lista deste curso.
+  const selectCourse = useCallback(
+    (course: Course | null) => {
+      // `null` como estado: é assim que o Next sincroniza o router com o URL.
+      window.history.pushState(null, "", course ? `${pathname}?curso=${course.id}` : pathname);
+    },
+    [pathname],
+  );
   const [courseSearch, setCourseSearch] = useState("");
   const [courseSortBy, setCourseSortBy] = useState<"name" | "-name">("name");
   const [courses, setCourses] = useState<Course[]>([]);
   const [isLoadingCourses, setIsLoadingCourses] = useState(true);
   const [coursesError, setCoursesError] = useState<string | null>(null);
+  const selectedCourse = useMemo(
+    () => (courseIdFromUrl ? (courses.find((c) => c.id === courseIdFromUrl) ?? null) : null),
+    [courses, courseIdFromUrl],
+  );
 
   // Cursos reais do campus (GET /courses)
   useEffect(() => {
@@ -79,17 +100,11 @@ export default function RefeicoesPage() {
           if (!cancelled) {
             const list = result && result.length > 0 ? result : [];
             setCourses(list);
-            // Abre na lista de cursos, a não ser que o URL traga o curso
-            // (?curso=ID, ao voltar do detalhe de uma refeição).
-            const fromUrl = Number(new URLSearchParams(window.location.search).get("curso"));
-            const course = fromUrl ? list.find((item) => item.id === fromUrl) : undefined;
-            if (course) setSelectedCourse((prev) => prev ?? course);
           }
         })
         .catch((err) => {
           if (!cancelled) {
             setCourses([]);
-            setSelectedCourse(null);
             setCoursesError(
               err instanceof Error ? err.message : "Não foi possível carregar os cursos.",
             );
