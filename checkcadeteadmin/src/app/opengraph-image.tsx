@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt = "CheckCadete Admin — Gestão e Operações do Campus 42 Luanda";
@@ -7,7 +9,14 @@ export const size = {
 };
 export const contentType = "image/png";
 
-export default function OpenGraphImage() {
+export default async function OpenGraphImage() {
+  // Logótipo do CheckCadete Admin (o mesmo do favicon e da PWA).
+  const logo = await readFile(
+    join(process.cwd(), "public/favicon/android-chrome-192x192.png"),
+    "base64",
+  );
+  const logoSrc = `data:image/png;base64,${logo}`;
+
   return new ImageResponse(
     <div
       style={{
@@ -29,22 +38,7 @@ export default function OpenGraphImage() {
           gap: "16px",
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: "56px",
-            height: "56px",
-            borderRadius: "14px",
-            backgroundColor: "#14E8C4",
-            color: "#1B0B3F",
-            fontSize: "28px",
-            fontWeight: 900,
-          }}
-        >
-          42
-        </div>
+        <img src={logoSrc} width={72} height={72} alt="" />
         <div
           style={{
             display: "flex",

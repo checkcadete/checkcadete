@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      // Os browsers pedem /favicon.ico na raiz; o ficheiro vive em public/favicon.
+      {
+        source: "/favicon.ico",
+        destination: "/favicon/favicon.ico",
+      },
       {
         source: "/api/v1/:path*",
         destination: `${API_URL}/api/v1/:path*`,

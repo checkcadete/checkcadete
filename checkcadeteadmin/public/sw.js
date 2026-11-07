@@ -14,7 +14,7 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "CheckCadete";
   const options = {
     body: payload.body || "",
-    icon: "/icons/icon-192.png",
+    icon: "/favicon/android-chrome-192x192.png",
     badge: "/icons/badge-72.png", // Monocromático (barra de estado no Android)
     tag: payload.tag || undefined,
     renotify: Boolean(payload.tag), // Mesmo com a mesma tag, voltar a avisar
