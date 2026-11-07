@@ -62,8 +62,8 @@ export default function RefeicoesPage() {
         .then((result) => {
           if (!cancelled) {
             const list = result && result.length > 0 ? result : [];
+            // Não escolhe curso automaticamente: a página abre sempre na lista de cursos.
             setCourses(list);
-            setSelectedCourse((prev) => prev || (list.length > 0 ? list[0] : null));
           }
         })
         .catch((err) => {
