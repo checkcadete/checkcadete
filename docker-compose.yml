@@ -120,6 +120,12 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 
+      # Mensagens no Slack (canal por destino; sem canal próprio usa o default)
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_DEFAULT_CHANNEL_ID: ${SLACK_DEFAULT_CHANNEL_ID:-}
+      SLACK_STAFF_CHANNEL_ID: ${SLACK_STAFF_CHANNEL_ID:-}
+      SLACK_MEALS_CHANNEL_ID: ${SLACK_MEALS_CHANNEL_ID:-}
+
       # Integrações
       PING_API_URL: ${PING_API_URL:-}
       PING_SYNC_SECRET: ${PING_SYNC_SECRET:-}

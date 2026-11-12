@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/common/Icon";
 import { todayLuanda } from "@/shared/utils/playstation.utils";
 import {
@@ -23,9 +24,33 @@ import { useI18n } from "@/shared/i18n/I18nProvider";
 
 type TabType = "overview" | "booking" | "eligibility" | "reservations" | "games" | "rules";
 
+const TABS: readonly TabType[] = ["overview", "booking", "eligibility", "reservations", "games", "rules"];
+const isTab = (value: string | null): value is TabType =>
+  value !== null && (TABS as readonly string[]).includes(value);
+
+/**
+ * `useSearchParams` obriga a uma fronteira Suspense no build de produção.
+ * As notificações abrem um separador directamente: `?tab=reservations`, `?tab=eligibility`, `?tab=rules`.
+ */
 export default function CadetPlayStationPage() {
+  return (
+    <Suspense fallback={null}>
+      <CadetPlayStationContent />
+    </Suspense>
+  );
+}
+
+function CadetPlayStationContent() {
   const { t } = useI18n();
-  const [activeTab, setActiveTab] = useState<TabType>("overview");
+  const tabFromUrl = useSearchParams().get("tab");
+  const [activeTab, setActiveTab] = useState<TabType>(isTab(tabFromUrl) ? tabFromUrl : "overview");
+
+  // Uma notificação aberta com a página já visível muda só o URL: acompanhar a mudança
+  useEffect(() => {
+    if (isTab(tabFromUrl)) {
+      setActiveTab(tabFromUrl);
+    }
+  }, [tabFromUrl]);
   const [selectedDate, setSelectedDate] = useState<string>(todayLuanda());
   const [reservationScope, setReservationScope] = useState<"all" | "upcoming" | "past">("upcoming");
   const [isRefreshingEligibility, setIsRefreshingEligibility] = useState(false);

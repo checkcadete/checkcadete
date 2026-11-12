@@ -41,6 +41,7 @@ import {
 } from '../access/access.utils';
 import { AccessService } from '../access/access.service';
 import { PushPayload, WebPushService } from './web-push.service';
+import { SlackService } from './slack.service';
 import {
   NotificationListQueryDto,
   SubscribePushDto,
@@ -89,6 +90,7 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly webPush: WebPushService,
     private readonly access: AccessService,
+    private readonly slack: SlackService,
   ) {}
 
   /*
@@ -105,6 +107,13 @@ export class NotificationsService {
         `Falha ao enviar a notificação ${input.type}`,
         error instanceof Error ? error.stack : String(error),
       );
+    }
+
+    // Tipos marcados no catálogo: uma mensagem no Slack por evento (não por pessoa)
+    const info: NotificationTypeInfo = NOTIFICATION_TYPES[input.type];
+
+    if (info.slack) {
+      await this.slack.postAlert(info.slack, info.app, input);
     }
   }
 

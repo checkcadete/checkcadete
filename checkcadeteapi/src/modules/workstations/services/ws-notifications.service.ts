@@ -8,6 +8,7 @@ import {
 } from '../../../../generated/prisma/enums';
 
 import { NotificationsService } from '../../notifications/notifications.service';
+import { ADMIN_ROUTES, APP_ROUTES } from '../../notifications/frontend-routes';
 import { ACTIVE_STATUSES } from '../domain/ticket-workflow';
 import { WS_SLA_HOURS } from '../workstations.constants';
 
@@ -57,8 +58,8 @@ const SLA_SUMMARY_THRESHOLD = 3;
 const HOUR_MS = 60 * 60 * 1000;
 
 // Rotas dos frontends (ver os guias de frontend do SGA)
-const appTicketUrl = (ticketId: string) => `/postos/reportes/${ticketId}`;
-const adminTicketUrl = (ticketId: string) => `/postos/tickets/${ticketId}`;
+const appTicketUrl = APP_ROUTES.helpdeskTicket;
+const adminTicketUrl = ADMIN_ROUTES.wsTicket;
 
 const truncate = (text: string, max = 140) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
@@ -222,7 +223,7 @@ export class WsNotificationsService {
                 type: 'WS_SUSPECT_DETECTED',
                 title: `⚠️ ${hosts.length} posto(s) suspeito(s)`,
                 body: `${shown}${hosts.length > 5 ? '…' : ''}: sinais de avaria que ninguém reportou. Verifica no painel.`,
-                url: '/postos/lista?suspect=true',
+                url: ADMIN_ROUTES.wsSuspects,
                 tag: 'ws-suspects',
             });
         });
@@ -317,7 +318,7 @@ export class WsNotificationsService {
             await send({
                 title: summaryTitle(tickets.length),
                 body: tickets.slice(0, 6).map((ticket) => `#${ticket.number} (${ticket.workstation.host})`).join(', '),
-                url: '/postos/tickets',
+                url: ADMIN_ROUTES.wsTickets,
                 tag: 'ws-sla',
             });
             return;

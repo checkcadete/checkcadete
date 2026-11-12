@@ -7,11 +7,13 @@ import {
 import { PrismaService } from '../database/prisma.service';
 import { CreateMealReviewDto } from './dto/create-meal-review.dto';
 import { MealReviewQueryDto } from './dto/meal-review-query.dto';
+import { MealNotificationsService } from './meal-notifications.service';
 
 @Injectable()
 export class MealReviewsService {
     constructor(
         private readonly prisma: PrismaService,
+        private readonly mealNotifications: MealNotificationsService,
     ) { }
 
     async create(
@@ -51,6 +53,9 @@ export class MealReviewsService {
                     createdAt: true,
                 },
             });
+
+            // Não espera pelo Slack
+            this.mealNotifications.reviewCreated(review.id);
 
             return {
                 success: true,

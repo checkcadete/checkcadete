@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Toast } from "@/components/ui/Toast";
@@ -26,8 +27,32 @@ import { PushActivationBanner } from "@/components/notifications/PushActivationB
 
 type ActiveTab = "painel" | "mapa" | "helpdesk" | "inventario" | "relatorios";
 
+const TABS: readonly ActiveTab[] = ["painel", "mapa", "helpdesk", "inventario", "relatorios"];
+const isActiveTab = (value: string | null): value is ActiveTab =>
+  value !== null && (TABS as readonly string[]).includes(value);
+
+/**
+ * `useSearchParams` obriga a uma fronteira Suspense no build de produção.
+ * Os links das notificações abrem um separador e/ou um ticket:
+ * `?tab=helpdesk&ticket=ID`, `?tab=inventario&suspect=true`.
+ */
 export default function PostosBackofficePage() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>("painel");
+  return (
+    <Suspense fallback={null}>
+      <PostosBackofficeContent />
+    </Suspense>
+  );
+}
+
+function PostosBackofficeContent() {
+  const searchParams = useSearchParams();
+  const tabFromUrl = searchParams.get("tab");
+  const ticketFromUrl = searchParams.get("ticket");
+  const suspectFromUrl = searchParams.get("suspect") === "true";
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    isActiveTab(tabFromUrl) ? tabFromUrl : "painel",
+  );
   const [overview, setOverview] = useState<WsOverview | null>(null);
   const [clusters, setClusters] = useState<WsCluster[]>([]);
   const [selectedClusterId, setSelectedClusterId] = useState<string>("");
@@ -38,7 +63,18 @@ export default function PostosBackofficePage() {
 
   // Modals state
   const [selectedWorkstationId, setSelectedWorkstationId] = useState<string | null>(null);
-  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
+  const [selectedTicketId, setSelectedTicketId] = useState<string | null>(ticketFromUrl);
+
+  // Uma notificação aberta com a página já visível muda só o URL: acompanhar a mudança
+  useEffect(() => {
+    if (isActiveTab(tabFromUrl)) {
+      setActiveTab(tabFromUrl);
+    }
+
+    if (ticketFromUrl) {
+      setSelectedTicketId(ticketFromUrl);
+    }
+  }, [tabFromUrl, ticketFromUrl]);
   const [showDiscoveredModal, setShowDiscoveredModal] = useState(false);
   const [showExportQrModal, setShowExportQrModal] = useState(false);
   const [showClustersModal, setShowClustersModal] = useState(false);
@@ -312,6 +348,7 @@ export default function PostosBackofficePage() {
               onOpenExportQrModal={() => setShowExportQrModal(true)}
               onRefresh={() => loadData(false)}
               refreshKey={refreshKey}
+              initialSuspectFilter={suspectFromUrl ? "true" : "ALL"}
             />
           )}
 

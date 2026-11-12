@@ -12,6 +12,7 @@ import {
 } from '../../../../generated/prisma/enums';
 
 import { NotificationsService } from '../../notifications/notifications.service';
+import { ADMIN_ROUTES, APP_ROUTES } from '../../notifications/frontend-routes';
 import { addMinutes } from '../domain/schedule';
 
 import { PsSettingsService } from './ps-settings.service';
@@ -24,11 +25,11 @@ const OVERDUE_AFTER_MIN = 5; // "Devolução em atraso"
 const EXPIRY_LOOKBACK_MS = 24 * 60 * 60 * 1000; // Fins de prazo ainda por avisar (ex.: a API esteve parada)
 
 // Rotas dos frontends (ver os guias de frontend da PlayStation)
-const APP_RESERVATIONS = '/playstation/reservations';
-const APP_SANCTIONS = '/playstation/sanctions';
-const APP_ELIGIBILITY = '/playstation/eligibility';
-const APP_REPORTS = '/playstation/reports';
-const ADMIN_REPORTS = '/playstation/admin/reports';
+const APP_RESERVATIONS = APP_ROUTES.psReservations;
+const APP_SANCTIONS = APP_ROUTES.psRules;
+const APP_ELIGIBILITY = APP_ROUTES.psEligibility;
+const APP_REPORTS = APP_ROUTES.psRules;
+const ADMIN_REPORTS = ADMIN_ROUTES.psReports;
 
 // Aviso no ecrã bloqueado para assuntos disciplinares: o detalhe só aparece dentro da app
 const DISCIPLINE_PUSH = {

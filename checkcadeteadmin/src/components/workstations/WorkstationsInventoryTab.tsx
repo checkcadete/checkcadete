@@ -26,6 +26,8 @@ interface WorkstationsInventoryTabProps {
   /** Depois de criar postos (as contagens dos clusters mudam) */
   onRefresh?: () => void;
   refreshKey?: number;
+  /** Filtro inicial de postos suspeitos (ex.: link de uma notificação com ?suspect=true). */
+  initialSuspectFilter?: "ALL" | "true" | "false";
 }
 
 export function WorkstationsInventoryTab({
@@ -35,6 +37,7 @@ export function WorkstationsInventoryTab({
   onOpenExportQrModal,
   onRefresh,
   refreshKey,
+  initialSuspectFilter = "ALL",
 }: WorkstationsInventoryTabProps) {
   const canManage = useCanManageWorkstations();
   const [toast, setToast] = useState<{ title: string; variant: "success" | "error" } | null>(
@@ -56,7 +59,7 @@ export function WorkstationsInventoryTab({
   const [isLoading, setIsLoading] = useState(false);
   const [clusterFilter, setClusterFilter] = useState<string>("ALL");
   const [healthFilter, setHealthFilter] = useState<string>("ALL");
-  const [suspectFilter, setSuspectFilter] = useState<"ALL" | "true" | "false">("ALL");
+  const [suspectFilter, setSuspectFilter] = useState<"ALL" | "true" | "false">(initialSuspectFilter);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 

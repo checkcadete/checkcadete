@@ -60,6 +60,13 @@ export const validationSchema = Joi.object({
   VAPID_PRIVATE_KEY: Joi.string().allow('').optional(),
   VAPID_SUBJECT: Joi.string().pattern(/^(mailto:|https:\/\/)/).optional(),
 
+  // Opcionais: sem o token, nada é publicado no Slack; sem canal próprio, o destino usa o default
+  SLACK_BOT_TOKEN: Joi.string().pattern(/^xoxb-/).allow('').optional(),
+  SLACK_APP_TOKEN: Joi.string().pattern(/^xapp-/).allow('').optional(), // Socket Mode (fase 2, ainda não usado)
+  SLACK_DEFAULT_CHANNEL_ID: Joi.string().pattern(/^[CG][A-Z0-9]+$/).allow('').optional(),
+  SLACK_STAFF_CHANNEL_ID: Joi.string().pattern(/^[CG][A-Z0-9]+$/).allow('').optional(),
+  SLACK_MEALS_CHANNEL_ID: Joi.string().pattern(/^[CG][A-Z0-9]+$/).allow('').optional(),
+
   // Logins da Intra com controlo total do painel admin, separados por vírgula (ex.: ateca,outro)
   SUPER_ADMINS: Joi.string().allow('').default(''),
 });

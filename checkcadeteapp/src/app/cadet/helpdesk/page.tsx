@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Icon } from "@/components/common/Icon";
 import { useAuth } from "@/shared/hooks/useAuth";
 import { useI18n } from "@/shared/i18n/I18nProvider";
@@ -39,7 +40,20 @@ interface TicketSummary {
   };
 }
 
+/**
+ * `useSearchParams` obriga a uma fronteira Suspense no build de produção.
+ * As notificações abrem um reporte directamente: `?ticket=ID`.
+ */
 export default function CadetHelpdeskPage() {
+  return (
+    <Suspense fallback={null}>
+      <CadetHelpdeskContent />
+    </Suspense>
+  );
+}
+
+function CadetHelpdeskContent() {
+  const ticketFromUrl = useSearchParams().get("ticket");
   const { user } = useAuth();
   const { t } = useI18n();
 
@@ -50,7 +64,14 @@ export default function CadetHelpdeskPage() {
 
   // Modals state
   const [isReportOpen, setIsReportOpen] = useState(false);
-  const [inspectTicketId, setInspectTicketId] = useState<string | null>(null);
+  const [inspectTicketId, setInspectTicketId] = useState<string | null>(ticketFromUrl);
+
+  // Uma notificação aberta com a página já visível muda só o URL: acompanhar a mudança
+  useEffect(() => {
+    if (ticketFromUrl) {
+      setInspectTicketId(ticketFromUrl);
+    }
+  }, [ticketFromUrl]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   // Load tickets reported by current cadet

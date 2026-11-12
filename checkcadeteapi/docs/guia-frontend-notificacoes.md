@@ -67,7 +67,7 @@ Implementação técnica: **Web Push nativo** (padrão W3C, com chaves VAPID). *
 
 - **`app`**: cada notificação e cada dispositivo pertencem a um frontend: **`APP`** (checkcadeteapp) ou **`ADMIN`** (checkcadeteadmin). Cada projecto usa **sempre o seu valor** em todos os pedidos. Um membro do staff que use os dois tem notificações separadas em cada um.
 - **Dispositivo (subscrição)**: um browser num aparelho onde a pessoa activou o push. A mesma pessoa pode ter vários (telemóvel, computador de casa, computador da escola).
-- **`url`**: caminho **relativo** dentro do frontend da notificação (ex.: `/postos/reportes/cm…`). Ao tocar na notificação, o service worker abre esse caminho.
+- **`url`**: caminho **relativo** dentro do frontend da notificação (ex.: `/cadet/helpdesk?ticket=cm…`). Ao tocar na notificação, o service worker abre esse caminho. Os caminhos estão todos em `src/modules/notifications/frontend-routes.ts`; os parâmetros `?tab=` e `?ticket=` são lidos pela página de destino.
 - **`tag`**: agrupa notificações no dispositivo. Uma notificação nova com a mesma `tag` **substitui** a anterior (ex.: vários avisos do mesmo ticket ficam só um).
 - **Preferências**: tipos silenciados e horário de silêncio afectam **só o push**; o sino recebe tudo.
 
@@ -142,27 +142,27 @@ O frontend **não precisa** de traduzir nada: `title` e `body` já vêm prontos 
 
 | `type` | Frontend | Quem recebe | Exemplo de título | `url` (rota que tem de existir) |
 |---|---|---|---|---|
-| `WS_TICKET_RESOLVED` | APP | Quem reportou e quem fez "+1" | ✅ O teu reporte #57 foi resolvido | `/postos/reportes/[ticketId]` |
-| `WS_TICKET_REJECTED` | APP | Quem reportou | Reporte #57 não aceite | `/postos/reportes/[ticketId]` |
-| `WS_TICKET_COMMENT` | APP | Quem reportou e quem fez "+1" | 💬 Novo comentário no reporte #57 | `/postos/reportes/[ticketId]` |
-| `WS_TICKET_BLOCKING_CREATED` | ADMIN | Todo o staff | 🔴 Posto c2r5s7 inutilizável | `/postos/tickets/[ticketId]` |
-| `WS_TICKET_ASSIGNED` | ADMIN | O staff a quem um colega atribuiu o ticket | 📌 Ticket #57 atribuído a ti | `/postos/tickets/[ticketId]` |
-| `WS_TICKET_REOPENED` | ADMIN | O responsável (ou todo o staff) | ↩️ Ticket #57 reaberto | `/postos/tickets/[ticketId]` |
-| `WS_TICKET_SLA` | ADMIN | Todo o staff ou o responsável | ⏰ Ticket #57 sem resposta há mais de 4 h · ⏰ 5 tickets passaram o prazo | `/postos/tickets/[ticketId]` ou `/postos/tickets` |
-| `WS_SUSPECT_DETECTED` | ADMIN | Todo o staff | ⚠️ 2 posto(s) suspeito(s) | `/postos/lista?suspect=true` |
+| `WS_TICKET_RESOLVED` | APP | Quem reportou e quem fez "+1" | ✅ O teu reporte #57 foi resolvido | `/cadet/helpdesk?ticket=[ticketId]` |
+| `WS_TICKET_REJECTED` | APP | Quem reportou | Reporte #57 não aceite | `/cadet/helpdesk?ticket=[ticketId]` |
+| `WS_TICKET_COMMENT` | APP | Quem reportou e quem fez "+1" | 💬 Novo comentário no reporte #57 | `/cadet/helpdesk?ticket=[ticketId]` |
+| `WS_TICKET_BLOCKING_CREATED` | ADMIN | Todo o staff | 🔴 Posto c2r5s7 inutilizável | `/backoffice/postos?tab=helpdesk&ticket=[ticketId]` |
+| `WS_TICKET_ASSIGNED` | ADMIN | O staff a quem um colega atribuiu o ticket | 📌 Ticket #57 atribuído a ti | `/backoffice/postos?tab=helpdesk&ticket=[ticketId]` |
+| `WS_TICKET_REOPENED` | ADMIN | O responsável (ou todo o staff) | ↩️ Ticket #57 reaberto | `/backoffice/postos?tab=helpdesk&ticket=[ticketId]` |
+| `WS_TICKET_SLA` | ADMIN | Todo o staff ou o responsável | ⏰ Ticket #57 sem resposta há mais de 4 h · ⏰ 5 tickets passaram o prazo | `/backoffice/postos?tab=helpdesk&ticket=[ticketId]` ou `/backoffice/postos?tab=helpdesk` |
+| `WS_SUSPECT_DETECTED` | ADMIN | Todo o staff | ⚠️ 2 posto(s) suspeito(s) | `/backoffice/postos?tab=inventario&suspect=true` |
 
 **PlayStation, conta e pace**
 
 | `type` | Frontend | Quem recebe | Exemplos de título | `url` |
 |---|---|---|---|---|
-| `PS_RESERVATION_REMINDER` | APP | Dono e participantes da reserva | 🎮 A tua reserva começa às 14:30 · ⏳ Ainda não levantaste a consola · ⏰ A sessão termina às 15:30 · ⚠️ Devolução da consola em atraso | `/playstation/reservations` |
-| `PS_RESERVATION_UPDATE` | APP | Dono e participantes (excepto quem fez a acção) | 🎮 Foste incluído numa reserva · Reserva da PlayStation cancelada · Reserva marcada como falta · ⏱️ Sessão prolongada até às 16:00 | `/playstation/reservations` |
-| `PS_INCIDENT` | APP | O responsável pelo dano | Incidente na PlayStation: Dano · Incidente na PlayStation actualizado: Dano | `/playstation/reservations` |
-| `PS_DISCIPLINE` | APP | O cadete em causa | Medida disciplinar: Admoestação · Medida disciplinar revogada/terminada · Acesso à PlayStation concedido/restringido · A tua denúncia foi analisada | `/playstation/sanctions`, `/playstation/eligibility` ou `/playstation/reports` |
-| `PS_REPORT_CREATED` | ADMIN | Todo o staff | 🚩 Nova denúncia na PlayStation | `/playstation/admin/reports` |
-| `ACCOUNT_BLOCK` | APP | O cadete | 🔒 A tua conta CheckCadete foi bloqueada · 🔓 A tua conta foi desbloqueada · 🔓 O bloqueio da tua conta terminou | `/` (ou sem link) |
-| `PACE_STATUS` | APP | O estudante | ⚠️ O teu pace está acima do limite · ⛔ Benefícios suspensos · ✅ Benefícios repostos · Isenção de pace concedida/removida | `/` (a app mostra o banner do pace) |
-| `PACE_SAFETY_LIMIT` | ADMIN | Todo o staff | 🛑 Suspensões de pace em espera | `/pace/rules/[ruleId]` |
+| `PS_RESERVATION_REMINDER` | APP | Dono e participantes da reserva | 🎮 A tua reserva começa às 14:30 · ⏳ Ainda não levantaste a consola · ⏰ A sessão termina às 15:30 · ⚠️ Devolução da consola em atraso | `/cadet/playstation?tab=reservations` |
+| `PS_RESERVATION_UPDATE` | APP | Dono e participantes (excepto quem fez a acção) | 🎮 Foste incluído numa reserva · Reserva da PlayStation cancelada · Reserva marcada como falta · ⏱️ Sessão prolongada até às 16:00 | `/cadet/playstation?tab=reservations` |
+| `PS_INCIDENT` | APP | O responsável pelo dano | Incidente na PlayStation: Dano · Incidente na PlayStation actualizado: Dano | `/cadet/playstation?tab=reservations` |
+| `PS_DISCIPLINE` | APP | O cadete em causa | Medida disciplinar: Admoestação · Medida disciplinar revogada/terminada · Acesso à PlayStation concedido/restringido · A tua denúncia foi analisada | `/cadet/playstation?tab=rules` (medidas e denúncias) ou `/cadet/playstation?tab=eligibility` |
+| `PS_REPORT_CREATED` | ADMIN | Todo o staff | 🚩 Nova denúncia na PlayStation | `/backoffice/playstation/denuncias` |
+| `ACCOUNT_BLOCK` | APP | O cadete | 🔒 A tua conta CheckCadete foi bloqueada · 🔓 A tua conta foi desbloqueada · 🔓 O bloqueio da tua conta terminou | `/cadet` |
+| `PACE_STATUS` | APP | O estudante | ⚠️ O teu pace está acima do limite · ⛔ Benefícios suspensos · ✅ Benefícios repostos · Isenção de pace concedida/removida | `/cadet` (a app mostra o banner do pace) |
+| `PACE_SAFETY_LIMIT` | ADMIN | Todo o staff | 🛑 Suspensões de pace em espera | `/backoffice/pace/regras/[ruleId]` |
 
 **Assuntos sensíveis** (`PS_DISCIPLINE`, `PS_INCIDENT` e `PACE_STATUS`, excepto "benefícios repostos"): o **aviso no dispositivo é genérico** (ex.: *"Há uma actualização sobre o teu acesso à PlayStation. Abre a app para ver."*), para não aparecer no ecrã bloqueado. O texto completo está no sino. O frontend não tem de fazer nada: o service worker mostra o que recebe.
 

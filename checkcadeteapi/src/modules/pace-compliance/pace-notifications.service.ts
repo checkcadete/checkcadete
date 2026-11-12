@@ -7,6 +7,7 @@ import { StaffArea } from '../../../generated/prisma/enums';
 import { AccessService } from '../access/access.service';
 
 import { NotificationsService } from '../notifications/notifications.service';
+import { ADMIN_ROUTES, APP_ROUTES } from '../notifications/frontend-routes';
 import type { PaceRuleInput } from './pace-evaluator';
 
 type StudentRef = Pick<StudentPaceStatus, 'id' | 'intraId' | 'login' | 'pace'>;
@@ -28,7 +29,7 @@ const PACE_PUSH = {
 };
 
 // A app mostra a situação do pace num banner (GET /pace-compliance/me): o link abre a página inicial
-const APP_HOME = '/';
+const APP_HOME = APP_ROUTES.home;
 
 // Notificações do Pace: em risco, suspensão, reposição, isenções e o limite de segurança (staff).
 // Os estudantes são identificados por intraId/login; só recebem quem já entrou na CheckCadete.
@@ -102,7 +103,7 @@ export class PaceNotificationsService {
                     title: '🛑 Suspensões de pace em espera',
                     body: `A regra "${rule.name}" ia suspender mais ${count} estudante(s) do que o número confirmado. ` +
                         'Revê o relatório da regra e confirma de novo.',
-                    url: `/pace/rules/${ruleId}`,
+                    url: ADMIN_ROUTES.paceRule(ruleId),
                     urgency: 'high',
                     tag: `pace-safety-${ruleId}`,
                 });

@@ -1,11 +1,16 @@
 import { NotificationApp, Role, StaffArea } from '../../../generated/prisma/enums';
 
+import type { SlackDestination } from './slack.service';
+
 export interface NotificationTypeInfo {
     app: NotificationApp; // Frontend onde aparece
     roles: Role[]; // Quem pode recebê-la (e vê-la nas preferências)
     area?: StaffArea; // Notificações do painel: só a recebe quem tem acesso a esta área
     label: string;
     description: string;
+    // Também publicada no Slack, neste destino (uma mensagem por evento, não por pessoa).
+    // Só para avisos sem dados pessoais sensíveis: o canal é visto por várias pessoas.
+    slack?: SlackDestination;
 }
 
 const STAFF: Role[] = [Role.STAFF, Role.ADMIN];
@@ -41,6 +46,7 @@ export const NOTIFICATION_TYPES = {
         area: StaffArea.WORKSTATIONS,
         label: 'Posto inutilizável',
         description: 'Quando um cadete reporta uma máquina que não dá para usar.',
+        slack: 'staff',
     },
     WS_TICKET_ASSIGNED: {
         app: NotificationApp.ADMIN,
@@ -55,6 +61,7 @@ export const NOTIFICATION_TYPES = {
         area: StaffArea.WORKSTATIONS,
         label: 'Ticket reaberto',
         description: 'Quando o cadete indica que um problema resolvido continua.',
+        slack: 'staff',
     },
     WS_TICKET_SLA: {
         app: NotificationApp.ADMIN,
@@ -62,6 +69,7 @@ export const NOTIFICATION_TYPES = {
         area: StaffArea.WORKSTATIONS,
         label: 'Tickets fora do prazo',
         description: 'Quando um ticket fica sem resposta ou passa o prazo de resolução.',
+        slack: 'staff',
     },
     WS_SUSPECT_DETECTED: {
         app: NotificationApp.ADMIN,
@@ -69,6 +77,7 @@ export const NOTIFICATION_TYPES = {
         area: StaffArea.WORKSTATIONS,
         label: 'Postos suspeitos',
         description: 'Quando o sistema detecta máquinas com sinais de avaria que ninguém reportou.',
+        slack: 'staff',
     },
 
     /*
@@ -104,6 +113,7 @@ export const NOTIFICATION_TYPES = {
         area: StaffArea.PLAYSTATION,
         label: 'Novas denúncias da PlayStation',
         description: 'Quando um cadete faz uma denúncia.',
+        slack: 'staff',
     },
 
     /*
@@ -137,6 +147,7 @@ export const NOTIFICATION_TYPES = {
         area: StaffArea.PACE,
         label: 'Limite de segurança do pace',
         description: 'Quando uma regra quer suspender mais estudantes do que o número confirmado e as suspensões ficam em espera.',
+        slack: 'staff',
     },
 } satisfies Record<string, NotificationTypeInfo>;
 

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { APP_ROUTES } from '../notifications/frontend-routes';
 
 const TIMEZONE = 'Africa/Luanda';
 const EXPIRY_LOOKBACK_MS = 24 * 60 * 60 * 1000; // Fins de bloqueio ainda por avisar (ex.: a API esteve parada)
@@ -62,7 +63,7 @@ export class AccountNotificationsService {
                 type: 'ACCOUNT_BLOCK',
                 title: '🔓 A tua conta foi desbloqueada',
                 body: 'Já podes voltar a usar a CheckCadete.',
-                url: '/',
+                url: APP_ROUTES.home,
                 tag: 'account-block',
             });
         });
@@ -86,7 +87,7 @@ export class AccountNotificationsService {
                 type: 'ACCOUNT_BLOCK',
                 title: '🔓 O bloqueio da tua conta terminou',
                 body: 'Já podes voltar a usar a CheckCadete.',
-                url: '/',
+                url: APP_ROUTES.home,
                 tag: 'account-block',
             });
 

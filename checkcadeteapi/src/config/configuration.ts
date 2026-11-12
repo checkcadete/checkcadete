@@ -89,6 +89,18 @@ export default () => ({
     vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:suporte@42luanda.com', // Contacto para os serviços de push
   },
 
+  slack: {
+    // Bot token da app CheckCadete no Slack (xoxb-…). Sem ele, não há mensagens no Slack.
+    botToken: process.env.SLACK_BOT_TOKEN || undefined,
+    // Canal de cada destino (ver SLACK_DESTINATIONS). Sem canal próprio, o destino usa o default.
+    // O bot tem de ser membro de cada canal (/invite @CheckCadete).
+    channels: {
+      default: process.env.SLACK_DEFAULT_CHANNEL_ID || undefined,
+      staff: process.env.SLACK_STAFF_CHANNEL_ID || undefined, // Alertas operacionais do staff
+      meals: process.env.SLACK_MEALS_CHANNEL_ID || undefined, // Refeições servidas e avaliações
+    },
+  },
+
   access: {
     // Super admins: acesso total ao painel e os únicos que gerem as permissões do staff.
     // Verificado em cada pedido: tirar um login daqui retira o acesso de imediato.
