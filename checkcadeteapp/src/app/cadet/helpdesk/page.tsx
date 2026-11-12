@@ -326,7 +326,7 @@ function CadetHelpdeskContent() {
           }`}
         >
           <div className="text-[10px] font-black uppercase tracking-wider text-gray">{t("Total Reportados")}</div>
-          <div className="font-heading font-black text-2xl text-purple-deep mt-1 font-mono">
+          <div className="font-heading font-black text-2xl text-purple-deep mt-1">
             {stats.total}
           </div>
         </div>
@@ -340,7 +340,7 @@ function CadetHelpdeskContent() {
           }`}
         >
           <div className="text-[10px] font-black uppercase tracking-wider text-blue-600">{t("Activos / Staff")}</div>
-          <div className="font-heading font-black text-2xl text-blue-600 mt-1 font-mono">
+          <div className="font-heading font-black text-2xl text-blue-600 mt-1">
             {stats.active}
           </div>
         </div>
@@ -359,7 +359,7 @@ function CadetHelpdeskContent() {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
             )}
           </div>
-          <div className="font-heading font-black text-2xl text-emerald-600 mt-1 font-mono">
+          <div className="font-heading font-black text-2xl text-emerald-600 mt-1">
             {stats.resolved}
           </div>
         </div>
@@ -373,7 +373,7 @@ function CadetHelpdeskContent() {
           }`}
         >
           <div className="text-[10px] font-black uppercase tracking-wider text-gray">{t("Resolvidos & Fechados")}</div>
-          <div className="font-heading font-black text-2xl text-gray mt-1 font-mono">
+          <div className="font-heading font-black text-2xl text-gray mt-1">
             {stats.closed}
           </div>
         </div>
@@ -495,7 +495,7 @@ function CadetHelpdeskContent() {
                 onClick={() => setInspectTicketId(ticket.id)}
                 className={`relative group bg-surface border rounded-sm p-4 text-ink hover:shadow-md transition-all cursor-pointer flex flex-col justify-between ${
                   isResolved
-                    ? "border-emerald-500/50 bg-emerald-500/[0.02]"
+                    ? "border-emerald-500/50 bg-emerald-500/2"
                     : "border-lavender/30 hover:border-purple/50"
                 }`}
               >
