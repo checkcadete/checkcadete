@@ -6,11 +6,10 @@ import type { Meal, MealType } from '../../../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SlackService } from '../notifications/slack.service';
 import { context, escape, link, message, quote, section, stars, truncate } from '../notifications/slack.format';
-import { ADMIN_ROUTES, APP_ROUTES } from '../notifications/frontend-routes';
+import { APP_ROUTES } from '../notifications/frontend-routes';
 
 const APP_MEALS = APP_ROUTES.meals;
-const adminMealUrl = ADMIN_ROUTES.meal;
-const MAX_COMMENT = 1500; // Comentários maiores ficam cortados no Slack (o texto completo está no painel)
+const MAX_COMMENT = 1500; // Comentários maiores ficam cortados no Slack (o texto completo está na app)
 
 const MEAL_LABELS: Record<MealType, string> = {
     BREAKFAST: 'Pequeno-almoço',
@@ -51,15 +50,15 @@ export class MealNotificationsService {
                 data: { mealId: meal.id, mealType: meal.type },
             });
 
-            // Slack: o mesmo aviso que os cadetes recebem, com quantos foram avisados
-            const panelUrl = this.slack.url(NotificationApp.ADMIN, adminMealUrl(meal.id));
+            // Slack: o mesmo aviso que os cadetes recebem, com quantos foram avisados e o mesmo link da app
+            const appUrl = this.slack.url(NotificationApp.APP, APP_MEALS);
 
             await this.slack.post('meals', message(
                 `${title}: ${body}`,
                 section(`*${escape(title)}*\n${escape(body)}`),
                 context(
                     `📣 Notificação enviada a *${userIds.length}* ${userIds.length === 1 ? 'estudante' : 'estudantes'}`,
-                    panelUrl && link(panelUrl, 'Ver no painel →'),
+                    appUrl && link(appUrl, 'Abrir na app →'),
                 ),
             ));
         });
@@ -92,7 +91,7 @@ export class MealNotificationsService {
 
             const label = MEAL_LABELS[review.meal.type];
             const comment = review.comment?.trim();
-            const panelUrl = this.slack.url(NotificationApp.ADMIN, adminMealUrl(review.meal.id));
+            const appUrl = this.slack.url(NotificationApp.APP, APP_MEALS);
             const authorText = author
                 ? `👤 ${escape(author.displayName || author.login)} (${escape(author.login)})`
                 : '🕶️ Avaliação anónima';
@@ -105,7 +104,7 @@ export class MealNotificationsService {
                     `${stars(review.rating)}  *${review.rating}/5*`,
                 ),
                 section(comment ? quote(truncate(comment, MAX_COMMENT)) : '_Sem comentário._'),
-                context(authorText, panelUrl && link(panelUrl, 'Ver avaliações no painel →')),
+                context(authorText, appUrl && link(appUrl, 'Abrir refeições na app →')),
             ));
         });
     }
