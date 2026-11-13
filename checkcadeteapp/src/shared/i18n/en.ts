@@ -472,4 +472,14 @@ export const en: Record<string, string> = {
   "A tua conta está bloqueada no CheckCadete. Fala com o staff da 42 Luanda.": "Your account is blocked on CheckCadete. Please talk to the 42 Luanda staff.",
   "Ocorreu um erro no servidor durante o login. Tenta novamente dentro de instantes.": "A server error occurred during sign-in. Please try again in a moment.",
   "A tua sessão expirou. Entra novamente.": "Your session has expired. Please sign in again.",
+  // Página Desenvolvedores
+  "Desenvolvedores": "Developers",
+  "Desenvolvedor": "Developer",
+  "Perfil na Intra": "Intra profile",
+  "Feito na 42 Luanda": "Made at 42 Luanda",
+  "Quem fez o CheckCadete": "Who built CheckCadete",
+  "O CheckCadete foi criado por cadetes da 42 Luanda, para cadetes. Conhece a equipa que o pensou, desenhou e programou.": "CheckCadete was built by 42 Luanda cadets, for cadets. Meet the team that planned, designed and coded it.",
+  "Não foi possível carregar a equipa.": "Could not load the team.",
+  "Feito com": "Made with",
+  "por cadetes da 42 Luanda": "by 42 Luanda cadets",
 };

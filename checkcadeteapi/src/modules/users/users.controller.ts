@@ -117,6 +117,18 @@ export class UsersController {
     return this.usersService.getMyBlockStatus(user.id);
   }
 
+  @Get('developers')
+  @ApiOperation({
+    operationId: 'listDevelopers',
+    summary: 'Equipa que desenvolveu o CheckCadete',
+    description:
+      'Nome, login, foto (imageUrl do CDN da Intra, a mostrar através de GET /users/photo-proxy) e link do perfil na Intra de cada pessoa da equipa. imageUrl é null para quem ainda não entrou na CheckCadete.',
+  })
+  @ApiOkResponse({ description: 'Lista da equipa, pela ordem da página.' })
+  listDevelopers() {
+    return this.usersService.getDevelopers();
+  }
+
   @Get('photo-proxy')
   @ApiOperation({
     operationId: 'getIntraPhoto',

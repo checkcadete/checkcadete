@@ -25,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { id: "colegas", label: "Colegas", icon: "Users", href: "/cadet/peers" },
   { id: "qrcode", label: "Cartão QR", icon: "QrCode", href: "/cadet/qrcode" },
   { id: "comousar", label: "Como Usar", icon: "BookOpen", href: "/cadet/como-usar" },
+  { id: "desenvolvedores", label: "Desenvolvedores", icon: "CodeXml", href: "/cadet/desenvolvedores" },
 ];
 
 interface SidebarProps {

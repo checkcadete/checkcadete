@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Image from "next/image";
 import { Icon } from "@/components/ui/Icon";
 import { getAdminLoginUrl } from "@/lib/auth/client";
 import { authErrorDetails } from "@/lib/auth/errors";
@@ -88,7 +89,7 @@ function LoginPageContent() {
       </svg>
 
       {/* Halo de luz turquesa atrás do cartão */}
-      <div className="pointer-events-none absolute top-1/2 left-1/2 h-144 w-144 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-turquoise opacity-[0.12] blur-[120px]" />
+      <div className="bg-brand-turquoise pointer-events-none absolute top-1/2 left-1/2 h-144 w-144 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-[0.12] blur-[120px]" />
 
       {/* Cartão principal — corte diagonal no canto, sem blur/glass */}
       <div
@@ -96,28 +97,30 @@ function LoginPageContent() {
         style={{ clipPath: "polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%)" }}
       >
         {/* Barra lateral turquesa (accent) */}
-        <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-brand-turquoise" />
+        <div className="bg-brand-turquoise absolute top-0 bottom-0 left-0 w-1.5" />
 
-        {/* Ícone escudo em bloco sólido roxo→turquesa */}
+        {/* Logótipo oficial do CheckCadete Admin (o mesmo do favicon e do PWA) */}
         <div className="mb-8 flex justify-center">
-          <div
-            className="flex items-center justify-center p-4 shadow-lg transition-transform duration-300 hover:-translate-y-1"
-            style={{ background: "linear-gradient(135deg, #5B21C4 0%, #14E8C4 100%)" }}
-          >
-            <Icon name="ShieldCheck" size="xl" className="text-white" ariaLabel="Ícone de escudo" />
-          </div>
+          <Image
+            src="/favicon/android-chrome-512x512.png"
+            alt="CheckCadete Admin"
+            width={512}
+            height={512}
+            priority
+            className="h-24 w-24 drop-shadow-xl transition-transform duration-300 hover:-translate-y-1"
+          />
         </div>
 
         {/* Eyebrow no padrão "_label" do site */}
         <div className="mb-3 flex justify-center">
-          <span className="text-xs font-extrabold tracking-[0.2em] text-brand-purple-vibrant uppercase">
+          <span className="text-brand-purple-vibrant text-xs font-extrabold tracking-[0.2em] uppercase">
             <span className="text-brand-turquoise">_</span>Painel Admin v2.0
           </span>
         </div>
 
         {/* Título & subtítulo */}
         <div className="mb-9 space-y-2">
-          <h1 className="text-2xl leading-[1.05] font-black tracking-tight text-brand-purple uppercase sm:text-3xl md:text-4xl">
+          <h1 className="text-brand-purple text-2xl leading-[1.05] font-black tracking-tight uppercase sm:text-3xl md:text-4xl">
             Check
             <br />
             Cadete
@@ -142,14 +145,14 @@ function LoginPageContent() {
         )}
 
         {/* Divisor diagonal fino */}
-        <div className="mx-auto mb-8 h-0.75 w-16 bg-brand-turquoise" />
+        <div className="bg-brand-turquoise mx-auto mb-8 h-0.75 w-16" />
 
         {/* Botão de login — bloco sólido, cantos vivos, estilo "FAZ ENTER" */}
         <button
           type="button"
           onClick={handleLogin}
           disabled={isLoading}
-          className="flex w-full transform cursor-pointer items-center justify-center gap-2 bg-brand-purple px-6 py-4 text-sm font-extrabold tracking-[0.08em] text-white uppercase shadow-md transition-all duration-300 hover:-translate-y-1 hover:bg-brand-purple-vibrant hover:shadow-xl active:scale-95 disabled:pointer-events-none disabled:opacity-70"
+          className="bg-brand-purple hover:bg-brand-purple-vibrant flex w-full transform cursor-pointer items-center justify-center gap-2 px-6 py-4 text-sm font-extrabold tracking-[0.08em] text-white uppercase shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl active:scale-95 disabled:pointer-events-none disabled:opacity-70"
         >
           {isLoading ? (
             <Icon name="Loader2" size="md" className="animate-spin" ariaLabel="Entrando" />

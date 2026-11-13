@@ -135,6 +135,13 @@ const NAV_ITEMS: NavItem[] = [
     href: "/backoffice/como-usar",
     color: "#14E8C4",
   },
+  {
+    id: "desenvolvedores",
+    label: "Desenvolvedores",
+    icon: "CodeXml",
+    href: "/backoffice/desenvolvedores",
+    color: "#FF6FB5",
+  },
 ];
 
 const STORAGE_KEY = "checkcadete-theme";
@@ -223,7 +230,7 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
     if (!user) {
       return (
         <div className="flex min-h-[60vh] items-center justify-center">
-          <Icon name="Loader2" size="lg" className="animate-spin text-brand-turquoise" />
+          <Icon name="Loader2" size="lg" className="text-brand-turquoise animate-spin" />
         </div>
       );
     }
@@ -239,10 +246,10 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-500/20 bg-amber-500/10 text-amber-400 shadow-lg">
             <Icon name="ShieldAlert" size="xl" />
           </div>
-          <h2 className="text-xl font-black uppercase tracking-wider text-text-primary">
+          <h2 className="text-text-primary text-xl font-black tracking-wider uppercase">
             <span className="text-brand-turquoise">_</span>Sem Acesso Atribuído
           </h2>
-          <p className="mt-2 text-sm text-text-muted">
+          <p className="text-text-muted mt-2 text-sm">
             Ainda não tens acessos. Pede ao super admin.
           </p>
           <div className="mt-6 flex items-center gap-3">
@@ -264,10 +271,10 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-purple-500/20 bg-purple-500/10 text-[#E040FB] shadow-lg">
             <Icon name="Shield" size="xl" />
           </div>
-          <h2 className="text-xl font-black uppercase tracking-wider text-text-primary">
+          <h2 className="text-text-primary text-xl font-black tracking-wider uppercase">
             <span className="text-[#E040FB]">_</span>Acesso Exclusivo Super Admin
           </h2>
-          <p className="mt-2 max-w-md text-sm text-text-muted">
+          <p className="text-text-muted mt-2 max-w-md text-sm">
             Esta funcionalidade é exclusiva para super administradores do sistema.
           </p>
         </div>
@@ -280,10 +287,10 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-red-500/20 bg-red-500/10 text-red-400 shadow-lg">
             <Icon name="ShieldBan" size="xl" />
           </div>
-          <h2 className="text-xl font-black uppercase tracking-wider text-text-primary">
+          <h2 className="text-text-primary text-xl font-black tracking-wider uppercase">
             <span className="text-[#FF5A4D]">_</span>Acesso Restrito
           </h2>
-          <p className="mt-2 max-w-md text-sm text-text-muted">
+          <p className="text-text-muted mt-2 max-w-md text-sm">
             Não tens permissão para aceder a esta área. Pede acesso ao super admin.
           </p>
         </div>

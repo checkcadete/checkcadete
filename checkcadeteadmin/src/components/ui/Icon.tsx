@@ -139,6 +139,10 @@ import {
   Wrench,
   X,
   XCircle,
+  CodeXml,
+  ExternalLink,
+  Heart,
+  Terminal,
   type LucideProps,
 } from "lucide-react";
 
@@ -296,6 +300,10 @@ const ICONS = {
   Wrench,
   X,
   XCircle,
+  CodeXml,
+  ExternalLink,
+  Heart,
+  Terminal,
 } as const;
 
 export type IconName = keyof typeof ICONS;

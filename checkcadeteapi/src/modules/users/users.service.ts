@@ -44,6 +44,7 @@ import {
   mm,
   textLine,
 } from '@/common/pdf/pdf-brand';
+import { CHECKCADETE_DEVELOPERS, intraProfileUrl } from './developers.constants';
 
 const userSelect = {
   id: true,
@@ -76,6 +77,26 @@ export class UsersService {
   ) {}
 
   // Só aceita fotos do CDN da Intra, para o endpoint não servir de proxy aberto.
+  // Equipa do CheckCadete: nome e login fixos; a foto vem de quem já entrou na CheckCadete
+  async getDevelopers() {
+    const logins = CHECKCADETE_DEVELOPERS.map((developer) => developer.login);
+    const users = await this.prisma.user.findMany({
+      where: { login: { in: logins } },
+      select: { login: true, imageUrl: true },
+    });
+    const imageByLogin = new Map(users.map((user) => [user.login, user.imageUrl]));
+
+    return {
+      success: true,
+      data: CHECKCADETE_DEVELOPERS.map((developer) => ({
+        login: developer.login,
+        name: developer.name,
+        imageUrl: imageByLogin.get(developer.login) ?? null,
+        profileUrl: intraProfileUrl(developer.login),
+      })),
+    };
+  }
+
   async getIntraPhoto(userId: string, url: string) {
     let parsed: URL;
 
