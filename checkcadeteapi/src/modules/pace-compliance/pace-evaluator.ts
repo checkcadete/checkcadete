@@ -16,7 +16,10 @@ export interface PaceStatusInput {
     campusId: number | null;
     cursusBeginDate: Date | null;
     pace: number | null;
+    milestone: number | null;
+    deadline: Date | null;
     paceActivated: boolean | null;
+    paceSource: 'WEBHOOK' | 'CSV' | null;
     isFrozen: boolean;
     blackholeStatus: string | null;
     closedKind: string | null;
@@ -37,6 +40,8 @@ export type PaceDecision =
     | { outcome: 'SUSPEND'; rule: PaceRuleInput; reason: string }
     | { outcome: 'PENDING_DEADLINE'; rule: PaceRuleInput; reason: string } // Não cumpre, mas o prazo ainda não passou
     | { outcome: 'COMPLIANT'; rule: PaceRuleInput }
+    // Regra da 42 Luanda: quem concluiu o Common Core (Transcender) perde os benefícios, com ou sem regra de pace
+    | { outcome: 'TRANSCENDER'; rule: PaceRuleInput | null; reason: string }
     | { outcome: 'SKIPPED'; reason: PaceSkipReason; rule: PaceRuleInput | null };
 
 export interface EvaluateOptions {
@@ -46,6 +51,20 @@ export interface EvaluateOptions {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const TRANSCENDER_SUSPENSION_REASON =
+    'Transcender: concluiu o Common Core e deixou de ter direito aos benefícios.';
+
+// O SMT deixa pace, milestone e deadline vazios a quem concluiu o Common Core (Transcender).
+// Só conta o CSV: um registo criado apenas pelo webhook de freeze também não tem pace.
+export function isTranscender(
+    status: Pick<PaceStatusInput, 'pace' | 'milestone' | 'deadline' | 'paceSource'>,
+): boolean {
+    return status.paceSource === 'CSV' &&
+        status.pace === null &&
+        status.milestone === null &&
+        status.deadline === null;
+}
 
 // As datas @db.Date chegam como meia-noite UTC; compara-se apenas o dia.
 function toDay(date: Date): number {
@@ -75,8 +94,9 @@ export function evaluatePace(
     options: EvaluateOptions,
 ): PaceDecision {
     const rule = findRuleForStatus(status, rules);
+    const transcender = isTranscender(status);
 
-    if (!rule) {
+    if (!rule && !transcender) {
         return { outcome: 'SKIPPED', reason: 'NO_RULE', rule: null };
     }
 
@@ -102,6 +122,15 @@ export function evaluatePace(
         return { outcome: 'SKIPPED', reason: 'FROZEN', rule };
     }
 
+    // Depois das isenções (staff, blackhole, conta fechada, freeze) e antes do pace
+    if (transcender) {
+        return { outcome: 'TRANSCENDER', rule, reason: TRANSCENDER_SUSPENSION_REASON };
+    }
+
+    if (!rule) {
+        return { outcome: 'SKIPPED', reason: 'NO_RULE', rule: null };
+    }
+
     if (status.paceActivated === false) {
         return { outcome: 'SKIPPED', reason: 'PACE_NOT_ACTIVATED', rule };
     }
@@ -123,9 +152,11 @@ export function evaluatePace(
     return { outcome: 'SUSPEND', rule, reason };
 }
 
-// Só há suspensão efectiva quando a regra está em ENFORCE; em DRY_RUN fica apenas no relatório.
+// Só há suspensão por pace quando a regra está em ENFORCE; em DRY_RUN fica apenas no relatório.
+// Os Transcender são sempre suspensos (não dependem de regra nem de prazo).
 export function shouldBeSuspended(decision: PaceDecision): boolean {
-    return decision.outcome === 'SUSPEND' && decision.rule.mode === 'ENFORCE';
+    return decision.outcome === 'TRANSCENDER' ||
+        (decision.outcome === 'SUSPEND' && decision.rule.mode === 'ENFORCE');
 }
 
 export function rulesOverlap(

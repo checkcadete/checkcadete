@@ -25,7 +25,8 @@ export function personFromRejection(
   const student = rejection?.student;
   if (!student) return undefined;
   return {
-    name: student.displayName || (student.login ? `@${student.login}` : `Intra #${student.intraId}`),
+    name:
+      student.displayName || (student.login ? `@${student.login}` : `Intra #${student.intraId}`),
     subtitle: student.login ? `@${student.login}` : `Intra #${student.intraId}`,
     imageUrl: student.imageUrl ?? fallbackImageUrl ?? null,
   };
@@ -100,6 +101,15 @@ export function mealScanErrorFeedback(
       person,
     };
   }
+  if (rejection?.paceSuspended && rejection.reason?.startsWith("Transcender")) {
+    return {
+      tone: "pace",
+      title: "Transcender sem benefícios",
+      message: serverMessage ?? "Estudante Transcender: concluiu o Common Core.",
+      note: "Só o staff pode isentar o estudante (Benefícios → Alimentação).",
+      person,
+    };
+  }
   if (rejection?.paceSuspended) {
     return {
       tone: "pace",
@@ -129,7 +139,10 @@ export function mealScanErrorFeedback(
   }
 
   if (error instanceof ApiError && error.status === 404) {
-    if (reception?.code === "MEAL_NOT_FOUND" || (!reception?.code && /refei/i.test(error.message))) {
+    if (
+      reception?.code === "MEAL_NOT_FOUND" ||
+      (!reception?.code && /refei/i.test(error.message))
+    ) {
       return {
         tone: "error",
         title: "Refeição não encontrada",

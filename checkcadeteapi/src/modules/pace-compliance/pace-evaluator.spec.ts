@@ -1,4 +1,5 @@
 import {
+    TRANSCENDER_SUSPENSION_REASON,
     evaluatePace,
     rulesOverlap,
     shouldBeSuspended,
@@ -25,7 +26,10 @@ const activeStudent = (overrides: Partial<PaceStatusInput> = {}): PaceStatusInpu
     campusId: LUANDA,
     cursusBeginDate: day('2025-06-09'),
     pace: 22,
+    milestone: 3,
+    deadline: day('2026-12-01'),
     paceActivated: true,
+    paceSource: 'CSV',
     isFrozen: false,
     blackholeStatus: 'still_running',
     closedKind: null,
@@ -134,5 +138,47 @@ describe('rulesOverlap', () => {
 
         expect(rulesOverlap(a, { cursusStartFrom: day('2025-06-01'), cursusStartTo: day('2025-06-09') })).toBe(true);
         expect(rulesOverlap(a, { cursusStartFrom: day('2025-06-10'), cursusStartTo: day('2025-07-01') })).toBe(false);
+    });
+});
+
+describe('Transcender (pace, milestone e deadline vazios no CSV)', () => {
+    const transcender = (overrides: Partial<PaceStatusInput> = {}) =>
+        activeStudent({ pace: null, milestone: null, deadline: null, ...overrides });
+
+    it('é suspenso mesmo antes do prazo da regra', () => {
+        const decision = evaluatePace(transcender(), [turma2Rule], beforeDeadline);
+
+        expect(decision).toMatchObject({ outcome: 'TRANSCENDER', reason: TRANSCENDER_SUSPENSION_REASON });
+        expect(shouldBeSuspended(decision)).toBe(true);
+    });
+
+    it('é suspenso sem nenhuma regra activa para a turma e com a regra em simulação', () => {
+        expect(shouldBeSuspended(evaluatePace(transcender(), [], afterDeadline))).toBe(true);
+        expect(shouldBeSuspended(evaluatePace(transcender({ cursusBeginDate: null }), [], afterDeadline))).toBe(true);
+        expect(shouldBeSuspended(evaluatePace(transcender(), [{ ...turma2Rule, mode: 'DRY_RUN' }], afterDeadline)))
+            .toBe(true);
+    });
+
+    it('não é suspenso se estiver isento, em blackhole, com a conta fechada, em freeze ou noutro campus', () => {
+        expect(evaluatePace(transcender({ exempt: true }), [], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'EXEMPT' });
+        expect(evaluatePace(transcender({ blackholeStatus: 'blackholed' }), [], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'BLACKHOLED' });
+        expect(evaluatePace(transcender({ closedKind: 'agu' }), [], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'CLOSED' });
+        expect(evaluatePace(transcender({ isFrozen: true }), [], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'FROZEN' });
+        expect(evaluatePace(transcender({ campusId: 1 }), [], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'OTHER_CAMPUS' });
+    });
+
+    it('só conta com os três campos vazios e dados vindos do CSV', () => {
+        expect(evaluatePace(transcender({ milestone: 4 }), [turma2Rule], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'NO_PACE_DATA' });
+        expect(evaluatePace(transcender({ paceSource: 'WEBHOOK' }), [turma2Rule], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'NO_PACE_DATA' });
+        // Registo criado só pelo webhook de freeze: ainda sem dados de pace
+        expect(evaluatePace(transcender({ paceSource: null }), [], afterDeadline))
+            .toMatchObject({ outcome: 'SKIPPED', reason: 'NO_RULE' });
     });
 });

@@ -148,6 +148,17 @@ export class PaceDataService {
             );
         }
 
+        // Sem pace, milestone e deadline o estudante é tratado como Transcender e perde os benefícios.
+        // Se nenhum estudante activo os tiver, as colunas vieram vazias (exportação errada): não importar.
+        const activeRows = campusRows.filter((row) => row.blackholeStatus !== 'blackholed' && !row.closedKind);
+
+        if (activeRows.length > 0 && activeRows.every((row) => row.pace === null)) {
+            throw new BadRequestException(
+                'Nenhum estudante activo tem pace no CSV: as colunas pace, milestone e deadline parecem vazias. ' +
+                'Exporte de novo no SMT. Nada foi importado.',
+            );
+        }
+
         // O CSV não traz o ID da Intra: usa-se o dos utilizadores que já existem na CheckCadete
         const users = await this.prisma.user.findMany({
             where: { login: { in: campusRows.map((row) => row.login) } },

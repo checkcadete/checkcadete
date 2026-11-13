@@ -243,6 +243,7 @@ export class PaceAdminService {
     }[] = [];
     const skipped: Partial<Record<PaceSkipReason, number>> = {};
     let compliant = 0;
+    let transcenders = 0; // Suspensos por serem Transcender, não por esta regra
 
     for (const status of statuses) {
       const decision = this.enforcement.decide(status, [ruleInput], true);
@@ -261,6 +262,8 @@ export class PaceAdminService {
         });
       } else if (decision.outcome === 'COMPLIANT') {
         compliant++;
+      } else if (decision.outcome === 'TRANSCENDER') {
+        transcenders++;
       } else if (decision.outcome === 'SKIPPED') {
         skipped[decision.reason] = (skipped[decision.reason] ?? 0) + 1;
       }
@@ -283,6 +286,7 @@ export class PaceAdminService {
           students: statuses.length,
           wouldSuspend: wouldSuspend.length,
           compliant,
+          transcenders,
           skipped,
         },
         // Valor a enviar em POST /rules/:id/enforce para confirmar

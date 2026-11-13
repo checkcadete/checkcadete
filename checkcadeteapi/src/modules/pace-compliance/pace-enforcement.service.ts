@@ -13,6 +13,7 @@ import {
 } from '../../../generated/prisma/enums';
 
 import {
+  TRANSCENDER_SUSPENSION_REASON,
   evaluatePace,
   shouldBeSuspended,
   type PaceDecision,
@@ -22,6 +23,7 @@ import {
   FREEZE_BENEFIT_RESTRICTION_MESSAGE,
   PACE_SKIP_REASON_LABELS,
   PACE_SUSPENSION_MESSAGE,
+  TRANSCENDER_BENEFIT_RESTRICTION_MESSAGE,
 } from './pace-compliance.constants';
 import {
   PaceNotificationsService,
@@ -88,6 +90,8 @@ function describeRestore(decision: PaceDecision): string {
       return `O prazo da regra "${decision.rule.name}" ainda não passou.`;
     case 'SUSPEND':
       return `A regra "${decision.rule.name}" está em modo de simulação.`;
+    case 'TRANSCENDER':
+      return decision.reason;
     case 'SKIPPED':
       return PACE_SKIP_REASON_LABELS[decision.reason];
   }
@@ -161,7 +165,10 @@ export class PaceEnforcementService {
       return {
         restricted: true,
         kind: 'PACE_SUSPENSION',
-        message: PACE_SUSPENSION_MESSAGE,
+        message:
+          status.suspendedReason === TRANSCENDER_SUSPENSION_REASON
+            ? TRANSCENDER_BENEFIT_RESTRICTION_MESSAGE
+            : PACE_SUSPENSION_MESSAGE,
         reason: status.suspendedReason,
         blockedUntil: null,
         paceSuspended: true,
@@ -207,7 +214,9 @@ export class PaceEnforcementService {
       benefitRestrictionReason: status.isFrozen
         ? 'FREEZE'
         : status.suspended
-          ? 'PACE_SUSPENSION'
+          ? status.suspendedReason === TRANSCENDER_SUSPENSION_REASON
+            ? 'TRANSCENDER'
+            : 'PACE_SUSPENSION'
           : null,
       pace: status.pace,
       milestone: status.milestone,
@@ -345,6 +354,36 @@ export class PaceEnforcementService {
       const decision = this.decide(status, ruleInputs);
       const mustBeSuspended = shouldBeSuspended(decision);
 
+      // Transcender: sem regra, sem prazo e fora do limite de segurança das regras
+      // (esse limite compara com o nº de suspensões por pace confirmado pelo staff).
+      if (decision.outcome === 'TRANSCENDER') {
+        if (!status.suspended) {
+          if (
+            await this.suspend(
+              status,
+              null,
+              decision.reason,
+              trigger,
+              performedById,
+            )
+          ) {
+            summary.suspended++;
+            outcome.suspended.push({ status, rule: null });
+          }
+        } else if (status.suspendedReason !== decision.reason) {
+          // Já estava suspenso por pace: passa a contar como Transcender (e deixa de
+          // ocupar o limite da regra)
+          await this.switchToTranscender(
+            status,
+            decision.reason,
+            trigger,
+            performedById,
+          );
+        }
+
+        continue;
+      }
+
       if (
         mustBeSuspended &&
         !status.suspended &&
@@ -461,7 +500,7 @@ export class PaceEnforcementService {
 
   private async suspend(
     status: StudentPaceStatus,
-    ruleId: string,
+    ruleId: string | null,
     reason: string,
     trigger: PaceAuditTrigger,
     performedById: string | null,
@@ -497,6 +536,38 @@ export class PaceEnforcementService {
       });
 
       return true;
+    });
+  }
+
+  private async switchToTranscender(
+    status: StudentPaceStatus,
+    reason: string,
+    trigger: PaceAuditTrigger,
+    performedById: string | null,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.studentPaceStatus.updateMany({
+        where: { id: status.id, suspended: true },
+        data: { suspendedReason: reason, suspendedByRuleId: null },
+      });
+
+      if (count === 0) {
+        return;
+      }
+
+      await tx.paceAuditLog.create({
+        data: {
+          statusId: status.id,
+          intraId: status.intraId,
+          login: status.login,
+          action: PaceAuditAction.SUSPENDED,
+          trigger,
+          reason,
+          pace: status.pace,
+          ruleId: null,
+          performedById,
+        },
+      });
     });
   }
 

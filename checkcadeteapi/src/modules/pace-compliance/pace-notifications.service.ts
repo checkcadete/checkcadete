@@ -13,7 +13,7 @@ import type { PaceRuleInput } from './pace-evaluator';
 type StudentRef = Pick<StudentPaceStatus, 'id' | 'intraId' | 'login' | 'pace'>;
 
 export interface PaceEvaluationOutcome {
-    suspended: { status: StudentRef; rule: PaceRuleInput }[];
+    suspended: { status: StudentRef; rule: PaceRuleInput | null }[]; // rule = null: Transcender
     restored: { status: StudentRef; reason: string }[];
     atRisk: { status: StudentRef; rule: PaceRuleInput }[]; // Acima do limite numa regra em ENFORCE cujo prazo ainda não passou
     blockedBySafetyLimit: Map<string, { rule: PaceRuleInput; count: number }>;
@@ -61,8 +61,11 @@ export class PaceNotificationsService {
                         userIds: [userId],
                         type: 'PACE_STATUS',
                         title: '⛔ Benefícios suspensos',
-                        body: `O teu pace (${status.pace}) está acima do limite (${rule.maxPace}). ` +
-                            'Refeições, eventos e PlayStation ficam suspensos até regularizares o pace.',
+                        body: rule
+                            ? `O teu pace (${status.pace}) está acima do limite (${rule.maxPace}). ` +
+                                'Refeições, eventos e PlayStation ficam suspensos até regularizares o pace.'
+                            : 'Concluíste o Common Core (Transcender): pelas regras da 42 Luanda, deixas de ter ' +
+                                'acesso às refeições, eventos e PlayStation. Fala com o staff se achares que é um engano.',
                         url: APP_HOME,
                         urgency: 'high',
                         tag: 'pace-status',

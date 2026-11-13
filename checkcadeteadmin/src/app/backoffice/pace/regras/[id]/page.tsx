@@ -180,9 +180,12 @@ export default function PaceRuleReportPage() {
   // incluindo os que já não aparecem em "a suspender" (ex.: pace melhorou desde a última avaliação).
   const suspendedToRestore = suspendedByRule ?? currentlySuspended;
   const skippedEntries = Object.entries(preview?.totals.skipped ?? {}) as [SkipReason, number][];
-  const skippedTotal = skippedEntries.reduce((sum, [, n]) => sum + n, 0);
+  const transcenders = preview?.totals.transcenders ?? 0;
+  const skippedTotal = skippedEntries.reduce((sum, [, n]) => sum + n, 0) + transcenders;
   // Sem estudantes na turma não há dados a avaliar (oldestPaceData vem null).
-  const dataIsStale = preview ? preview.totals.students > 0 && isStale(preview.oldestPaceData) : false;
+  const dataIsStale = preview
+    ? preview.totals.students > 0 && isStale(preview.oldestPaceData)
+    : false;
 
   const toggleSort = (key: SortKey) =>
     setSort((prev) => (prev.key === key ? { key, dir: prev.dir === 1 ? -1 : 1 } : { key, dir: 1 }));
@@ -426,8 +429,17 @@ export default function PaceRuleReportPage() {
               tone="green"
             />
             <StatCard label="Fora da avaliação" value={skippedTotal} icon="UserMinus">
-              {skippedEntries.length > 0 && (
+              {skippedTotal > 0 && (
                 <ul className="text-text-secondary mt-2 space-y-0.5 text-xs">
+                  {transcenders > 0 && (
+                    <li
+                      className="flex justify-between gap-2"
+                      title="Sem pace no CSV: perdem os benefícios por serem Transcender, independentemente desta regra."
+                    >
+                      <span>Transcender (já sem benefícios)</span>
+                      <strong>{transcenders}</strong>
+                    </li>
+                  )}
                   {skippedEntries.map(([reason, count]) => (
                     <li key={reason} className="flex justify-between gap-2">
                       <span>{SKIP_REASON_LABEL[reason] ?? reason}</span>
@@ -549,21 +561,21 @@ export default function PaceRuleReportPage() {
                         header: "Ação",
                         render: (s) =>
                           canManage && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            iconLeft="ShieldCheck"
-                            className="border-border border"
-                            onClick={() =>
-                              setExemptionTarget({
-                                statusId: s.statusId,
-                                label: studentLabel(s),
-                                exempt: true,
-                              })
-                            }
-                          >
-                            Isentar
-                          </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconLeft="ShieldCheck"
+                              className="border-border border"
+                              onClick={() =>
+                                setExemptionTarget({
+                                  statusId: s.statusId,
+                                  label: studentLabel(s),
+                                  exempt: true,
+                                })
+                              }
+                            >
+                              Isentar
+                            </Button>
                           ),
                       },
                     ]}

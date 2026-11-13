@@ -158,6 +158,8 @@ export interface PaceRulePreview {
     students: number;
     wouldSuspend: number;
     compliant: number;
+    /** Transcender: suspensos sempre, à parte desta regra (não contam em wouldSuspend). */
+    transcenders?: number;
     skipped: Partial<Record<SkipReason, number>>;
   };
   expectedSuspensions: number;

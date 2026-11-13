@@ -416,12 +416,24 @@ Mesmo com uma regra activa e o prazo ultrapassado, um estudante **não** é susp
 5. Tem a **conta fechada** na Intra (coluna `closed` preenchida);
 6. Está em **freeze**;
 7. O **sistema de pace não está activado** para ele na Intra;
-8. O CheckCadete **não tem dados de pace** dele;
+8. O CheckCadete **não tem dados de pace** dele (excepto os Transcender, ver abaixo);
 9. O pace dele é **igual ou inferior** ao pace máximo da regra.
 
 Estes casos significam apenas que o estudante não é **suspenso por pace**. Se estiver em freeze, refeições e eventos continuam indisponíveis enquanto o freeze estiver activo.
 
 > **Nota sobre o blackhole:** no SMT há casos de estudantes com `blackhole_status = blackholed` mas com a coluna `closed` vazia. O CheckCadete verifica as duas colunas, por isso também estes estudantes são correctamente ignorados.
+
+### 11.1 Transcender: perdem sempre os benefícios
+
+Regra da 42 Luanda: **quem conclui o Common Core (Transcender) perde os benefícios** (refeições, eventos e PlayStation), mesmo em estágio, **a não ser que o staff o isente** ([secção 12](#12-isentar-um-estudante)).
+
+- **Como o CheckCadete os reconhece:** no CSV do SMT, um Transcender vem com `pace`, `milestone` e `deadline` **vazios**. Um estudante do CSV com os três campos vazios é tratado como Transcender.
+- **Não depende de regras nem de prazos:** a suspensão acontece na importação do CSV, mesmo que a turma não tenha nenhuma regra activa ou que a regra esteja em simulação. Também não conta para o [limite de segurança](#14-o-limite-de-segurança) das regras.
+- **Continuam fora:** blackhole, conta fechada, freeze (que já bloqueia por si) e estudantes isentos.
+- **No relatório da regra**, aparecem em "Fora da avaliação" como "Transcender (já sem benefícios)".
+- **No scanner das refeições**, aparece "Transcender sem benefícios".
+- **Para manter os benefícios de um Transcender**, isente-o. A suspensão é levantada de imediato.
+- **Protecção:** se num CSV **nenhum** estudante activo tiver pace (colunas exportadas vazias por engano), a importação é recusada e nada é alterado.
 
 ---
 

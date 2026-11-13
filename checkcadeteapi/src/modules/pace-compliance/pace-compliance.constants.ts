@@ -15,6 +15,9 @@ export const PACE_SKIP_REASON_LABELS: Record<PaceSkipReason, string> = {
 export const PACE_SUSPENSION_MESSAGE =
     'Benefícios suspensos por incumprimento do pace.';
 
+export const TRANSCENDER_BENEFIT_RESTRICTION_MESSAGE =
+    'Benefícios indisponíveis: estudante Transcender (concluiu o Common Core).';
+
 export const FREEZE_BENEFIT_RESTRICTION_MESSAGE =
     'Benefícios indisponíveis enquanto o estudante estiver em freeze.';
 
