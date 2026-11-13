@@ -37,7 +37,8 @@ export interface EligibilityInput {
   pace: {
     pace: number | null;
     milestoneDeadline: Date | null;
-    paceSuspended: boolean; // Benefícios suspensos por incumprimento do pace
+    paceSuspended: boolean; // Benefícios suspensos por incumprimento do pace (ou por ser Transcender)
+    transcender?: boolean; // Suspenso por ter concluído o Common Core (regra da 42 Luanda)
     isFrozen: boolean;
     blackholed: boolean;
     closed: boolean; // Conta fechada na Intra (agu, black_hole, ...)
@@ -216,7 +217,9 @@ export function evaluateEligibility(
 
     if (input.pace.paceSuspended) {
       return {
-        message: 'Benefícios suspensos por incumprimento do pace.',
+        message: input.pace.transcender
+          ? 'Benefícios indisponíveis: estudante Transcender (concluiu o Common Core).'
+          : 'Benefícios suspensos por incumprimento do pace.',
         hard: true,
       };
     }

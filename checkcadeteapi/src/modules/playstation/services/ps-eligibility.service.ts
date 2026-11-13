@@ -7,6 +7,7 @@ import { isManualBlockActive } from '../../users/utils/block.util';
 import { evaluateEligibility, type EligibilityResult } from '../domain/eligibility';
 import { PsIntraClient, PsIntraUnavailableError } from '../intra/ps-intra.client';
 import { PsSettingsService } from './ps-settings.service';
+import { TRANSCENDER_SUSPENSION_REASON } from '../../pace-compliance/pace-evaluator';
 
 // Dados da Intra mais antigos do que isto não são usados quando a Intra está em baixo
 const STALE_SNAPSHOT_LIMIT_MS = 24 * 60 * 60 * 1000;
@@ -65,6 +66,7 @@ export class PsEligibilityService {
                     pace: true,
                     deadline: true,
                     suspended: true,
+                    suspendedReason: true,
                     isFrozen: true,
                     blackholeStatus: true,
                     closedKind: true,
@@ -89,6 +91,8 @@ export class PsEligibilityService {
                         pace: paceStatus.pace,
                         milestoneDeadline: paceStatus.deadline,
                         paceSuspended: paceStatus.suspended,
+                        transcender: paceStatus.suspended &&
+                            paceStatus.suspendedReason === TRANSCENDER_SUSPENSION_REASON,
                         isFrozen: paceStatus.isFrozen,
                         blackholed: paceStatus.blackholeStatus === 'blackholed',
                         closed: !!paceStatus.closedKind,
