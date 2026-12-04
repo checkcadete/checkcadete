@@ -2,6 +2,16 @@
 
 Solução Digital Integrada para Gestão de Presença, Refeições, Equipamentos e Serviços na **Escola 42 Luanda**.
 
+<p align="center">
+  <img src="checkcadeteapp/public/gif/checkcadete.gif" alt="CheckCadete — App dos Cadetes" width="45%" />
+  &nbsp;
+  <img src="checkcadeteadmin/public/gif/checkcadete.gif" alt="CheckCadete — Painel Administrativo" width="45%" />
+</p>
+
+<p align="center">
+  <em>📱 App dos Cadetes</em> &nbsp;&nbsp;|&nbsp;&nbsp; <em>🛡️ Painel Administrativo</em>
+</p>
+
 ---
 
 ## 🏗️ Estrutura do Monorepo
